@@ -6,7 +6,7 @@
 Рабочий MVP по `mvp-scope.md`: редакции и вход, материал с черновиком и версиями, редактор с находками на полях, проверки волн 1–2, цикл BPMN, писатель. Первая веха — **трек 1, первый срез «принести текст, поправить, сдать редактору»** (2026-12-07, `mvp-scope.md`): вход, материал и редактор TipTap, внешний движок Flowable, `jmix-sse` и «Мои действия». Проверки, агент, LLM и уведомления в первый срез не входят.
 
 ## 2. Что лежит в репозитории
-- **Контракты — источник истины для кода, живут в `editorial-lab`:**
+- **Контракты — источник истины для кода, живут в `editorial-lab`.** Когда появится код, файлы переносятся (`git mv`) из `docs/` в указанные места, а в `docs/architecture/contracts/*.md` остаются описание и ссылка; двух копий не держим («ссылками, не зеркалом»):
   - `api/openapi.yaml` ← `architecture/contracts/openapi.yaml`;
   - `api/document.schema.json` ← `architecture/contracts/document.schema.json`;
   - `backend/src/main/resources/processes/mvp-material-cycle.bpmn` ← `process/mvp-material-cycle.bpmn`.
@@ -138,4 +138,4 @@
 9. **`.cursor/rules`.** OpenAPI-first; конвенции Jmix 3, схема БД только через Liquibase, без ручного DDL; BPMN — в `backend/src/main/resources/processes`; никаких секретов в репозитории; фронт ходит в API только через сгенерированный клиент. _(рекомендация All repos, утвердить у Станислава)_
 10. **Topics.** `jmix`, `flowable`, `bpm`, `react`, `tiptap`, `digitilius`. _(рекомендация All repos, утвердить у Станислава)_
 
-**Контракты.** Главная копия каждого контракта живёт в репозитории-реализаторе (`openapi.yaml` и `document.schema.json` — в `digitilius/editorial-lab`, интерфейс аддона — в репо аддона, формат вебхука — в `flowable-engine`). В `service-design` — ссылки и обоснование. После переноса копии в ase-book заменяем ссылками, не зеркалом (закрыто 2026-12-06, `architecture/modules.md`, «Организация работ»). Пока репозиториев нет, рабочие копии остаются в `architecture/contracts/`. Меняет только архитектор, отдельным PR и с записью решения.
+**Контракты.** Главная копия каждого контракта живёт в репозитории-реализаторе (`openapi.yaml` и `document.schema.json` — в `digitilius/editorial-lab`, интерфейс аддона — в репо аддона, формат вебхука — в `flowable-engine`). В `docs/` — ссылки на них и обоснование (с 2026-12-08 дизайн живёт в этом репозитории). Пока `api/` нет, рабочие копии остаются в `docs/architecture/contracts/`; с появлением кода — переносим `git mv`, а не копируем (закрыто 2026-12-06, `architecture/modules.md`, «Организация работ»). Меняет только архитектор, отдельным PR и с записью решения.

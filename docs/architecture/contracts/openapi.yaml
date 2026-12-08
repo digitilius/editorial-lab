@@ -3,8 +3,8 @@ openapi: 3.1.0
 info:
   title: Editorial Lab API
   license:
-    name: Proprietary
-    identifier: LicenseRef-Proprietary
+    name: AGPL-3.0
+    identifier: AGPL-3.0-only
   version: 1.0.0-draft
   description: 'Контракт 5 из 5 (2026-11-03). Источник: architecture/api.md и контракты document-schema, anchor, check-block, llm-gateway. Все пути — /api/v1. DTO, не сущности. Ошибки — application/problem+json
     (RFC 9457).'
