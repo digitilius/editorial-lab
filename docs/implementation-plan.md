@@ -121,7 +121,7 @@
 
 Источник — правила All repos. Состав репозиториев, базовый Java-пакет и правило контрактов — уже решения (2026-12-06, `architecture/modules.md`). Остальные пункты — по-прежнему рекомендации All repos.
 
-1. **Организация и доступ.** Организация GitHub `digitilius`. Репозиторий `editorial-lab` создан 2026-12-08 и сейчас **публичный** (лицензия AGPL-3.0); рекомендация All repos была «приватный» — решение за Станиславом (`review-2026-12-08.md`, вопрос 1). Репозитории создаёт Станислав: у All repos нет прав на запись; `flowable-engine`, `jmix-sse`, `jmix-notify` ещё не созданы.
+1. **Организация и доступ.** Организация GitHub `digitilius`. Репозиторий `editorial-lab` создан 2026-12-08 и сейчас **публичный** (лицензия AGPL-3.0); рекомендация All repos была «приватный»; **решено (Станислав, 2026-12-08):** репозиторий остаётся публичным, организационные и коммерческие условия ведутся вне публичного репозитория. Репозитории создаёт Станислав: у All repos нет прав на запись; `flowable-engine`, `jmix-sse`, `jmix-notify` ещё не созданы.
 2. **Имена.** **Решено 2026-12-06:** репозиторий `digitilius/editorial-lab` (с 2026-12-08, ранее `digitilius/shliff`; см. `naming.md`), базовый Java-пакет `com.digitilius.<имя>` (`com.digitilius.editoriallab`, `com.digitilius.sse`, `com.digitilius.notify`, `com.digitilius.flowable`). Снимает рекомендацию All repos `io.github.digitilius.shliff`.
 3. **Монорепо и соседние репозитории.** **Решено 2026-12-06** (`architecture/modules.md`, «Репозитории и пакеты»):
    - `digitilius/editorial-lab` — монорепо: `backend/` (Jmix 3.0.x, Gradle, тонкий клиент к внешнему движку Flowable), `frontend/` (React + TipTap), Gradle-модуль `editorial-lab-bpmsru`, BPMN-процессы, контракты (`api/openapi.yaml`, `api/document.schema.json`);

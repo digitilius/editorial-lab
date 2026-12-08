@@ -4,7 +4,6 @@
 
 ## Берём сразу
 - **Authorization Server** — вход для React-фронтенда, OAuth 2.1 + PKCE. Аддон Generic REST не берём: API своё, на Spring MVC (`api.md`).
-- **Message Templates** + **Email Sending** — шаблоны и письма.
 - **Audit** — журнал изменений сущностей (аудит, часть истории).
 - **Application Settings** — настройки редакции простых типов.
 - **Search (Elasticsearch/OpenSearch)** — полнотекстовый поиск.
@@ -18,6 +17,7 @@
 - **Charts** / **Vaadin Dashboard** — аналитика редакции в админке.
 - **OpenID Connect** — вход через внешних провайдеров.
 - **Data Tools**, **Bulk Editor**, **Grid Export Actions** — удобство админки и справочников.
+- **Message Templates** + **Email Sending** — шаблоны и письма. _Решено при вычитке 2026-12-08: перенесены из «Берём сразу»; шаблоны и каналы, возможно, закроет свой аддон `jmix-notify`._
 
 ## Не берём
 - **Quartz** — не берём (решено в плане реализации, шаг 1.1): фоновые задачи, очередь и расписание закрывает библиотека db-scheduler (см. `modules.md`).
