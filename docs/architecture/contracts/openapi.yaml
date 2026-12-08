@@ -1,0 +1,2911 @@
+# Editorial Lab — OpenAPI 3.1, контракт 5 из 5 (2026-11-03). Генерируется вручную из architecture/api.md; правится здесь.
+openapi: 3.1.0
+info:
+  title: Editorial Lab API
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  version: 1.0.0-draft
+  description: 'Контракт 5 из 5 (2026-11-03). Источник: architecture/api.md и контракты document-schema, anchor, check-block, llm-gateway. Все пути — /api/v1. DTO, не сущности. Ошибки — application/problem+json
+    (RFC 9457).'
+servers:
+- url: /api/v1
+security:
+- oauth2:
+  - api
+tags:
+- name: me
+  description: профиль и членства
+- name: materials
+  description: материалы, «Мои действия», импорт
+- name: process
+  description: панель действий BPMN
+- name: text
+  description: черновик, версии, медиа, экспорт
+- name: writer
+  description: 'писатель: источники, план, чат'
+- name: checks
+  description: прогоны и паспорт
+- name: findings
+  description: находки и решения
+- name: office
+  description: настройки и справочники редакции
+- name: events
+  description: лог и SSE
+paths:
+  /me:
+    get:
+      operationId: getMe
+      tags:
+      - me
+      summary: Профиль и членства
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400': &id001
+          $ref: '#/components/responses/BadRequest'
+        '401': &id002
+          $ref: '#/components/responses/Unauthorized'
+        '403': &id003
+          $ref: '#/components/responses/Forbidden'
+        '404': &id004
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: patchMe
+      tags:
+      - me
+      summary: Имя, пароль
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MePatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /actions:
+    get:
+      operationId: listActions
+      tags:
+      - materials
+      summary: «Мои действия» по всем редакциям
+      parameters:
+      - name: office
+        in: query
+        required: false
+        schema: &id005
+          type: string
+          format: uuid
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/MaterialState'
+      - name: deadlineBefore
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkAction'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials:
+    get:
+      operationId: listMaterials
+      tags:
+      - materials
+      summary: Материалы, доступные мне
+      parameters:
+      - name: office
+        in: query
+        required: false
+        schema: *id005
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/MaterialState'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: поиск по названию и тексту
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/size'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialPage'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: createMaterial
+      tags:
+      - materials
+      summary: Создать материал (вставка, импорт, писатель) — стартует процесс
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialCreate'
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Material'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /imports:
+    post:
+      operationId: createImport
+      tags:
+      - materials
+      summary: Загрузка docx → импорт
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+                office: *id005
+              required:
+              - file
+              - office
+      responses:
+        '202':
+          description: Принят
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Import'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /imports/{id}:
+    get:
+      operationId: getImport
+      tags:
+      - materials
+      summary: Статус импорта
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Import'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials/{id}:
+    get:
+      operationId: getMaterial
+      tags:
+      - materials
+      summary: Шапка материала
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Material'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    patch:
+      operationId: patchMaterial
+      tags:
+      - materials
+      summary: Название, требования, срок
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Material'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /materials/{id}/panel:
+    get:
+      operationId: getPanel
+      tags:
+      - process
+      summary: Панель действий
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPanel'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials/{id}/actions/{action}:
+    post:
+      operationId: doAction
+      tags:
+      - process
+      summary: Выполнить действие панели; ядро завершает задачу BPMN
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: action
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PanelAction'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+      responses:
+        '200':
+          description: Новая панель
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPanel'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /materials/{id}/draft:
+    get:
+      operationId: getDraft
+      tags:
+      - text
+      summary: Рабочий черновик
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    put:
+      operationId: putDraft
+      tags:
+      - text
+      summary: Автосохранение (только исполнитель, оптимистическая блокировка по revision)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftPut'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /materials/{id}/versions:
+    post:
+      operationId: commitVersion
+      tags:
+      - text
+      summary: Зафиксировать версию
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment:
+                  type: string
+      responses:
+        '201':
+          description: Создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TextVersionSummary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      operationId: listVersions
+      tags:
+      - text
+      summary: Список версий
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TextVersionSummary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /versions/{id}:
+    get:
+      operationId: getVersion
+      tags:
+      - text
+      summary: Документ версии
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TextVersion'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /versions/{a}/diff/{b}:
+    get:
+      operationId: diffVersions
+      tags:
+      - text
+      summary: Сравнение версий по блокам
+      parameters:
+      - name: a
+        in: path
+        required: true
+        schema: *id005
+      - name: b
+        in: path
+        required: true
+        schema: *id005
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionDiff'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /media:
+    post:
+      operationId: uploadMedia
+      tags:
+      - text
+      summary: Загрузить картинку → mediaId
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  contentMediaType: image/*
+                material: *id005
+                alt:
+                  type: string
+              required:
+              - file
+              - material
+      responses:
+        '201':
+          description: Создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /versions/{id}/exports:
+    post:
+      operationId: exportVersion
+      tags:
+      - text
+      summary: Экспорт docx / md
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  $ref: '#/components/schemas/ExportFormat'
+              required:
+              - format
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Export'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials/{id}/sources:
+    get:
+      operationId: listSources
+      tags:
+      - writer
+      summary: Документы-источники
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SourceDocument'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: addSource
+      tags:
+      - writer
+      summary: Добавить источник (url, заметка, расшифровка; файл — multipart)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceDocumentCreate'
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                title:
+                  type: string
+              required:
+              - file
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceDocument'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /sources/{id}:
+    delete:
+      operationId: deleteSource
+      tags:
+      - writer
+      summary: Убрать источник
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Удалён
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials/{id}/outline:
+    get:
+      operationId: getOutline
+      tags:
+      - writer
+      summary: План
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outline'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    put:
+      operationId: putOutline
+      tags:
+      - writer
+      summary: Сохранить план
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Outline'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outline'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /materials/{id}/chat:
+    get:
+      operationId: listChat
+      tags:
+      - writer
+      summary: Сообщения чата
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: after
+        in: query
+        required: false
+        schema: &id006
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: postChat
+      tags:
+      - writer
+      summary: Сообщение человека; ответ агента — SSE chat.delta, затем chat.message
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatMessageCreate'
+      responses:
+        '202':
+          description: Принято
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooMany'
+  /chat/{id}/proposal/{decision}:
+    post:
+      operationId: decideProposal
+      tags:
+      - writer
+      summary: Принять / отклонить предложенную правку агента
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: decision
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - accept
+          - reject
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /materials/{id}/writer/draft:
+    post:
+      operationId: writerDraft
+      tags:
+      - writer
+      summary: Написать черновик по плану и источникам → версия 1 от агента (асинхронно)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '202':
+          description: Принято
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+  /materials/{id}/runs:
+    post:
+      operationId: startRuns
+      tags:
+      - checks
+      summary: Запустить проверки на текущей версии
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunRequest'
+      responses:
+        '202':
+          description: Поставлены в очередь
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CheckRun'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooMany'
+    get:
+      operationId: getPassport
+      tags:
+      - checks
+      summary: 'Паспорт: прогоны материала'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CheckRun'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /runs/{id}:
+    get:
+      operationId: getRun
+      tags:
+      - checks
+      summary: Статус и отчёт прогона
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckRun'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials/{id}/findings:
+    get:
+      operationId: listFindings
+      tags:
+      - findings
+      summary: Находки с якорями для версии
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: version
+        in: query
+        required: false
+        schema: *id005
+        description: по умолчанию — текущая
+      - name: type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/FindingType'
+      - name: severity
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/FindingSeverity'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/FindingStatus'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Finding'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: createFinding
+      tags:
+      - findings
+      summary: Ручная находка или комментарий
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindingCreate'
+      responses:
+        '201':
+          description: Создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Finding'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /findings/{id}/decision:
+    post:
+      operationId: decideFinding
+      tags:
+      - findings
+      summary: Решение по находке
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindingDecision'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Finding'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /findings/decisions:
+    post:
+      operationId: decideFindingsBatch
+      tags:
+      - findings
+      summary: Пакетное решение (принять автоправки)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                findingIds:
+                  type: array
+                  items: *id005
+                decision:
+                  $ref: '#/components/schemas/FindingDecision'
+              required:
+              - findingIds
+              - decision
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Finding'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /findings/{id}/discussion:
+    get:
+      operationId: listDiscussion
+      tags:
+      - findings
+      summary: Обсуждение находки
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Discussion'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: postDiscussion
+      tags:
+      - findings
+      summary: Реплика
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                parent: *id005
+              required:
+              - text
+      responses:
+        '201':
+          description: Создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discussion'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/settings:
+    get:
+      operationId: getSettings
+      tags:
+      - office
+      summary: Настройки редакции
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeSettings'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    put:
+      operationId: putSettings
+      tags:
+      - office
+      summary: Изменить настройки (editor)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeSettings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeSettings'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/dictionaries:
+    get:
+      operationId: listDictionaries
+      tags:
+      - office
+      summary: Справочники
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Dictionary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: createDictionary
+      tags:
+      - office
+      summary: Создать справочник
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dictionary'
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dictionary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/dictionaries/{d}:
+    patch:
+      operationId: patchDictionary
+      tags:
+      - office
+      summary: Изменить справочник
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/d'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dictionary'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dictionary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    delete:
+      operationId: deleteDictionary
+      tags:
+      - office
+      summary: Удалить справочник
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/d'
+      responses:
+        '204':
+          description: Удалён
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/dictionaries/{d}/entries:
+    get:
+      operationId: listEntries
+      tags:
+      - office
+      summary: Записи
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/d'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DictionaryEntry'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: createEntry
+      tags:
+      - office
+      summary: Добавить запись
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/d'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryEntry'
+      responses:
+        '201':
+          description: Создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryEntry'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/dictionaries/{d}/entries/{e}:
+    patch:
+      operationId: patchEntry
+      tags:
+      - office
+      summary: Изменить запись
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/d'
+      - $ref: '#/components/parameters/e'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryEntry'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryEntry'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    delete:
+      operationId: deleteEntry
+      tags:
+      - office
+      summary: Удалить запись
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/d'
+      - $ref: '#/components/parameters/e'
+      responses:
+        '204':
+          description: Удалена
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/memory:
+    get:
+      operationId: listMemory
+      tags:
+      - office
+      summary: «Больше не показывать»
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EditorialMemory'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/memory/{m}:
+    delete:
+      operationId: deleteMemory
+      tags:
+      - office
+      summary: Вернуть (снять запрет)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/m'
+      responses:
+        '204':
+          description: Удалено
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/model-connection:
+    get:
+      operationId: getModelConnection
+      tags:
+      - office
+      summary: 'BYOK: подключение редакции (ключ маской)'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelConnection'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    put:
+      operationId: putModelConnection
+      tags:
+      - office
+      summary: 'BYOK: задать подключение (ключ только на запись)'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelConnectionPut'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelConnection'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /offices/{id}/usage:
+    get:
+      operationId: getUsage
+      tags:
+      - office
+      summary: Расход за месяц (токены; деньги позже)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: month
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageSummary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /materials/{id}/events:
+    get:
+      operationId: listMaterialEvents
+      tags:
+      - events
+      summary: История материала
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/size'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/events:
+    get:
+      operationId: listOfficeEvents
+      tags:
+      - events
+      summary: Лента редакции
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: from
+        in: query
+        required: false
+        schema: *id006
+      - name: to
+        in: query
+        required: false
+        schema: *id006
+      - name: type
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/EventType'
+      - name: actor
+        in: query
+        required: false
+        schema: *id005
+      - name: material
+        in: query
+        required: false
+        schema: *id005
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/size'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /events:
+    get:
+      operationId: streamEvents
+      tags:
+      - events
+      summary: SSE-поток текущего пользователя
+      description: text/event-stream. Поле `event:` — тип (run.finished, action.created, material.changed, chat.delta, chat.message), `data:` — JSON по схеме SseEvent, `id:` — для Last-Event-ID (повтор
+        за 5 мин). Каждые 25 с — комментарий-heartbeat. Авторизация — заголовок Authorization (клиент на fetch, не EventSource).
+      parameters:
+      - name: Last-Event-ID
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Поток событий
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Строки SSE; data — JSON по SseEvent
+              x-sse-data-schema:
+                $ref: '#/components/schemas/SseEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: Jmix Authorization Server, Authorization Code + PKCE (S256), публичный клиент SPA.
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth2/authorize
+          tokenUrl: /oauth2/token
+          refreshUrl: /oauth2/token
+          scopes:
+            api: доступ к API Editorial Lab
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: *id005
+      description: ID ресурса
+    d:
+      name: d
+      in: path
+      required: true
+      schema: *id005
+      description: ID справочника
+    e:
+      name: e
+      in: path
+      required: true
+      schema: *id005
+      description: ID записи
+    m:
+      name: m
+      in: path
+      required: true
+      schema: *id005
+      description: ID записи памяти
+    page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+  responses:
+    BadRequest:
+      description: 400 — VALIDATION
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: 401 — UNAUTHENTICATED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: 403 — NO_MEMBERSHIP / ROLE_REQUIRED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: 404 — NOT_FOUND
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 409 — DRAFT_DIRTY / NOT_ASSIGNEE / STALE_REVISION / CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: 422 — TRANSITION_BLOCKED (blockers) / UNKNOWN_NODE / SCHEMA_VERSION / NO_APPROVED_PROMPT / BYOK_KEY_FAILED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooMany:
+      description: 429 — QUOTA_EXCEEDED / RATE_LIMITED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    MaterialState:
+      type: string
+      enum:
+      - assignment
+      - draft
+      - review
+      - meaningClosed
+      - readyToRelease
+      - published
+      - rejected
+    MaterialSource:
+      type: string
+      enum:
+      - upload
+      - paste
+      - writer
+      - brief
+      - order
+    MembershipRole:
+      type: string
+      enum:
+      - editor
+      - author
+    PanelAction:
+      type: string
+      enum:
+      - submit
+      - close-meaning
+      - ready
+      - publish
+      - reject
+      - return
+    CheckType:
+      type: string
+      enum:
+      - typography
+      - style
+      - glossary
+      - requirements
+      - facts
+      - risks
+      - ai_signal
+    RunScope:
+      type: string
+      enum:
+      - full
+      - changed_blocks
+    CheckRunStatus:
+      type: string
+      enum:
+      - queued
+      - running
+      - done
+      - failed
+      - outdated
+    FindingType:
+      type: string
+      enum:
+      - typography
+      - style
+      - glossary
+      - requirement
+      - fact
+      - risk
+      - ai_signal
+      - gap
+      - comment
+    FindingSeverity:
+      type: string
+      enum:
+      - mandatory
+      - advisory
+    FindingStatus:
+      type: string
+      enum:
+      - open
+      - inProgress
+      - accepted
+      - rejected
+      - withdrawn
+      - outdated
+    ClaimStatus:
+      type: string
+      enum:
+      - likely_false
+      - unverified
+      - confirmed_web
+      - confirmed_source
+    AnchorStatus:
+      type: string
+      enum:
+      - exact
+      - relocated
+      - lost
+    SourceKind:
+      type: string
+      enum:
+      - web
+      - dictionary
+      - material
+      - registry
+    SourceDocumentKind:
+      type: string
+      enum:
+      - url
+      - file
+      - note
+      - transcript
+    AuthorKind:
+      type: string
+      enum:
+      - human
+      - agent
+    VersionReason:
+      type: string
+      enum:
+      - manual
+      - handover
+    ExportFormat:
+      type: string
+      enum:
+      - docx
+      - md
+    ImportStatus:
+      type: string
+      enum:
+      - pending
+      - done
+      - failed
+    DictionaryKind:
+      type: string
+      enum:
+      - styleguide
+      - glossary
+      - stopwords
+    ProposalStatus:
+      type: string
+      enum:
+      - open
+      - accepted
+      - rejected
+    Purpose:
+      type: string
+      enum:
+      - check
+      - writing
+      - chat
+    UsageKind:
+      type: string
+      enum:
+      - tokens
+      - search
+    WorkActionType:
+      type: string
+      enum:
+      - self_check
+      - review
+      - close_meaning
+      - release
+    EventType:
+      type: string
+      enum:
+      - material.created
+      - material.changed
+      - action.created
+      - chat.message
+      - chat.delta
+      - version.committed
+      - material.handed_over
+      - run.started
+      - run.finished
+      - run.failed
+      - finding.decided
+      - state.changed
+      - exported
+      - published
+      - rejected
+      - dictionary.changed
+      - settings.changed
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        instance:
+          type: string
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Blocker'
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              pointer:
+                type: string
+              message:
+                type: string
+      required:
+      - title
+      - status
+      - code
+      description: RFC 9457 problem+json
+    ErrorCode:
+      type: string
+      enum:
+      - VALIDATION
+      - UNAUTHENTICATED
+      - NO_MEMBERSHIP
+      - ROLE_REQUIRED
+      - NOT_FOUND
+      - DRAFT_DIRTY
+      - NOT_ASSIGNEE
+      - STALE_REVISION
+      - TRANSITION_BLOCKED
+      - UNKNOWN_NODE
+      - SCHEMA_VERSION
+      - QUOTA_EXCEEDED
+      - NO_APPROVED_PROMPT
+      - BYOK_KEY_FAILED
+      - RATE_LIMITED
+      - CONFLICT
+    Blocker:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - finding
+          - run
+          - requirement
+          - other
+        id: *id005
+        title:
+          type: string
+      required:
+      - kind
+      - title
+    Membership:
+      type: object
+      properties:
+        id: *id005
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        role:
+          $ref: '#/components/schemas/MembershipRole'
+        active:
+          type: boolean
+      required:
+      - id
+      - office
+      - role
+    OfficeRef:
+      type: object
+      properties:
+        id: *id005
+        name:
+          type: string
+        slug:
+          type: string
+      required:
+      - id
+      - name
+    Me:
+      type: object
+      properties:
+        id: *id005
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+        currentOffice: *id005
+      required:
+      - id
+      - username
+      - memberships
+    MePatch:
+      type: object
+      properties:
+        fullName:
+          type: string
+        currentPassword:
+          type: string
+          writeOnly: true
+        newPassword:
+          type: string
+          writeOnly: true
+          minLength: 10
+        currentOffice: *id005
+    MemberRef:
+      type: object
+      properties:
+        membershipId: *id005
+        userId: *id005
+        fullName:
+          type: string
+        role:
+          $ref: '#/components/schemas/MembershipRole'
+      required:
+      - membershipId
+      - fullName
+    WorkAction:
+      type: object
+      properties:
+        id: *id005
+        material:
+          $ref: '#/components/schemas/MaterialRef'
+        actionType:
+          $ref: '#/components/schemas/WorkActionType'
+        createdAt: *id006
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date
+      required:
+      - id
+      - material
+      - actionType
+      - createdAt
+    MaterialRef:
+      type: object
+      properties:
+        id: *id005
+        title:
+          type: string
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        state:
+          $ref: '#/components/schemas/MaterialState'
+      required:
+      - id
+      - title
+      - state
+    Material:
+      type: object
+      properties:
+        id: *id005
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        title:
+          type: string
+        state:
+          $ref: '#/components/schemas/MaterialState'
+        source:
+          $ref: '#/components/schemas/MaterialSource'
+        author:
+          $ref: '#/components/schemas/MemberRef'
+        currentAssignee:
+          $ref: '#/components/schemas/MemberRef'
+        requirementsText:
+          type:
+          - string
+          - 'null'
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date
+        currentVersion:
+          oneOf:
+          - $ref: '#/components/schemas/TextVersionSummary'
+          - type: 'null'
+        workingDraftDirty:
+          type: boolean
+        canEdit:
+          type: boolean
+          description: текущий пользователь — исполнитель
+        publishedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        publishedUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+        rejectReason:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - office
+      - title
+      - state
+      - source
+      - author
+      - workingDraftDirty
+      - canEdit
+    MaterialPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialRef'
+        total:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer
+      required:
+      - items
+      - total
+    MaterialCreate:
+      type: object
+      properties:
+        office: *id005
+        title:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          enum:
+          - upload
+          - paste
+          - writer
+        requirementsText:
+          type: string
+        deadline:
+          type: string
+          format: date
+        text:
+          type: string
+          description: 'для paste: плоский текст или markdown'
+        importId: *id005
+      required:
+      - office
+      - title
+      - source
+      description: upload — нужен importId; paste — text; writer — пустой черновик, путь писателя
+    MaterialPatch:
+      type: object
+      properties:
+        title:
+          type: string
+        requirementsText:
+          type:
+          - string
+          - 'null'
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date
+    Import:
+      type: object
+      properties:
+        id: *id005
+        status:
+          $ref: '#/components/schemas/ImportStatus'
+        warnings:
+          type: array
+          items:
+            type: string
+        converter:
+          type: string
+          enum:
+          - pandoc
+          - docx4j
+      required:
+      - id
+      - status
+    ActionButton:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/PanelAction'
+        label:
+          type: string
+        enabled:
+          type: boolean
+        requiresReason:
+          type: boolean
+        canOverride:
+          type: boolean
+          description: редактор может пройти с причиной
+      required:
+      - action
+      - label
+      - enabled
+    ActionPanel:
+      type: object
+      properties:
+        materialId: *id005
+        state:
+          $ref: '#/components/schemas/MaterialState'
+        currentAction:
+          type:
+          - string
+          - 'null'
+        assignee:
+          $ref: '#/components/schemas/MemberRef'
+        buttons:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionButton'
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Blocker'
+      required:
+      - materialId
+      - state
+      - buttons
+      - blockers
+    ActionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: обязательна для reject и для override
+        override:
+          type: boolean
+          default: false
+          description: пройти при блокирующих находках (только editor), причина обязательна
+        comment:
+          type: string
+    ProseMirrorDoc:
+      $ref: document.schema.json
+    Draft:
+      type: object
+      properties:
+        materialId: *id005
+        revision:
+          type: integer
+        doc:
+          $ref: '#/components/schemas/ProseMirrorDoc'
+        dirty:
+          type: boolean
+        savedAt: *id006
+      required:
+      - materialId
+      - revision
+      - doc
+      - dirty
+    DraftPut:
+      type: object
+      properties:
+        revision:
+          type: integer
+          description: ревизия, от которой правили
+        doc:
+          $ref: '#/components/schemas/ProseMirrorDoc'
+      required:
+      - revision
+      - doc
+    TextVersionSummary:
+      type: object
+      properties:
+        id: *id005
+        number:
+          type: integer
+        reason:
+          $ref: '#/components/schemas/VersionReason'
+        authorKind:
+          $ref: '#/components/schemas/AuthorKind'
+        model:
+          type:
+          - string
+          - 'null'
+        comment:
+          type:
+          - string
+          - 'null'
+        committedBy:
+          $ref: '#/components/schemas/MemberRef'
+        createdAt: *id006
+        hash:
+          type: string
+      required:
+      - id
+      - number
+      - reason
+      - authorKind
+      - createdAt
+    TextVersion:
+      allOf:
+      - $ref: '#/components/schemas/TextVersionSummary'
+      - type: object
+        properties:
+          doc:
+            $ref: '#/components/schemas/ProseMirrorDoc'
+        required:
+        - doc
+    VersionDiff:
+      type: object
+      properties:
+        from: *id005
+        to: *id005
+        blocks:
+          type: array
+          items:
+            type: object
+            properties:
+              blockId:
+                type: string
+              change:
+                type: string
+                enum:
+                - added
+                - removed
+                - changed
+                - unchanged
+              authorKind:
+                $ref: '#/components/schemas/AuthorKind'
+            required:
+            - blockId
+            - change
+      required:
+      - from
+      - to
+      - blocks
+    Media:
+      type: object
+      properties:
+        id: *id005
+        url:
+          type: string
+          format: uri
+          description: подписанная ссылка, живёт ограниченно
+        alt:
+          type: string
+      required:
+      - id
+      - url
+    Export:
+      type: object
+      properties:
+        id: *id005
+        format:
+          $ref: '#/components/schemas/ExportFormat'
+        url:
+          type: string
+          format: uri
+      required:
+      - id
+      - format
+      - url
+    SourceDocument:
+      type: object
+      properties:
+        id: *id005
+        kind:
+          $ref: '#/components/schemas/SourceDocumentKind'
+        title:
+          type: string
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        fileUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+        textPreview:
+          type: string
+        addedBy:
+          $ref: '#/components/schemas/MemberRef'
+        addedAt: *id006
+      required:
+      - id
+      - kind
+      - title
+      - addedAt
+    SourceDocumentCreate:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - url
+          - note
+          - transcript
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        text:
+          type: string
+      required:
+      - kind
+    Outline:
+      type: object
+      properties:
+        revision:
+          type: integer
+        thesis:
+          type: string
+        angle:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineItem'
+      required:
+      - items
+    OutlineItem:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutlineItem'
+      required:
+      - text
+    ProposedChange:
+      type: object
+      properties:
+        anchors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Anchor'
+        replacement:
+          $ref: '#/components/schemas/ProseMirrorDoc'
+      required:
+      - anchors
+      - replacement
+    ChatMessage:
+      type: object
+      properties:
+        id: *id005
+        authorKind:
+          $ref: '#/components/schemas/AuthorKind'
+        author:
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        text:
+          type: string
+        blockRefs:
+          type: array
+          items:
+            type: string
+        findingRefs:
+          type: array
+          items: *id005
+        proposedChange:
+          oneOf:
+          - $ref: '#/components/schemas/ProposedChange'
+          - type: 'null'
+        proposalStatus:
+          oneOf:
+          - $ref: '#/components/schemas/ProposalStatus'
+          - type: 'null'
+        interrupted:
+          type: boolean
+        promptVersionId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        at: *id006
+      required:
+      - id
+      - authorKind
+      - text
+      - at
+    ChatMessageCreate:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+        blockRefs:
+          type: array
+          items:
+            type: string
+        findingRefs:
+          type: array
+          items: *id005
+      required:
+      - text
+    JobAccepted:
+      type: object
+      properties:
+        jobId: *id005
+        status:
+          type: string
+          enum:
+          - accepted
+      required:
+      - jobId
+      - status
+    RunRequest:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckType'
+        scope:
+          $ref: '#/components/schemas/RunScope'
+        selfCheck:
+          type: boolean
+      required:
+      - types
+    BlockReport:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - done
+          - failed
+          - skipped_no_prompt
+          - skipped_no_input
+        metrics:
+          type: object
+          additionalProperties:
+            type: number
+        data:
+          type: object
+      required:
+      - status
+    CheckRun:
+      type: object
+      properties:
+        id: *id005
+        material: *id005
+        version:
+          $ref: '#/components/schemas/TextVersionSummary'
+        checkType:
+          $ref: '#/components/schemas/CheckType'
+        scope:
+          $ref: '#/components/schemas/RunScope'
+        selfCheck:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/CheckRunStatus'
+        initiator:
+          $ref: '#/components/schemas/MemberRef'
+        startedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        finishedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        error:
+          type:
+          - string
+          - 'null'
+        promptVersionIds:
+          type: array
+          items: *id005
+        report:
+          type: object
+          properties:
+            blocks:
+              type: object
+              additionalProperties:
+                $ref: '#/components/schemas/BlockReport'
+        findingCounts:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+      - id
+      - material
+      - version
+      - checkType
+      - status
+    Anchor:
+      type: object
+      properties:
+        versionId: *id005
+        blockId:
+          type: string
+          pattern: ^b_[0-9a-z]{10}$
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 0
+        quote:
+          type: string
+        prefix:
+          type: string
+          maxLength: 32
+        suffix:
+          type: string
+          maxLength: 32
+        status:
+          $ref: '#/components/schemas/AnchorStatus'
+      required:
+      - versionId
+      - blockId
+      - start
+      - end
+      - quote
+      - status
+      description: contracts/anchor.md; [start,end) в UTF-16 по blockText
+    SourceRef:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/SourceKind'
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        title:
+          type: string
+        snippet:
+          type: string
+        sourceDocumentId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - kind
+    Finding:
+      type: object
+      properties:
+        id: *id005
+        runId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        type:
+          $ref: '#/components/schemas/FindingType'
+        severity:
+          $ref: '#/components/schemas/FindingSeverity'
+        status:
+          $ref: '#/components/schemas/FindingStatus'
+        title:
+          type: string
+        explanation:
+          type: string
+        suggestion:
+          oneOf:
+          - type: object
+            properties:
+              replace:
+                type: string
+            required:
+            - replace
+          - type: 'null'
+        autoFix:
+          type: boolean
+        claimStatus:
+          oneOf:
+          - $ref: '#/components/schemas/ClaimStatus'
+          - type: 'null'
+        requirementQuote:
+          type:
+          - string
+          - 'null'
+        anchors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Anchor'
+          description: 0..N; [] — на весь документ или «место не найдено» (placeNotFound)
+        placeNotFound:
+          type: boolean
+        needsRecheck:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceRef'
+        decidedBy:
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        decidedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        decisionComment:
+          type:
+          - string
+          - 'null'
+        createdBy:
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+      required:
+      - id
+      - type
+      - severity
+      - status
+      - title
+      - anchors
+      - autoFix
+    FindingCreate:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - comment
+          - gap
+          - fact
+          - style
+          - requirement
+          - risk
+        severity:
+          $ref: '#/components/schemas/FindingSeverity'
+        title:
+          type: string
+        explanation:
+          type: string
+        anchors:
+          type: array
+          items:
+            type: object
+            properties:
+              blockId:
+                type: string
+              start:
+                type: integer
+              end:
+                type: integer
+            required:
+            - blockId
+            - start
+            - end
+      required:
+      - type
+      - title
+    FindingDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - accept
+          - reject
+          - withdraw
+        comment:
+          type: string
+        remember:
+          type: boolean
+          default: false
+          description: «больше не показывать» — только editor
+      required:
+      - decision
+    Discussion:
+      type: object
+      properties:
+        id: *id005
+        author:
+          $ref: '#/components/schemas/MemberRef'
+        text:
+          type: string
+        parent:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        resolved:
+          type: boolean
+        at: *id006
+      required:
+      - id
+      - author
+      - text
+      - at
+    OfficeSettings:
+      type: object
+      properties:
+        typographyRules:
+          type: object
+        enabledChecks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckType'
+        styleguide:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        glossary:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - enabledChecks
+    Dictionary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/DictionaryKind'
+        name:
+          type: string
+        isDefault:
+          type: boolean
+          readOnly: true
+      required:
+      - kind
+      - name
+    DictionaryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        term:
+          type: string
+        variants:
+          type: array
+          items:
+            type: string
+        preferred:
+          type: string
+        rule:
+          type: string
+        severity:
+          $ref: '#/components/schemas/FindingSeverity'
+      required:
+      - term
+    EditorialMemory:
+      type: object
+      properties:
+        id: *id005
+        fingerprint:
+          type: string
+        checkType:
+          $ref: '#/components/schemas/CheckType'
+        scope:
+          type: string
+          enum:
+          - office
+          - material
+        quote:
+          type: string
+        createdBy:
+          $ref: '#/components/schemas/MemberRef'
+        createdAt: *id006
+      required:
+      - id
+      - fingerprint
+      - checkType
+      - scope
+    ModelConnection:
+      type: object
+      properties:
+        id: *id005
+        provider:
+          type: string
+        model:
+          type: string
+        baseUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+        supportsWebSearch:
+          type: boolean
+        active:
+          type: boolean
+        apiKeyMasked:
+          type: string
+        dataLeavesRussia:
+          type: boolean
+      required:
+      - provider
+      - model
+      - active
+    ModelConnectionPut:
+      type: object
+      properties:
+        provider:
+          type: string
+        model:
+          type: string
+        baseUrl:
+          type: string
+          format: uri
+        apiKey:
+          type: string
+          writeOnly: true
+        active:
+          type: boolean
+      required:
+      - provider
+      - model
+    UsageRecord:
+      type: object
+      properties:
+        at: *id006
+        purpose:
+          $ref: '#/components/schemas/Purpose'
+        kind:
+          $ref: '#/components/schemas/UsageKind'
+        material:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        runId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        blockId:
+          type:
+          - string
+          - 'null'
+        model:
+          type: string
+        ownKey:
+          type: boolean
+        inputTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        searchCalls:
+          type: integer
+        attempt:
+          type: integer
+        estimated:
+          type: boolean
+        promptVersionId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        costRub:
+          type:
+          - number
+          - 'null'
+          description: null — деньги позже
+      required:
+      - at
+      - purpose
+      - kind
+      - inputTokens
+      - outputTokens
+    UsageSummary:
+      type: object
+      properties:
+        month:
+          type: string
+        byPurpose:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              inputTokens:
+                type: integer
+              outputTokens:
+                type: integer
+              calls:
+                type: integer
+        ownKey:
+          type: object
+          properties:
+            inputTokens:
+              type: integer
+            outputTokens:
+              type: integer
+        platformKey:
+          type: object
+          properties:
+            inputTokens:
+              type: integer
+            outputTokens:
+              type: integer
+        quota:
+          type: 'null'
+          description: деньги позже
+        recent:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageRecord'
+      required:
+      - month
+      - byPurpose
+    Event:
+      type: object
+      properties:
+        id: *id005
+        type:
+          $ref: '#/components/schemas/EventType'
+        at: *id006
+        actor:
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        material:
+          oneOf:
+          - $ref: '#/components/schemas/MaterialRef'
+          - type: 'null'
+        summary:
+          type: string
+        targetType:
+          type:
+          - string
+          - 'null'
+        targetId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        payload:
+          type: object
+      required:
+      - id
+      - type
+      - at
+      - summary
+    EventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        total:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer
+      required:
+      - items
+      - total
+    SseEvent:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - run.finished
+          - action.created
+          - material.changed
+          - chat.delta
+          - chat.message
+        materialId: *id005
+        officeId: *id005
+        runId: *id005
+        actionId: *id005
+        chatMessageId: *id005
+        delta:
+          type: string
+          description: для chat.delta
+        seq:
+          type: integer
+          description: порядок фрагментов chat.delta
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+      required:
+      - type

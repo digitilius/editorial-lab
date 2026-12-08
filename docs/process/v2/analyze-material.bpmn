@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Defs_analyze-material" targetNamespace="http://example.com/editorial">
+<bpmn:process id="analyze-material" name="Анализ материала" isExecutable="false">
+<bpmn:startEvent id="Start" name="Старт"><bpmn:outgoing>Flow_1</bpmn:outgoing></bpmn:startEvent>
+<bpmn:serviceTask id="S_convert" name="Конвертация и разметка (заголовки, лид, подпись)"><bpmn:incoming>Flow_1</bpmn:incoming><bpmn:outgoing>Flow_2</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:serviceTask id="S_genre" name="Определить жанр и профиль"><bpmn:incoming>Flow_2</bpmn:incoming><bpmn:outgoing>Flow_3</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:parallelGateway id="P_split" name=""><bpmn:incoming>Flow_3</bpmn:incoming><bpmn:outgoing>Flow_4</bpmn:outgoing><bpmn:outgoing>Flow_6</bpmn:outgoing></bpmn:parallelGateway>
+<bpmn:serviceTask id="S_b1" name="Карта материала (паспорт, спикеры, источники)"><bpmn:incoming>Flow_4</bpmn:incoming><bpmn:outgoing>Flow_5</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:serviceTask id="S_b2" name="Структура (лид, ход, баланс, опоры)"><bpmn:incoming>Flow_6</bpmn:incoming><bpmn:outgoing>Flow_7</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:parallelGateway id="P_join" name=""><bpmn:incoming>Flow_5</bpmn:incoming><bpmn:incoming>Flow_7</bpmn:incoming><bpmn:outgoing>Flow_8</bpmn:outgoing></bpmn:parallelGateway>
+<bpmn:serviceTask id="S_report" name="Свести в отчёт для редактора"><bpmn:incoming>Flow_8</bpmn:incoming><bpmn:outgoing>Flow_9</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:endEvent id="End" name="Готово"><bpmn:incoming>Flow_9</bpmn:incoming></bpmn:endEvent>
+<bpmn:sequenceFlow id="Flow_1" name="" sourceRef="Start" targetRef="S_convert"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_2" name="" sourceRef="S_convert" targetRef="S_genre"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_3" name="" sourceRef="S_genre" targetRef="P_split"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_4" name="" sourceRef="P_split" targetRef="S_b1"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_5" name="" sourceRef="S_b1" targetRef="P_join"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_6" name="" sourceRef="P_split" targetRef="S_b2"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_7" name="" sourceRef="S_b2" targetRef="P_join"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_8" name="" sourceRef="P_join" targetRef="S_report"></bpmn:sequenceFlow>
+<bpmn:sequenceFlow id="Flow_9" name="" sourceRef="S_report" targetRef="End"></bpmn:sequenceFlow>
+</bpmn:process>
+<bpmndi:BPMNDiagram id="Diagram_analyze-material" name="Анализ материала"><bpmndi:BPMNPlane id="Plane_analyze-material" bpmnElement="analyze-material">
+<bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="212.0" y="232.0" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="167.0" y="272.0" width="126" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_convert_di" bpmnElement="S_convert"><dc:Bounds x="350.0" y="205.0" width="140" height="90"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_genre_di" bpmnElement="S_genre"><dc:Bounds x="540.0" y="205.0" width="140" height="90"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="P_split_di" bpmnElement="P_split"><dc:Bounds x="775.0" y="225.0" width="50" height="50"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_b1_di" bpmnElement="S_b1"><dc:Bounds x="920.0" y="140.0" width="140" height="90"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_b2_di" bpmnElement="S_b2"><dc:Bounds x="920.0" y="270.0" width="140" height="90"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="P_join_di" bpmnElement="P_join"><dc:Bounds x="1155.0" y="225.0" width="50" height="50"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S_report_di" bpmnElement="S_report"><dc:Bounds x="1300.0" y="205.0" width="140" height="90"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="End_di" bpmnElement="End"><dc:Bounds x="1542.0" y="232.0" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1497.0" y="272.0" width="126" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="248.0" y="250.0"/><di:waypoint x="350.0" y="250.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="490.0" y="250.0"/><di:waypoint x="540.0" y="250.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="680.0" y="250.0"/><di:waypoint x="775.0" y="250.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="800.0" y="225.0"/><di:waypoint x="800.0" y="185.0"/><di:waypoint x="920.0" y="185.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5"><di:waypoint x="1060.0" y="185.0"/><di:waypoint x="1180.0" y="185.0"/><di:waypoint x="1180.0" y="225.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6"><di:waypoint x="800.0" y="275.0"/><di:waypoint x="800.0" y="315.0"/><di:waypoint x="920.0" y="315.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7"><di:waypoint x="1060.0" y="315.0"/><di:waypoint x="1180.0" y="315.0"/><di:waypoint x="1180.0" y="275.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8"><di:waypoint x="1205.0" y="250.0"/><di:waypoint x="1300.0" y="250.0"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9"><di:waypoint x="1440.0" y="250.0"/><di:waypoint x="1542.0" y="250.0"/></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>

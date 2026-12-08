@@ -1,0 +1,141 @@
+# План реализации Editorial Lab для облачного агента (2026-11-03, выровнено 2026-12-07)
+
+Для облачного агента Cursor, который разрабатывает Editorial Lab. Репозитории — `architecture/modules.md`, «Репозитории и пакеты». Только разработка: развёртывание на сервер и пилот — вне плана. Этапы продукта — `dev-plan.md`, состав модулей — `architecture/modules.md`.
+
+## 1. Цель
+Рабочий MVP по `mvp-scope.md`: редакции и вход, материал с черновиком и версиями, редактор с находками на полях, проверки волн 1–2, цикл BPMN, писатель. Первая веха — **трек 1, первый срез «принести текст, поправить, сдать редактору»** (2026-12-07, `mvp-scope.md`): вход, материал и редактор TipTap, внешний движок Flowable, `jmix-sse` и «Мои действия». Проверки, агент, LLM и уведомления в первый срез не входят.
+
+## 2. Что лежит в репозитории
+- **Контракты — источник истины для кода, живут в `editorial-lab`:**
+  - `api/openapi.yaml` ← `architecture/contracts/openapi.yaml`;
+  - `api/document.schema.json` ← `architecture/contracts/document.schema.json`;
+  - `backend/src/main/resources/processes/mvp-material-cycle.bpmn` ← `process/mvp-material-cycle.bpmn`.
+- **Остальной дизайн — ссылкой** на `ase-book/service-design` из `docs/README.md`, не копией: модель (`model/entities.md`, `model/states-and-checks.md`), контракты в прозе (`architecture/contracts/*.md`), архитектура (`architecture/*.md`).
+- `docs/adr/` — решения, принятые при реализации; `docs/questions.md` — вопросы агента.
+- Другие репозитории (не этот монорепо): `digitilius/flowable-engine` — сервис движка; `digitilius/jmix-sse` и `digitilius/jmix-notify` — общие аддоны; `digitilius-llm-connection` уже есть; рабочий календарь остаётся в Multi-reestr.
+- Копии контрактов в ase-book после переноса — **ссылками, не зеркалом** (закрыто 2026-12-06, правило: `architecture/modules.md`, «Организация работ»). Пока репозиториев нет, рабочие копии остаются в `service-design/architecture/contracts/`.
+
+## 3. Порядок чтения для агента
+1. `README.md` (журнал решений: читать снизу вверх, последнее решение главнее).
+2. `mvp-scope.md`, `architecture/modules.md`.
+3. Контракты: `architecture/contracts/openapi.md` → `openapi.yaml`; `document-schema.md` → `document.schema.json`; `anchor.md`; `check-block.md`; `llm-gateway.md`.
+4. Модель: `model/entities.md` (атрибуты и enum), `model/erd.md`.
+5. Безопасность и вход: `architecture/security-roles.md`, `architecture/frontend.md` («Вход»).
+6. По треку: процесс — `architecture/processes.md`, `process/mvp-material-cycle.bpmn`, `model/states-and-checks.md`; проверки — `architecture/check-orchestration.md`; фронт — `architecture/frontend.md`, `service/screens.md`; писатель — `service/agent-writer.md`; файлы — `architecture/file-storage.md`; админка — `architecture/admin-ui.md`.
+7. Не канон: `model/data-model.md`, `model/text-states.md`, `process/v1`, `process/v2` (устарели), `automation-catalog.md` (каталог идей, не задание).
+
+## 4. Трек 1. Первый срез: «принести текст, поправить, сдать редактору» (2026-12-07)
+Кликабельный сценарий из `mvp-scope.md`, «Первый срез»: Анна входит, вставляет или импортирует текст, правит в TipTap, сохраняет версию, сдаёт редактору; задача сразу появляется у Маши в «Мои действия» через `jmix-sse`; Маша принимает или возвращает. Репозитории среза: `digitilius/editorial-lab`, `digitilius/flowable-engine`, `digitilius/jmix-sse`. Вне среза: агент и LLM, проверки, `jmix-notify` и Max, дайджест и `editorial-lab-bpmsru`, календарь, приглашения, деньги и BYOK.
+Каждый шаг — один PR (в своём репозитории, если шаг его касается), заканчивается тем, что можно проверить командой, запросом или кликом.
+
+### Шаг 1.1. Каркас: Jmix 3 + compose + CI
+- Jmix 3.0.x (последняя использованная — 3.0.3), Gradle, PostgreSQL 16, пакет `com.digitilius.editoriallab`. Аддоны: Authorization Server, Audit, Russian Translation, Application Settings. Аддон BPM не подключаем: процессы исполняет внешний сервис Flowable (`digitilius/flowable-engine`) — архитектурный выбор. Generic REST не берём (`architecture/api.md`). Quartz не подключаем: очередь и расписание — db-scheduler (когда понадобится).
+- `deploy/compose.yaml`: приложение, его PostgreSQL, сервис движка и его PostgreSQL (две БД); multi-stage Dockerfile, non-root.
+- GitHub Actions: сборка Gradle + тесты; заготовки job для фронта и проверки OpenAPI.
+- **Готово, когда:** `docker compose up` поднимает приложение, движок и две БД; админка Jmix открывается, вход `admin`; CI зелёный на PR; `GET /actuator/health` = UP.
+
+### Шаг 1.2. Редакции, пользователи, членства, вход PKCE
+- Сущности `EditorialOffice`, `User` (+`currentOffice`), `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `MaterialProfile` — атрибуты и enum по `model/entities.md` (EnumClass с id по правилу «Integer с шагом 10 / String»). Схема — только Liquibase.
+- Роли Jmix `admin`, `member`, `editor`; row-level `isolation`, `own-materials` (`architecture/security-roles.md`); `MembershipService` (роль в редакции, проверка действия).
+- Authorization Server: публичный клиент SPA, Authorization Code + PKCE (S256), refresh, отзыв.
+- Админские экраны 1–3 (`architecture/admin-ui.md`): редакции, пользователи, членства, «Создать пользователя и членство».
+- Сид первого среза: один офис, админ, автор Анна, редактор Маша.
+- API: `GET/PATCH /me`, `GET/PUT /offices/{id}/settings`, справочники.
+- **Готово, когда:** интеграционный тест получает токен по PKCE и вызывает `GET /me` с членствами; пользователь без членства получает 403 `NO_MEMBERSHIP` на чужую редакцию; тест изоляции: две редакции, данные одной не видны из другой; сид Анны и Маши поднимается вместе с приложением.
+
+### Шаг 1.3. Материал, черновик, версии, blockId
+- Сущности `Material` (вкл. `author`, `outline`, `source` с `writer`, `workingDraft`, `workingDraftDirty`), `TextVersion` (`document`, `plainText`, `hash`, `reason`, `authorKind`, `promptVersion`), `Media` (FileRef, локальное хранилище), `Import`, `Export` (сущности; конвертеры — шаг 1.6).
+- Валидатор документа по `api/document.schema.json` (networknt) + `BlockIdNormalizer` (`architecture/contracts/document-schema.md`: формат `b_`+nanoid(10), дубликаты — новый id второму по порядку, пустые — выдать); `blockText` и `plainText` по контракту (UTF-16, `hardBreak` = `\n`, блоки через `\n\n`).
+- Черновик: оптимистическая блокировка по `revision`, правит только `currentAssignee` (409 `NOT_ASSIGNEE` / `STALE_REVISION`); неизвестный узел — 422 `UNKNOWN_NODE`, `schemaVersion ≠ 1` — 422 `SCHEMA_VERSION`.
+- `VersionService.commit` (manual / handover), неизменяемость версии, diff по блокам.
+- **Готово, когда:** юнит-тесты на пример из `document-schema.md` и на правила разбиения/слияния/копии (фикстуры JSON); `PUT draft` → `POST versions` → `GET versions/{id}` возвращает тот же документ с нормализованными id и `hash`; конкурентный `PUT` со старым `revision` → 409.
+
+### Шаг 1.4. API по `openapi.yaml` + контрактный тест
+- Интерфейсы контроллеров генерируются из `api/openapi.yaml` (openapi-generator, `interfaceOnly`, Spring), реализуются вручную; ответы — DTO, ошибки — `application/problem+json` с `code`.
+- Реализовать эндпоинты треков 1: `/me`, `/materials` (создание с `source`, список с `page`/`size`), `/materials/{id}`, `/draft`, `/versions`, `/versions/{a}/diff/{b}`, `/media`, справочники и настройки, `/materials/{id}/events`, `/offices/{id}/events`. Остальные — 501 с `code`, пока трек не дошёл.
+- Контрактный тест: springdoc `/v3/api-docs` сверяется с `api/openapi.yaml` (openapi-diff, без ломающих отличий), плюс проверка ответов на соответствие схемам (например, swagger-request-validator в MockMvc).
+- **Готово, когда:** CI падает при расхождении кода и `openapi.yaml`; `npx @redocly/cli lint api/openapi.yaml` чистый; все реализованные эндпоинты покрыты тестом «запрос → ответ по схеме».
+
+### Шаг 1.5. События и SSE (`jmix-sse`)
+- Журнал предметных событий материала и редакции — в ядре: `Event` (только добавление; типы из `EventType`), `EventLog.append` из сервисов 1–2 (`material.created`, `version.committed`, `dictionary.changed`, `settings.changed`, …); видимость как у материала; API `GET /materials/{id}/events`, `GET /offices/{id}/events`.
+- Живой поток в браузер — аддон `jmix-sse` (отдельный репозиторий `digitilius/jmix-sse`, бриф `architecture/addons/jmix-sse.md`). Хозяин публикует внутреннее событие после коммита; аддон отдаёт `GET /events` (`text/event-stream`): `Last-Event-ID` (окно 5 мин), heartbeat 25 с, авторизация заголовком `Authorization` (fetch-стрим, не голый `EventSource`). Фанат-аут между узлами — PostgreSQL `LISTEN`/`NOTIFY` (на одном узле не обязателен).
+- **Готово, когда:** аддон подключён, самодельного SSE в ядре нет; тест: подписка → `PATCH /materials/{id}` → приходит `material.changed`; переподключение с `Last-Event-ID` отдаёт пропущенные; пользователь другой редакции событие не получает; heartbeat виден в потоке.
+
+### Шаг 1.6 (после 1.5). Импорт и экспорт
+- Импорт docx (Pandoc или docx4j — выбрать в ADR, вопрос открыт в `architecture/import-export.md`) и вставки (markdown) в схему документа; экспорт docx/md (`architecture/contracts/document-schema.md`, «Импорт и экспорт»).
+- **Готово, когда:** фикстуры docx из текстов ASE импортируются без потери структуры (заголовки, списки, таблицы, картинки с подписями, сноски); экспорт md и обратный импорт дают тот же документ с точностью до id.
+
+### Шаг 1.7. Внешний движок и тонкий процесс сдачи
+- Сервис `digitilius/flowable-engine` (Flowable 8.0.x, своя БД, вебхуки на создание, назначение и завершение задачи) — бриф `architecture/addons/flowable-engine.md`. В ядре — тонкий REST-клиент, не аддон Jmix.
+- BPMN первого среза (в `backend/src/main/resources/processes`, деплой в движок через REST): черновик → «сдать редактору» → Маша «принять» или «вернуть» (без волн проверок и пути писателя). Шаги людей — обычные user task; `tenantId` = редакция, группы кандидатов — «редакция:роль», права проверяет ядро.
+- Вебхук → внутреннее событие → `jmix-sse` и проекция в «Мои действия». Опрос движка — страховка от потерянных событий.
+- **Готово, когда:** Анна сдаёт материал (API) — у Маши появляется задача; Маша возвращает — задача снова у Анны; принимает — материал в следующем состоянии. Вебхук доходит; отказ транзакции хозяина не оставляет «ложной» задачи в инбоксе.
+
+### Шаг 1.8. Фронт первого среза
+- В `frontend/`: вход PKCE, TipTap по `document-schema.md`, сохранение версии, вставка/импорт, «сдать редактору», список «Мои действия», живое появление задачи по SSE (`@microsoft/fetch-event-source`).
+- Находки на полях, автоправки и остальной рабочий UI — в треке 2, после среза.
+- **Готово, когда:** сценарий «Первый срез» из `mvp-scope.md` проходит руками в браузере на сиде Анны и Маши.
+
+## 5. Следующие треки (кратко)
+| Трек | Модули | Зависит от | Содержание | Старт |
+|---|---|---|---|---|
+| 2. Фронт | 3 | 1.8, типы из 1.4; для моков — только `openapi.yaml` | Доводим рабочий UI: находки на полях и подсветка по `anchor.md`, автоправки, полный набор экранов. Каркас входа, TipTap, «Мои действия» и SSE уже в шаге 1.8 | прототип полей на моках — сразу; доводка — после 1.8 |
+| 3. Движок проверок | 4 + 5 | 1.3, 1.5 | очередь `CheckJob` в PostgreSQL (db-scheduler), воркеры, SPI `CheckBlock` (`check-block.md`), якоря и перепривязка (`anchor.md`), паспорт, решения, память; блоки волны 1 детерминированные: `typography.rules`, `glossary.dictionary`, `style.repeats`, `style.long-sentences` | после 1.3 |
+| 4. LLM-шлюз | 6 | 1.2 | аддон `digitilius-llm-connection`; `LlmGateway` по `llm-gateway.md`: резолвер подключения, BYOK (`editor`), `Prompt`/`PromptVersion` с ревью и экраном в админке, JSON Schema, учёт `UsageRecord` без денег, `QuotaHook` = ALLOW, `LlmTrace`; затем блоки `style.stamps`, `requirements.coverage`, `facts.sources` | после 1.2; LLM-блоки — после треков 3 и 4 |
+| 5. Процесс (полный цикл) | 8 | 1.7, 3 | На том же внешнем движке Flowable: полный `mvp-material-cycle.bpmn` (волны проверок, выверка, выпуск, override). Обвязка в ядре — тонкий клиент, обработка вебхуков, панель действий, `WorkAction` (`architecture/processes.md`). Тонкая сдача уже в шаге 1.7 | после трека 3 (нужны прогоны) |
+| 6. Писатель | 7 | 4, 5, 2 | `SourceDocument`, `ChatMessage`, `outline`, чат со стримингом `chat.delta`, предложенные правки, черновик агента → версия 1. Агент — служебный участник редакции, получает свой user task (не внутри задачи автора); взаимозаменяемость с человеком — переназначением | последним |
+| 7. Админка | 10 | по мере треков | штатный Jmix Flow UI, экраны из `admin-ui.md` вместе со своими модулями | параллельно |
+| 8. Уведомления | — | 1.5, 1.7 | аддон `jmix-notify` (`digitilius/jmix-notify`, бриф `architecture/addons/jmix-notify.md`): событие → шаблон → каналы; первый канал Max. Штатный аддон Jmix Notifications не используем (архитектурный выбор). В первый срез не входит | после первого среза |
+
+## 6. Правила для агента
+1. Не придумывать сверх документов. Если в дизайне нет ответа — записать вопрос в `docs/questions.md` (вопрос, варианты, рекомендация, шаг плана) и сделать минимальный обратимый вариант, помеченный `TODO(question-N)`.
+2. Один шаг плана — один PR. Не смешивать шаги и рефакторинг.
+3. Контракты (`api/openapi.yaml`, `api/document.schema.json`, BPMN) не менять без согласования: сначала вопрос в `docs/questions.md` и PR только с изменением контракта.
+4. Схема БД — только Liquibase, без ручного DDL; enum — Jmix EnumClass с id по `model/entities.md`.
+5. Никаких секретов в репозитории и логах: ключи моделей, пароли, токены — только переменные окружения / настройки сервера. Тексты материалов не логировать (`llm-gateway.md`, «Логи и приватность»).
+6. Фронт ходит в API только через сгенерированный клиент.
+7. Тесты обязательны для критериев «Готово, когда» каждого шага; CI зелёный до запроса ревью.
+8. Деньги (цены, ₽-квоты), веб-поиск, риски через ИноМаркер, сигнал ИИ ур. 2, брифы — не делать (`README.md`, решения 2026-11-03).
+
+## 7. Что сообщать в каждом PR
+- Шаг плана (например, «Трек 1, шаг 1.3») и что сделано, списком.
+- Как проверить: команды, запросы, тесты.
+- Отметки: «меняет OpenAPI» / «меняет document.schema.json» / «меняет BPMN» / «миграция БД» — да/нет; если да — ссылка на согласование.
+- Новые вопросы в `docs/questions.md` и принятые допущения (`TODO(question-N)`).
+- Что не сделано из критериев готовности и почему.
+
+## 8. Расхождения с `dev-plan.md` (2026-11-03)
+1. `dev-plan.md` — 6 последовательных этапов; здесь — параллельные треки по модулям (`architecture/modules.md`). Этапы остаются продуктовыми вехами.
+2. Этап 2 `dev-plan.md` «Текст» включает редактор, импорт/экспорт и версии при передаче; здесь импорт/экспорт — шаг 1.6, тонкий редактор и сдача редактору — шаги 1.7–1.8 (первый срез), полный рабочий UI — трек 2, полный цикл процесса — трек 5.
+3. Этап 3 ставит коннектор `digitilius-llm-connection` вместе с волной 1; здесь волна 1 детерминированная начинается без LLM, шлюз — отдельный трек 4, `style.stamps` — после него.
+4. Этап 5 «факты и риски через веб-поиск»; по решению 2026-11-03 в MVP факты только по документам-источникам, без веб-поиска и рисков (`model/states-and-checks.md`, «Состав проверок MVP»). `dev-plan.md` надо поправить.
+5. Этап 6 «Деньги и пилот» (учёт в ₽, квоты, BYOK, приглашение редакторов); здесь деньги — позже, BYOK и учёт токенов — в треке 4, пилот вне плана разработки.
+6. «Процесс» в `dev-plan.md` — этап 4 до волны 2; здесь тонкий процесс сдачи входит в первый срез (шаг 1.7), без ожидания проверок; полный цикл с волнами — трек 5, после трека 3. Волна 2 — LLM-блоки трека 4 и может прийти раньше полного цикла.
+
+## 9. Оформление репозитория (2026-11-03, выровнено 2026-12-07)
+
+Источник — правила All repos. Состав репозиториев, базовый Java-пакет и правило контрактов — уже решения (2026-12-06, `architecture/modules.md`). Остальные пункты — по-прежнему рекомендации All repos.
+
+1. **Организация и доступ.** Организация GitHub `digitilius`, репозиторий приватный. Создаёт Станислав: у All repos нет прав на запись. _(рекомендация All repos, утвердить у Станислава)_
+2. **Имена.** **Решено 2026-12-06:** репозиторий `digitilius/editorial-lab` (с 2026-12-08, ранее `digitilius/shliff`; см. `naming.md`), базовый Java-пакет `com.digitilius.<имя>` (`com.digitilius.editoriallab`, `com.digitilius.sse`, `com.digitilius.notify`, `com.digitilius.flowable`). Снимает рекомендацию All repos `io.github.digitilius.shliff`.
+3. **Монорепо и соседние репозитории.** **Решено 2026-12-06** (`architecture/modules.md`, «Репозитории и пакеты»):
+   - `digitilius/editorial-lab` — монорепо: `backend/` (Jmix 3.0.x, Gradle, тонкий клиент к внешнему движку Flowable), `frontend/` (React + TipTap), Gradle-модуль `editorial-lab-bpmsru`, BPMN-процессы, контракты (`api/openapi.yaml`, `api/document.schema.json`);
+   - `digitilius/flowable-engine` — сервис движка (см. [`architecture/addons/flowable-engine.md`](architecture/addons/flowable-engine.md));
+   - `digitilius/jmix-sse` и `digitilius/jmix-notify` — отдельные репозитории общих аддонов;
+   - `digitilius-llm-connection` уже существует; рабочий календарь остаётся в Multi-reestr (бот Reestr);
+   - `deploy/` — Dockerfile, compose (приложение, движок, две БД), скрипты развёртывания;
+   - `docs/` — ADR и ссылка на `ase-book/service-design` (дизайн не копируем);
+   - `.cursor/rules/`.
+4. **Переиспользуемые рецепты.** _(рекомендация All repos, утвердить у Станислава)_
+   - Docker: multi-stage, production-сборка Vaadin, non-root, git-информация через build-arg (образец — multi-reestr-helper);
+   - скрипты развёртывания + systemd (образец — ferventa), IP сервера — из переменной окружения;
+   - окно «О программе» / build-info: `AppVersionService` + `springBoot { buildInfo() }`;
+   - переключатель темы `userMenu_themeSwitch`.
+5. **README.** Назначение, архитектура, локальный запуск (compose), ссылка на дизайн. **Решено 2026-12-05:** лицензия ядра — AGPL-3.0.
+6. **Ветки.** `main` защищена, только PR, squash-merge; ветки `feature/…`, `fix/…`; Conventional Commits. _(рекомендация All repos, утвердить у Станислава)_
+7. **Шаблон PR.** Что сделано; связанная задача или шаг плана; как проверить; отметки «меняет OpenAPI» и «миграция БД». _(рекомендация All repos, утвердить у Станислава)_
+8. **GitHub Actions.** Backend — сборка Gradle и тесты; frontend — lint и build; проверка «OpenAPI ↔ сгенерированный код»; Docker-образ по тегу. _(рекомендация All repos, утвердить у Станислава)_
+9. **`.cursor/rules`.** OpenAPI-first; конвенции Jmix 3, схема БД только через Liquibase, без ручного DDL; BPMN — в `backend/src/main/resources/processes`; никаких секретов в репозитории; фронт ходит в API только через сгенерированный клиент. _(рекомендация All repos, утвердить у Станислава)_
+10. **Topics.** `jmix`, `flowable`, `bpm`, `react`, `tiptap`, `digitilius`. _(рекомендация All repos, утвердить у Станислава)_
+
+**Контракты.** Главная копия каждого контракта живёт в репозитории-реализаторе (`openapi.yaml` и `document.schema.json` — в `digitilius/editorial-lab`, интерфейс аддона — в репо аддона, формат вебхука — в `flowable-engine`). В `service-design` — ссылки и обоснование. После переноса копии в ase-book заменяем ссылками, не зеркалом (закрыто 2026-12-06, `architecture/modules.md`, «Организация работ»). Пока репозиториев нет, рабочие копии остаются в `architecture/contracts/`. Меняет только архитектор, отдельным PR и с записью решения.

@@ -1,0 +1,49 @@
+# Контракт 5. OpenAPI (2026-11-03)
+
+Главная копия `openapi.yaml` и `document.schema.json` будет жить в репозитории `digitilius/editorial-lab`. Пока репозитория нет, рабочие копии — эти файлы в `service-design/architecture/contracts/`; после переноса здесь останутся ссылки и обоснование (решение 2026-12-06).
+
+Статус: 2026-11-03, контракт принят (все 10 решений ниже). `info.version` остаётся `1.0.0-draft` до сквозного теста (см. «Версионирование»).
+
+Файлы: `openapi.yaml` (OpenAPI 3.1, все MVP-эндпоинты `../api.md`), `document.schema.json` (JSON Schema 2020-12 документа ProseMirror, `document-schema.md`). `openapi.yaml` ссылается на `document.schema.json` из `ProseMirrorDoc`.
+
+## Что внутри
+- 38 путей: я, материалы и «Мои действия», импорт, панель действий, черновик и версии, медиа, экспорт, писатель (источники, план, чат, предложенные правки, черновик агента), прогоны и паспорт, находки и решения, обсуждения, настройки, справочники, память, BYOK, расход, лог событий, SSE `GET /events`.
+- Безопасность: `oauth2` Authorization Code + PKCE (Jmix Authorization Server, `/oauth2/authorize`, `/oauth2/token`).
+- Ошибки: `application/problem+json` (RFC 9457) со стабильным `code` (`ErrorCode`) и `blockers` для 422 `TRANSITION_BLOCKED`.
+- DTO: `Material`, `Draft` (`revision` + `doc`), `TextVersion`, `Finding` (якоря 0..N по `anchor.md`), `CheckRun` (отчёт по блокам из `check-block.md`), `ChatMessage`, `SourceDocument`, `Outline`, `UsageRecord` (поля из `llm-gateway.md`, `costRub` = null), `Event`, `SseEvent`.
+- SSE: `text/event-stream`; `event:` = тип (`run.finished`, `action.created`, `material.changed`, `chat.delta`, `chat.message`), `data:` = JSON `SseEvent` (схема в расширении `x-sse-data-schema`, т.к. `itemSchema` есть только в OpenAPI 3.2), `id:` + `Last-Event-ID`, heartbeat 25 с.
+
+## Как пользоваться
+- Проверка: `npx @redocly/cli lint architecture/contracts/openapi.yaml` (2026-11-03: валидно, 1 предупреждение — `SseEvent` используется только из расширения `x-sse-data-schema`).
+- Пример из `document-schema.md` проходит `document.schema.json` (jsonschema, Draft 2020-12).
+- Фронт: типы генерируются `openapi-typescript` → `src/api/schema.d.ts`, клиент — `openapi-fetch` поверх TanStack Query; генерация в CI, ручные правки типов запрещены. Тип документа — из `document.schema.json` (`json-schema-to-typescript`).
+- SSE на фронте — `@microsoft/fetch-event-source` (нужен заголовок `Authorization`; штатный `EventSource` его не шлёт).
+- Ядро: контроллеры Spring MVC пишутся по контракту (contract-first); тест сверяет `/v3/api-docs` springdoc с `openapi.yaml` (openapi-diff) — расхождение роняет сборку.
+
+## Версионирование
+- Путь `/api/v1` — мажорная версия; ломающие изменения → `/api/v2`, старая живёт до перехода фронта (фронт и ядро выкатываются вместе, поэтому окно короткое).
+- `info.version` — semver контракта: minor — новые поля и эндпоинты (клиент обязан игнорировать неизвестные поля), patch — описания.
+- Версия схемы документа — отдельно, `doc.attrs.schemaVersion` (`document-schema.md`); несовместимая версия → 422 `SCHEMA_VERSION`.
+- Сейчас `1.0.0-draft`; `1.0.0` — когда фронт и ядро сгенерированы и прошли сквозной тест.
+
+## Решения (2026-11-03, рекомендации приняты)
+1. Источник истины API → **решено:** `openapi.yaml` (contract-first), springdoc только для сверки.
+2. Формат ошибок → **решено:** RFC 9457 problem+json со своим `code`.
+3. Авторизация SSE → **решено:** fetch-стрим с Bearer, не токен в query.
+4. Повтор SSE → **решено:** `Last-Event-ID`, буфер 5 мин; дальше — перечитать данные REST.
+5. Пагинация → **решено:** `page`/`size` (до 200) для материалов и событий, остальное — списком.
+6. Даты → **решено:** ISO 8601 UTC, фронт показывает в поясе пользователя.
+7. Override перехода → **решено:** `override: true` + `reason` в `POST /materials/{id}/actions/{action}`, только editor.
+8. Квота в `GET /offices/{id}/usage` → **решено:** `quota: null` до решения по деньгам.
+9. Ответ агента на `POST /chat` и `/writer/draft` → **решено:** 202, результат по SSE.
+10. Генерация типов фронта → **решено:** `openapi-typescript` + `openapi-fetch`.
+
+## Расхождения с `../api.md`, исправлены 2026-11-03
+1. `DELETE /offices/{id}/memory` → `DELETE /offices/{id}/memory/{m}` (удаляется одна запись).
+2. Справочники расписаны явно: `/offices/{id}/dictionaries[/{d}]` и `/{d}/entries[/{e}]`.
+3. Действия панели: тело `reason`, `override` (override с причиной принят в процессе MVP).
+4. `POST /materials`: поле `source` (`upload` / `paste` / `writer`).
+5. Расход: только токены, квота — null (деньги позже).
+6. Ошибки: добавлены 429 (`QUOTA_EXCEEDED`, `RATE_LIMITED`) и коды 422 (`UNKNOWN_NODE`, `SCHEMA_VERSION`, `NO_APPROVED_PROMPT`, `BYOK_KEY_FAILED`).
+7. SSE: авторизация заголовком, `Last-Event-ID`, heartbeat.
+8. `PATCH /me`: `currentOffice` (переключатель редакции из `entities.md`).

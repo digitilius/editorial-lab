@@ -1,0 +1,794 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:digitilius:editorial-lab:document",
+  "title": "Editorial Lab: документ ProseMirror, schemaVersion 1",
+  "description": "Контракт contracts/document-schema.md. Уникальность blockId в документе схемой не выражается — проверяет BlockIdNormalizer.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "doc"
+    },
+    "attrs": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        }
+      },
+      "required": [
+        "schemaVersion"
+      ],
+      "additionalProperties": false
+    },
+    "content": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/block"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "type",
+    "attrs",
+    "content"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "mark": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "bold",
+            "italic",
+            "code",
+            "link",
+            "strike",
+            "subscript",
+            "superscript"
+          ]
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "href": {
+              "type": "string",
+              "pattern": "^(https?:|mailto:)"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "type": {
+            "const": "link"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "type",
+          "attrs"
+        ],
+        "properties": {
+          "type": {
+            "const": "link"
+          },
+          "attrs": {
+            "type": "object",
+            "properties": {
+              "href": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "href"
+            ]
+          }
+        }
+      }
+    },
+    "text": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mark"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "hardBreak": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "hardBreak"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "inline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/hardBreak"
+        }
+      ]
+    },
+    "paragraph": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "paragraph"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "heading": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "heading"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "blockId",
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "codeBlock": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "codeBlock"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "figcaption": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "figcaption"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "mediaId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "alt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "mediaId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "figure": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "figure"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/image"
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/figcaption"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "listItem": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "listItem"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/paragraph"
+            }
+          ],
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/paragraph"
+              },
+              {
+                "$ref": "#/$defs/bulletList"
+              },
+              {
+                "$ref": "#/$defs/orderedList"
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "bulletList": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "bulletList"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/listItem"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "orderedList": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "orderedList"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/listItem"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "blockquote": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "blockquote"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/paragraph"
+              },
+              {
+                "$ref": "#/$defs/bulletList"
+              },
+              {
+                "$ref": "#/$defs/orderedList"
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "tableCell": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "tableCell"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            },
+            "colspan": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "rowspan": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "colwidth": {
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paragraph"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "tableHeader": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "tableHeader"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            },
+            "colspan": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "rowspan": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "colwidth": {
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paragraph"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "tableRow": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "tableRow"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/tableCell"
+              },
+              {
+                "$ref": "#/$defs/tableHeader"
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "table": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "table"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tableRow"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "horizontalRule": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "horizontalRule"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "footnotes": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "footnotes"
+        },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "blockId": {
+              "type": "string",
+              "pattern": "^b_[0-9a-z]{10}$"
+            }
+          },
+          "required": [
+            "blockId"
+          ],
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paragraph"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "additionalProperties": false
+    },
+    "block": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/paragraph"
+        },
+        {
+          "$ref": "#/$defs/heading"
+        },
+        {
+          "$ref": "#/$defs/bulletList"
+        },
+        {
+          "$ref": "#/$defs/orderedList"
+        },
+        {
+          "$ref": "#/$defs/blockquote"
+        },
+        {
+          "$ref": "#/$defs/codeBlock"
+        },
+        {
+          "$ref": "#/$defs/figure"
+        },
+        {
+          "$ref": "#/$defs/table"
+        },
+        {
+          "$ref": "#/$defs/horizontalRule"
+        },
+        {
+          "$ref": "#/$defs/footnotes"
+        }
+      ]
+    }
+  }
+}
