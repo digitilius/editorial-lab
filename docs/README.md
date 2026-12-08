@@ -28,6 +28,9 @@
   - `content-issues.bpmn` — содержательные issues для редактора;
   - `check-facts.bpmn`, `check-risks.bpmn`, `check-style.bpmn` — проверки.
 
+- `first-slice.bpmn` (+ PNG и SVG) — тонкий процесс первого среза для внешнего движка Flowable (ключ `mvpMaterialCycle`, версия 1): «Черновик и самопроверка» → «Приёмка и разбор смысла» → принять или вернуть. Без delegateExpression и слушателей (2026-12-08);
+- `mvp-material-cycle.bpmn` (+ PNG) — полный цикл MVP; **устарел для внешнего движка, переводится перед треком 5**.
+
 Открывать в bpmn.io или Camunda Modeler.
 
 ## model/
@@ -142,3 +145,4 @@
 - 2026-12-07. Модуль 9 в `architecture/modules.md`: живой поток — аддон `jmix-sse` (бриф [`architecture/addons/jmix-sse.md`](architecture/addons/jmix-sse.md)); вопросы про несколько узлов и `EventSource` закрыты (`LISTEN`/`NOTIFY`, fetch-стрим).
 - 2026-12-08. Переименование: продукт — **Digitilius Editorial Lab** (коротко Editorial Lab, слоган «редакторская лаборатория»); репозиторий `digitilius/editorial-lab` вместо `digitilius/shliff`, Java-пакет `com.digitilius.editoriallab`. Прежнее рабочее название «Шлиф» снято. Как писать, почему и что пробовали — [`naming.md`](naming.md).
 - 2026-12-08. Проектный дизайн переехал из `ase-book/service-design` в `docs/` репозитория `digitilius/editorial-lab`; в `ase-book/service-design` осталась только ссылка сюда. В `implementation-plan.md` (§2 и §9, пункт 3) выровнено, где лежит дизайн.
+- 2026-12-08. `process/first-slice.bpmn` — тонкий BPMN первого среза для внешнего движка (решение по вопросу 3 вычитки): переменные старта `materialId` (business key), `authorId`, `officeId`; `assignee="${authorId}"`, `candidateGroups="${officeId}:editor"`; без delegate и слушателей. Полный `mvp-material-cycle.bpmn` помечен «устарело для внешнего движка, переводится перед треком 5».
