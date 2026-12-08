@@ -13,6 +13,7 @@
 - **Остальной дизайн — здесь же, в `docs/`** (с 2026-12-08, перенесён из `ase-book/service-design`; там осталась только ссылка сюда): модель (`model/entities.md`, `model/states-and-checks.md`), контракты в прозе (`architecture/contracts/*.md`), архитектура (`architecture/*.md`).
 - `docs/adr/` — решения, принятые при реализации; `docs/questions.md` — вопросы агента.
 - Другие репозитории (не этот монорепо): `digitilius/flowable-engine` — сервис движка; `digitilius/jmix-sse` и `digitilius/jmix-notify` — общие аддоны; `digitilius-llm-connection` уже есть; рабочий календарь остаётся в Multi-reestr.
+- **Зависимости ядра — по версии (решено Станиславом, 2026-12-08).** `jmix-sse` (позже `jmix-notify`) публикуется Maven-артефактом в GitHub Packages организации `digitilius`; `flowable-engine` — Docker-образом в GHCR (`ghcr.io/digitilius/flowable-engine`). Ядро зависит от фиксированных версий. Порядок работ: сначала скелет `flowable-engine` с публикацией образа, затем `jmix-sse`, затем шаг 1.1. Чтобы читать из GitHub Packages, Gradle нужен токен с правом `read:packages` — локально и в CI, даже если пакет публичный.
 - Копии контрактов в ase-book — **ссылками, не зеркалом** (закрыто 2026-12-06, правило: `architecture/modules.md`, «Организация работ»). С 2026-12-08 проектный дизайн целиком в `docs/` этого репозитория; рабочие копии контрактов — `docs/architecture/contracts/`.
 
 ## 3. Порядок чтения для агента
@@ -30,7 +31,7 @@
 
 ### Шаг 1.1. Каркас: Jmix 3 + compose + CI
 - Jmix 3.0.x (последняя использованная — 3.0.3), Gradle, PostgreSQL 16, пакет `com.digitilius.editoriallab`. Аддоны: Authorization Server, Audit, Russian Translation, Application Settings. Аддон BPM не подключаем: процессы исполняет внешний сервис Flowable (`digitilius/flowable-engine`) — архитектурный выбор. Generic REST не берём (`architecture/api.md`). Quartz не подключаем: очередь и расписание — db-scheduler (когда понадобится).
-- `deploy/compose.yaml`: приложение, его PostgreSQL, сервис движка и его PostgreSQL (две БД); multi-stage Dockerfile, non-root. Образ движка собирается в `digitilius/flowable-engine`, поэтому шаг зависит от первой сборки того сервиса (скелет с REST-стартером и своей БД; вебхук — шаг 1.7); как ядро получает образ и аддон `jmix-sse` — `review-2026-12-08.md`, вопрос 2.
+- `deploy/compose.yaml`: приложение, его PostgreSQL, сервис движка и его PostgreSQL (две БД); multi-stage Dockerfile, non-root. Образ движка собирается в `digitilius/flowable-engine`, поэтому шаг зависит от первой сборки того сервиса (скелет с REST-стартером и своей БД; вебхук — шаг 1.7); Образ движка берётся по фиксированной версии из GHCR (`ghcr.io/digitilius/flowable-engine:<версия>`), поэтому до шага 1.1 нужен скелет `flowable-engine` с публикацией образа (решено 2026-12-08, `review-2026-12-08.md`, вопрос 2).
 - GitHub Actions: сборка Gradle + тесты; заготовки job для фронта и проверки OpenAPI.
 - **Готово, когда:** `docker compose up` поднимает приложение, движок и две БД; админка Jmix открывается, вход `admin`; CI зелёный на PR; `GET /actuator/health` = UP.
 
@@ -58,7 +59,7 @@
 
 ### Шаг 1.5. События и SSE (`jmix-sse`)
 - Журнал предметных событий материала и редакции — в ядре: `Event` (только добавление; типы из `EventType`), `EventLog.append` из сервисов 1–2 (`material.created`, `version.committed`, `dictionary.changed`, `settings.changed`, …); видимость как у материала; API `GET /materials/{id}/events`, `GET /offices/{id}/events`.
-- Живой поток в браузер — аддон `jmix-sse` (отдельный репозиторий `digitilius/jmix-sse`, бриф `architecture/addons/jmix-sse.md`). Хозяин публикует внутреннее событие после коммита; аддон отдаёт `GET /events` (`text/event-stream`): `Last-Event-ID` (окно 5 мин), heartbeat 25 с, авторизация заголовком `Authorization` (fetch-стрим, не голый `EventSource`). Фанат-аут между узлами — PostgreSQL `LISTEN`/`NOTIFY` (на одном узле не обязателен).
+- Живой поток в браузер — аддон `jmix-sse` (отдельный репозиторий `digitilius/jmix-sse`, бриф `architecture/addons/jmix-sse.md`; подключается Maven-артефактом фиксированной версии из GitHub Packages организации `digitilius`, решено 2026-12-08). Хозяин публикует внутреннее событие после коммита; аддон отдаёт `GET /events` (`text/event-stream`): `Last-Event-ID` (окно 5 мин), heartbeat 25 с, авторизация заголовком `Authorization` (fetch-стрим, не голый `EventSource`). Фанат-аут между узлами — PostgreSQL `LISTEN`/`NOTIFY` (на одном узле не обязателен).
 - **Готово, когда:** аддон подключён, самодельного SSE в ядре нет; тест: подписка → `PATCH /materials/{id}` → приходит `material.changed`; переподключение с `Last-Event-ID` отдаёт пропущенные; пользователь другой редакции событие не получает; heartbeat виден в потоке.
 
 ### Шаг 1.6 (после 1.5). Импорт и экспорт
@@ -66,7 +67,7 @@
 - **Готово, когда:** фикстуры docx из текстов ASE импортируются без потери структуры (заголовки, списки, таблицы, картинки с подписями, сноски); экспорт md и обратный импорт дают тот же документ с точностью до id.
 
 ### Шаг 1.7. Внешний движок и тонкий процесс сдачи
-- Сервис `digitilius/flowable-engine` (Flowable 8.0.x, своя БД, вебхуки на создание, назначение и завершение задачи) — бриф `architecture/addons/flowable-engine.md`. В ядре — тонкий REST-клиент, не аддон Jmix.
+- Сервис `digitilius/flowable-engine` (Flowable 8.0.x, своя БД, вебхуки на создание, назначение и завершение задачи) — бриф `architecture/addons/flowable-engine.md`. В ядре — тонкий REST-клиент, не аддон Jmix. Образ движка в compose — из GHCR (`ghcr.io/digitilius/flowable-engine`), версия фиксирована; вебхуки добавляются в тот же образ новой версией (решено 2026-12-08).
 - BPMN первого среза (в `backend/src/main/resources/processes`, деплой в движок через REST): черновик → «сдать редактору» → Маша «принять» или «вернуть» (без волн проверок и пути писателя). Шаги людей — обычные user task; `tenantId` = редакция, группы кандидатов — «редакция:роль», права проверяет ядро.
 - Вебхук → внутреннее событие → `jmix-sse` и проекция в «Мои действия». Опрос движка — страховка от потерянных событий.
 - **Допущения среза (вычитка 2026-12-08; решений не меняют, уточнить в ADR):**
@@ -128,7 +129,7 @@
    - `digitilius/flowable-engine` — сервис движка (см. [`architecture/addons/flowable-engine.md`](architecture/addons/flowable-engine.md));
    - `digitilius/jmix-sse` и `digitilius/jmix-notify` — отдельные репозитории общих аддонов;
    - `digitilius-llm-connection` уже существует; рабочий календарь остаётся в Multi-reestr (бот Reestr);
-   - `deploy/` — Dockerfile, compose (приложение, движок, две БД), скрипты развёртывания;
+   - `deploy/` — Dockerfile, compose (приложение, движок, две БД), скрипты развёртывания; образ движка — из GHCR `ghcr.io/digitilius/flowable-engine`, аддоны `jmix-sse` и `jmix-notify` — Maven-артефакты из GitHub Packages, версии фиксированы (решено 2026-12-08);
    - `docs/` — проектный дизайн (перенесён из `ase-book/service-design` 2026-12-08; там осталась только ссылка) и ADR, принятые при реализации;
    - `.cursor/rules/`.
 4. **Переиспользуемые рецепты.** _(рекомендация All repos, утвердить у Станислава)_

@@ -342,6 +342,8 @@ flowchart LR
 - Аддон рабочего календаря остаётся в Multi-reestr (ведёт бот Reestr).
 - Базовый Java-пакет: `com.digitilius.<имя>`, например `com.digitilius.editoriallab`, `com.digitilius.sse`, `com.digitilius.notify`, `com.digitilius.flowable`.
 
+**Поставка зависимостей (решено Станиславом, 2026-12-08):** ядро получает зависимости по версии. `jmix-sse` (позже `jmix-notify`) публикуется Maven-артефактом в GitHub Packages организации `digitilius`; `flowable-engine` — Docker-образом в GHCR (`ghcr.io/digitilius/flowable-engine`). Ядро зависит от фиксированных версий. Порядок работ: сначала скелет `flowable-engine` с публикацией образа, затем `jmix-sse`, затем шаг 1.1 плана реализации. Чтобы читать из GitHub Packages, Gradle нужен токен с правом `read:packages` — локально и в CI, даже если пакет публичный.
+
 ## Организация работ (2026-12-05)
 
 **Решено (Станислав, 2026-12-05):**
