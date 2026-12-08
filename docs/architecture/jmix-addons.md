@@ -3,7 +3,7 @@
 Источник: маркетплейс jmix.io, 2026-10-16, актуализировано 2026-12-06. Свой ИИ-коннектор: `digitilius-llm-connection` (Jmix 3.0.3, подключения к моделям в БД, Spring AI `ChatModel`/`EmbeddingModel`; в планах — несколько подключений по коду, учёт вызовов, ретраи, резервное подключение, адаптеры GigaChat/YandexGPT/Anthropic).
 
 ## Берём сразу
-- **REST API** + **Authorization Server** — API для React-фронтенда, OAuth 2.1.
+- **Authorization Server** — вход для React-фронтенда, OAuth 2.1 + PKCE. Аддон Generic REST не берём: API своё, на Spring MVC (`api.md`).
 - **Message Templates** + **Email Sending** — шаблоны и письма.
 - **Audit** — журнал изменений сущностей (аудит, часть истории).
 - **Application Settings** — настройки редакции простых типов.
@@ -19,17 +19,15 @@
 - **OpenID Connect** — вход через внешних провайдеров.
 - **Data Tools**, **Bulk Editor**, **Grid Export Actions** — удобство админки и справочников.
 
-## Под вопросом
-- **Quartz** — фоновые задачи (сроки, напоминания, пересчёты). Скорее не нужен: очередь и расписание закрывает библиотека db-scheduler (см. `modules.md`).
-
 ## Не берём
+- **Quartz** — не берём (решено в плане реализации, шаг 1.1): фоновые задачи, очередь и расписание закрывает библиотека db-scheduler (см. `modules.md`).
 - **BPM** (Jmix BPM) — не берём: процессы исполняет внешний движок Flowable (своя сборка).
 - **Notifications** — коммерческий (план Enterprise); не берём: уведомления — свой аддон `jmix-notify` (архитектурный выбор, см. `addons/jmix-notify.md`).
 - **Business Calendars** — коммерческий (план Enterprise); не берём: рабочий календарь — свой аддон из Multi-reestr (архитектурный выбор).
 - **TinyMCE Editor**, **GrapesJS** — для работы с текстом не тянут; редактор — ProseMirror/TipTap в React.
 - **Kanban** — вид по состояниям можно, но в рабочем фронтенде.
 - **WebDAV** — правим не файлы, а структурный документ.
-- **Multitenancy** — исследован под другой проект, слабоват.
+- **Multitenancy** — исследован под другой проект, для редакций не подошёл; разделение — своё, через сущность Редакция.
 - Dynamic Model / Dynamic Attributes, Maps, Superset, Pivot, Spreadsheet, Calendar, переводы кроме русского, классические 1.x-аддоны.
 
 ## Свои аддоны, библиотеки и сервисы (2026-12-06)

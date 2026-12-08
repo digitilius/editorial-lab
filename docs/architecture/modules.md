@@ -3,7 +3,7 @@
 Разбиение ядра и фронтенда на модули: кто чем владеет, от кого зависит, что отдаёт наружу и что можно начинать сейчас. Источники: `overview.md`, `api.md`, `processes.md`, `check-orchestration.md`, `anchoring.md`, `text-storage.md`, `token-accounting.md`, `security-roles.md`, `admin-ui.md`, `frontend.md`, `import-export.md`, `file-storage.md`, `jmix-addons.md`, `../model/entities.md`, `../model/states-and-checks.md`, `../service/agent-writer.md`, `../service/style-guide.md`, `../automation-catalog.md`, `../dev-plan.md`.
 
 Общие правила для всех модулей:
-- Бэкенд — один Jmix 3 (Java), модули — пакеты/Gradle-подмодули внутри ядра, не отдельные сервисы (решение 2026-10-16, `overview.md`). Python — только за тем же контрактом для отдельных NLP-блоков.
+- Бэкенд — один Jmix 3 (Java), модули — пакеты/Gradle-подмодули внутри ядра, не отдельные сервисы (решение 2026-10-16, `overview.md`). Python — только за тем же контрактом для отдельных NLP-блоков. Исключения (решения 2026-12-05 и 2026-12-06): процессы исполняет внешний сервис Flowable (`digitilius/flowable-engine`), а общие аддоны `jmix-sse` и `jmix-notify` живут в отдельных репозиториях (см. «Репозитории и пакеты»).
 - Наружу — только наше API `/api/v1` (DTO, не сущности), вход — OAuth2 Authorization Code + PKCE через Jmix Authorization Server. Generic REST не подключаем.
 - Все сущности, кроме `User`, несут `office` (row-level изоляция `isolation`).
 - Модуль владеет таблицами = только он пишет в них; остальные читают через его Java-сервис.
@@ -160,7 +160,7 @@ flowchart LR
 
 **Владеет.** `LlmTrace` (отладочный журнал, 14 дней), `ModelConnection` (из коннектора; `office` пусто = общее; `apiKeyEncrypted`, `supportsWebSearch`), `UsageRecord` (`kind` tokens/search, токены, `searchCalls`, `costRub`, `ownKey`), `AuditQuota` (`limitRub`, `spentRub`, `blockedAt`). `Prompt`, `PromptVersion` (2026-11-03): версии с ревью человеком draft → on_review → approved → retired; в работу — только approved; версия пишется в `CheckRun.promptVersions`, `ChatMessage.promptVersion`, `TextVersion.promptVersion`.
 
-**Зависимости.** 1 (редакция, `monthlyLimitRub`, `defaultModelConnection`). Аддоны: коннектор, Quartz (агрегаты). Позже — веб-поиск (способ не выбран).
+**Зависимости.** 1 (редакция, `monthlyLimitRub`, `defaultModelConnection`). Аддоны: коннектор; агрегаты — запросом или задачей db-scheduler. Позже — веб-поиск (способ не выбран).
 
 **Интерфейсы наружу.**
 - Java: контракт `contracts/llm-gateway.md`; `LlmGateway.call(CallContext{office, material, run, blockId, membership, purpose}, prompt)`; advisor/декоратор над `ChatModel` пишет `UsageRecord`; `QuotaService.canStart(office)` — для 4 перед прогоном; `ConnectionResolver.forOffice(office)`; `PromptRegistry.get(code, office)`.
@@ -220,7 +220,7 @@ flowchart LR
 
 ## 10. Админка
 
-**Назначение.** Штатный Jmix Flow UI (Vaadin) только для `admin` (`admin-ui.md`): редакции, пользователи, членства; подключения к моделям, расход, квоты; промпты; стартовые справочники; прогоны и очередь; материалы (чтение); процессы BPMN; аудит.
+**Назначение.** Штатный Jmix Flow UI (Vaadin) только для `admin` (`admin-ui.md`): редакции, пользователи, членства; подключения к моделям, расход, квоты; промпты; стартовые справочники; прогоны и очередь; материалы (чтение); аудит. Экранов процессов BPMN нет: движок внешний, его админка — позже Flowset Control.
 
 **Владеет.** Таблиц нет — экраны над сущностями 1, 2, 4, 6, 8. Экран «Промпты» требует сущности промпта (её нет в `entities.md`).
 
@@ -309,7 +309,7 @@ flowchart LR
 
 Админка: Flowset Control через REST движка (см. `../backlog.md`). REST движка закрыт, доступ только администраторам и приложению.
 
-Позиционирование — не конкурируем с Jmix BPM: это не встраиваемый аддон Jmix, а внешний сервис движка.
+Позиционирование нейтральное: это внешний сервис движка, а не встраиваемый аддон Jmix.
 
 Бриф сервиса (для бота-исполнителя): [`addons/flowable-engine.md`](addons/flowable-engine.md).
 
@@ -329,7 +329,7 @@ flowchart LR
 - **Решено:** события и живые обновления — общий аддон (рабочее имя `jmix-sse`, отдельный репозиторий, Apache 2.0, как у Jmix): журнал событий только на добавление, публикация после коммита, поток SSE с повтором пропущенного по `Last-Event-ID`, пинг 25 с, авторизация заголовком приложения (fetch-стрим, не `EventSource`, как в `api.md`). Видимость по членству и типы событий Editorial Lab — в ядре через точки расширения. Бриф аддона (для бота-исполнителя): [`addons/jmix-sse.md`](addons/jmix-sse.md).
 - Рассмотрены и отклонены (2026-12-05): клиент WordPress REST остаётся в аддоне `shliff-bpmsru`; алгоритм якорей находок остаётся в ядре.
 - Итоговая картина (2026-12-06): свои аддоны — `jmix-sse`, `jmix-notify`, `digitilius-llm-connection` (расширяем), рабочий календарь (из Multi-reestr), `shliff-bpmsru`; отдельный сервис — внешний движок Flowable (`digitilius/flowable-engine`, рабочее имя); библиотеки — работа с текстом, очередь на PostgreSQL (db-scheduler); в ядре — лайт-оргмодель, материалы и версии, проверки и находки, писатель, тонкий клиент к движку, процесс материала, админка, редактор.
-- `jmix-addons.md` актуализирован 2026-12-06: Jmix BPM не берём — процессы исполняет внешний движок Flowable; Notifications и Business Calendars не берём: уведомления и календарь — свои аддоны (архитектурный выбор); Quartz — под вопросом (очередь и расписание — db-scheduler).
+- `jmix-addons.md` актуализирован 2026-12-06: Jmix BPM не берём — процессы исполняет внешний движок Flowable; Notifications и Business Calendars не берём: уведомления и календарь — свои аддоны (архитектурный выбор); Quartz — под вопросом (очередь и расписание — db-scheduler). _Устарело: Quartz не берём, см. `jmix-addons.md` и шаг 1.1 плана реализации._
 
 ## Репозитории и пакеты (2026-12-06)
 

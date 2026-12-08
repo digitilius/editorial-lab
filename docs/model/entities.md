@@ -86,7 +86,7 @@ office, createdBy, title, brief text, deadline, assignee (→ Членство).
 | currentVersion | → Версия текста | последняя зафиксированная |
 | workingDraft | jsonb | автосохраняемый черновик, без истории |
 | workingDraftDirty | bool | есть незафиксированные правки |
-| processInstanceId | string | BPMN |
+| processInstanceId | string | id экземпляра процесса во внешнем движке Flowable |
 | outline | jsonb, опц. | план от писателя: тезисы, структура, угол; меняется через чат (2026-11-03) |
 | publishedAt, publishedUrl | | ставится вручную |
 | rejectReason, rejectedBy | | |
@@ -176,7 +176,7 @@ office, fingerprint, checkType, scope (office / material), decision (doNotShow),
 ## 6. Процесс и работа
 
 ### Действие в списке (WorkAction) [MVP]
-material, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (BPMN, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства.
+material, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства.
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
 material, decidedBy, decidedAt, version, comment.
@@ -191,7 +191,7 @@ material, feedbackSource, summary, version.
 user, material, kind, text, read.
 
 ### Событие (Event) [MVP]
-Пользовательский лог (не Entity Log Jmix). office, material (опц.), actor (→ Членство или машина), at, type, summary (короткий текст), targetType + targetId (версия, прогон, находка, экспорт), payload (jsonb). Пишут сервисы и слушатели BPM, выполняющие действие. Только добавление, не меняется.
+Пользовательский лог (не Entity Log Jmix). office, material (опц.), actor (→ Членство или машина), at, type, summary (короткий текст), targetType + targetId (версия, прогон, находка, экспорт), payload (jsonb). Пишут сервисы ядра и обработчик вебхуков движка, выполняющие действие. Только добавление, не меняется.
 Типы: material.created, material.changed, action.created, chat.message, chat.delta, version.committed, material.handed_over, run.started, run.finished, run.failed, finding.decided, state.changed, exported, published, rejected, dictionary.changed, settings.changed.
 `material.changed`, `action.created`, `chat.delta` (фрагмент потокового ответа агента, в лог не пишется) — сигналы обновления для SSE (`../architecture/api.md`); в ленту можно не выводить.
 Видимость: как у материала; события редакции без материала (справочники, настройки) — всем членам редакции.
@@ -228,7 +228,7 @@ version, format (docx / md), file, createdBy.
 costRub — пусто до решения по деньгам.
 
 ### Отладочный журнал LLM (LlmTrace) [MVP] (2026-11-03)
-office, usageRecord (→ Запись расхода), correlationId, promptVersion, model, request (text, с подстановками), response (text), at. Пишется только если админ включил трассировку для редакции (`OfficeSettings.llmTraceEnabled`, по умолчанию выкл.); хранится 14 дней, удаляет Quartz. Видит только `admin`.
+office, usageRecord (→ Запись расхода), correlationId, promptVersion, model, request (text, с подстановками), response (text), at. Пишется только если админ включил трассировку для редакции (`OfficeSettings.llmTraceEnabled`, по умолчанию выкл.); хранится 14 дней, удаляет задача db-scheduler. Видит только `admin`.
 
 ### Аудит и квоты (AuditQuota) [MVP]
 office, period (месяц), limitRub, spentRub (по общим ключам), blockedAt. Плюс штатный аудит Jmix.
