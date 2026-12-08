@@ -6,7 +6,7 @@
 - React + TypeScript, сборка Vite.
 - Редактор — TipTap (поверх ProseMirror); документ в том же JSON, что хранится в `jsonb`.
 - Данные с сервера — TanStack Query; маршрутизация — React Router.
-- Компоненты — Mantine (предпочтительно) или shadcn/ui.
+- Компоненты — Mantine (решено при вычитке 2026-12-08, нужен для шага 1.8; shadcn/ui — запасной вариант).
 - Вход — OAuth2 через Jmix Authorization Server.
 - Типы клиента генерируются из `contracts/openapi.yaml` (`openapi-typescript`), клиент — `openapi-fetch` поверх TanStack Query; тип документа — из `contracts/document.schema.json` (решено 2026-11-03, `contracts/openapi.md`).
 - SSE — `@microsoft/fetch-event-source` с заголовком `Authorization`, повтор по `Last-Event-ID`.
