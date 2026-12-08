@@ -10,10 +10,10 @@
   - `api/openapi.yaml` ← `architecture/contracts/openapi.yaml`;
   - `api/document.schema.json` ← `architecture/contracts/document.schema.json`;
   - `backend/src/main/resources/processes/mvp-material-cycle.bpmn` ← `process/mvp-material-cycle.bpmn`.
-- **Остальной дизайн — ссылкой** на `ase-book/service-design` из `docs/README.md`, не копией: модель (`model/entities.md`, `model/states-and-checks.md`), контракты в прозе (`architecture/contracts/*.md`), архитектура (`architecture/*.md`).
+- **Остальной дизайн — здесь же, в `docs/`** (с 2026-12-08, перенесён из `ase-book/service-design`; там осталась только ссылка сюда): модель (`model/entities.md`, `model/states-and-checks.md`), контракты в прозе (`architecture/contracts/*.md`), архитектура (`architecture/*.md`).
 - `docs/adr/` — решения, принятые при реализации; `docs/questions.md` — вопросы агента.
 - Другие репозитории (не этот монорепо): `digitilius/flowable-engine` — сервис движка; `digitilius/jmix-sse` и `digitilius/jmix-notify` — общие аддоны; `digitilius-llm-connection` уже есть; рабочий календарь остаётся в Multi-reestr.
-- Копии контрактов в ase-book после переноса — **ссылками, не зеркалом** (закрыто 2026-12-06, правило: `architecture/modules.md`, «Организация работ»). Пока репозиториев нет, рабочие копии остаются в `service-design/architecture/contracts/`.
+- Копии контрактов в ase-book — **ссылками, не зеркалом** (закрыто 2026-12-06, правило: `architecture/modules.md`, «Организация работ»). С 2026-12-08 проектный дизайн целиком в `docs/` этого репозитория; рабочие копии контрактов — `docs/architecture/contracts/`.
 
 ## 3. Порядок чтения для агента
 1. `README.md` (журнал решений: читать снизу вверх, последнее решение главнее).
@@ -124,7 +124,7 @@
    - `digitilius/jmix-sse` и `digitilius/jmix-notify` — отдельные репозитории общих аддонов;
    - `digitilius-llm-connection` уже существует; рабочий календарь остаётся в Multi-reestr (бот Reestr);
    - `deploy/` — Dockerfile, compose (приложение, движок, две БД), скрипты развёртывания;
-   - `docs/` — ADR и ссылка на `ase-book/service-design` (дизайн не копируем);
+   - `docs/` — проектный дизайн (перенесён из `ase-book/service-design` 2026-12-08; там осталась только ссылка) и ADR, принятые при реализации;
    - `.cursor/rules/`.
 4. **Переиспользуемые рецепты.** _(рекомендация All repos, утвердить у Станислава)_
    - Docker: multi-stage, production-сборка Vaadin, non-root, git-информация через build-arg (образец — multi-reestr-helper);
