@@ -22,6 +22,7 @@
 | passwordHash | string | |
 | active | bool | |
 | currentOffice | → Редакция | переключатель редакции |
+| kind | enum: human / agent | **решено Станиславом 2026-12-08:** признак типа пользователя, человек или агент (в русском тексте — «человек / агент»). Агент — участник редакции: у него есть пользователь и членство с ролью `agent`. В первый срез не входит, нужно до следующего среза. |
 Связи: 1–N Членство, 1–N Уведомление. Глобальная (без `office`).
 
 ### Членство (Membership) [MVP]
@@ -29,7 +30,7 @@
 |---|---|---|
 | user | → Пользователь | |
 | office | → Редакция | |
-| role | enum: editor / author (admin — позже) | |
+| role | enum: editor / author (admin — позже); `agent` — **решено 2026-12-08** (см. MembershipRole) | |
 | active | bool | |
 | unique (user, office) | | |
 Связи: от него — роли на материале, действия, брифы, решения по находкам. Оргмодель: пулы и навыки — [позже].
@@ -176,7 +177,7 @@ office, fingerprint, checkType, scope (office / material), decision (doNotShow),
 ## 6. Процесс и работа
 
 ### Действие в списке (WorkAction) [MVP]
-material, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства.
+material, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство с ролью `agent`, поэтому `WorkAction.membership` работает без изменений и для его user task.
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
 material, decidedBy, decidedAt, version, comment.
@@ -286,7 +287,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 ### String (порядок не важен)
 | Enum | Значения (id) | MVP |
 |---|---|---|
-| MembershipRole | editor, author (admin — позже) | да |
+| MembershipRole | editor, author, agent (admin — позже) | да: editor, author; `agent` — в модели до следующего среза (решено 2026-12-08) |
 | MaterialRole | factchecker, lawyer, releaser, speaker | позже (2026-11-03) |
 | DictionaryKind | styleguide, glossary, stopwords | да |
 | MaterialSource | upload, paste, writer, brief, order | upload, paste, writer (2026-11-03) |
