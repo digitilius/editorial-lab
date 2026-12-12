@@ -14,7 +14,7 @@
 - **Остальной дизайн — здесь же, в `docs/`** (с 2026-12-08, перенесён из `ase-book/service-design`; там осталась только ссылка сюда): модель (`model/entities.md`, `model/states-and-checks.md`), контракты в прозе (`architecture/contracts/*.md`), архитектура (`architecture/*.md`).
 - `docs/adr/` — решения, принятые при реализации; `docs/questions.md` — вопросы агента.
 - Другие репозитории (не этот монорепо): `digitilius/flowable-engine` — сервис движка; `digitilius/jmix-sse` и `digitilius/jmix-notify` — общие аддоны; `digitilius-llm-connection` уже есть; рабочий календарь остаётся в Multi-reestr.
-- **Зависимости ядра — по версии (решено Станиславом, 2026-12-08).** `jmix-sse` (позже `jmix-notify`) публикуется Maven-артефактом в GitHub Packages организации `digitilius`; `flowable-engine` — Docker-образом в GHCR (`ghcr.io/digitilius/flowable-engine`). Ядро зависит от фиксированных версий. Порядок работ: сначала скелет `flowable-engine` с публикацией образа, затем `jmix-sse`, затем шаг 1.1. Чтобы читать из GitHub Packages, Gradle нужен токен с правом `read:packages` — локально и в CI, даже если пакет публичный.
+- **Зависимости ядра — по версии (решено Станиславом, 2026-12-08).** `jmix-sse` (позже `jmix-notify`) публикуется Maven-артефактом в GitHub Packages организации `digitilius`; `flowable-engine` — Docker-образом в GHCR (`ghcr.io/digitilius/flowable-engine`). Ядро зависит от фиксированных версий. Порядок работ (уточнено Станиславом, 2026-12-12): сначала скелет `flowable-engine` с публикацией образа, затем шаг 1.1. Шаг 1.1 от `jmix-sse` не зависит; аддон `jmix-sse` нужен начиная с шага 1.5 (события и SSE). Чтобы читать из GitHub Packages, Gradle нужен токен с правом `read:packages` — локально и в CI, даже если пакет публичный.
 - Копии контрактов в ase-book — **ссылками, не зеркалом** (закрыто 2026-12-06, правило: `architecture/modules.md`, «Организация работ»). С 2026-12-08 проектный дизайн целиком в `docs/` этого репозитория; рабочие копии контрактов — `docs/architecture/contracts/`.
 
 ## 3. Порядок чтения для агента
@@ -33,6 +33,7 @@
 ### Шаг 1.1. Каркас: Jmix 3 + compose + CI
 - Jmix 3.0.x (последняя использованная — 3.0.3), Gradle, PostgreSQL 16, пакет `com.digitilius.editoriallab`. Аддоны: Authorization Server, Audit, Russian Translation, Application Settings. Аддон BPM не подключаем: процессы исполняет внешний сервис Flowable (`digitilius/flowable-engine`) — архитектурный выбор. Generic REST не берём (`architecture/api.md`). Quartz не подключаем: очередь и расписание — db-scheduler (когда понадобится).
 - `deploy/compose.yaml`: приложение, его PostgreSQL, сервис движка и его PostgreSQL (две БД); multi-stage Dockerfile, non-root. Образ движка собирается в `digitilius/flowable-engine`, поэтому шаг зависит от первой сборки того сервиса (скелет с REST-стартером и своей БД; вебхук — шаг 1.7); Образ движка берётся по фиксированной версии из GHCR (`ghcr.io/digitilius/flowable-engine:<версия>`), поэтому до шага 1.1 нужен скелет `flowable-engine` с публикацией образа (решено 2026-12-08, `review-2026-12-08.md`, вопрос 2).
+- Порты на хосте в `deploy/compose.yaml` — параметры со значениями по умолчанию, все привязаны к `127.0.0.1`, переопределяются через `.env` (решено Станиславом, 2026-12-12): `EDITORIAL_APP_PORT` — приложение, 8090; `EDITORIAL_DB_PORT` — PostgreSQL приложения, 5438; `EDITORIAL_ENGINE_PORT` — `flowable-engine`, 8086. PostgreSQL движка на хост не публикуется.
 - GitHub Actions: сборка Gradle + тесты; заготовки job для фронта и проверки OpenAPI.
 - **Готово, когда:** `docker compose up` поднимает приложение, движок и две БД; админка Jmix открывается, вход `admin`; CI зелёный на PR; `GET /actuator/health` = UP.
 
@@ -103,7 +104,7 @@
 6. Фронт ходит в API только через сгенерированный клиент.
 7. Тесты обязательны для критериев «Готово, когда» каждого шага; CI зелёный до запроса ревью.
 8. Деньги (цены, ₽-квоты), веб-поиск, риски через ИноМаркер, сигнал ИИ ур. 2, брифы — не делать (`README.md`, решения 2026-11-03).
-9. Заголовки лицензии: каждый новый исходный файл несёт двухстрочный SPDX-заголовок (`Copyright 2026 Stanislav Makarov and contributors` + `SPDX-License-Identifier`), проверка — Spotless в Gradle (решено Станиславом, 2026-12-12; `architecture/modules.md`, «Репозитории и пакеты»).
+9. Заголовки лицензии: каждый новый исходный файл несёт двухстрочный SPDX-заголовок (`Copyright 2026 Stanislav Makarov and contributors` + `SPDX-License-Identifier`), проверка — Spotless в Gradle (решено Станиславом, 2026-12-12; `architecture/modules.md`, «Репозитории и пакеты»). В `editorial-lab` идентификатор — `AGPL-3.0-only` (решено 2026-12-12).
 10. Комментарии в коде — только на английском; документация — на двух языках (`<name>.md` английский, `<name>.ru.md` русский, обе версии в одном PR) (решено Станиславом, 2026-12-12; `architecture/modules.md`).
 
 ## 7. Что сообщать в каждом PR
