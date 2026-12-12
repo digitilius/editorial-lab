@@ -1,0 +1,52 @@
+# Deploy: local stack
+
+[Русская версия](README.ru.md)
+
+`compose.yaml` brings up the whole Editorial Lab stack on one machine for development: the application, its PostgreSQL 16, the `flowable-engine` service (`ghcr.io/digitilius/flowable-engine:0.1.0`, version pinned) and the engine's own PostgreSQL 17. The application image is built from `deploy/Dockerfile`.
+
+## Run
+
+Docker with Compose v2 is required. Run the commands from this directory:
+
+```bash
+cp .env.example .env              # once; .env is not tracked by git
+docker compose up -d --build --wait
+```
+
+Check it:
+
+```bash
+curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"],"status":"UP"}
+curl http://127.0.0.1:8086/actuator/health   # the engine, the same answer
+```
+
+Open <http://127.0.0.1:8090> and log in as `admin` / `admin` (a development-only seed user).
+
+Stop the stack with `docker compose down`; add `-v` to delete the data volumes (`app-pgdata`, `engine-pgdata`).
+
+## Services and ports
+
+| Service | Image | Host port (default) | Variable |
+| --- | --- | --- | --- |
+| `app` | built from `deploy/Dockerfile` | 8090 | `EDITORIAL_APP_PORT` |
+| `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
+| `engine` | `ghcr.io/digitilius/flowable-engine:0.1.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
+| `engine-db` | `postgres:17` | not published | none |
+
+Every published port is bound to `127.0.0.1` only. The defaults avoid the ports that are commonly taken on developer machines (5432–5437, 8080, 8085). The engine's database is reachable only from the compose network. Each service has a health check, and a dependent service starts only after its database is healthy.
+
+## Configuration
+
+All values come from `deploy/.env` (copy it from `.env.example`). The example contains development values only: change every password before any non-local use.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 8090, 5438, 8086 | host ports, see above |
+| `EDITORIAL_DB_PASSWORD` | `editlab` | application database password |
+| `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | secret of the placeholder OAuth client |
+| `ENGINE_DB_PASSWORD` | `flowable` | engine database password |
+| `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / required | REST account of the application |
+| `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
+| `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
+
+`ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application does not talk to the engine yet (the client arrives in step 1.7).

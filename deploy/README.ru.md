@@ -1,0 +1,52 @@
+# Развёртывание: локальный стенд
+
+[English version](README.md)
+
+`compose.yaml` поднимает весь стенд Editorial Lab на одной машине для разработки: приложение, его PostgreSQL 16, сервис `flowable-engine` (`ghcr.io/digitilius/flowable-engine:0.1.0`, версия зафиксирована) и собственный PostgreSQL 17 движка. Образ приложения собирается из `deploy/Dockerfile`.
+
+## Запуск
+
+Нужен Docker с Compose v2. Команды выполняйте из этого каталога:
+
+```bash
+cp .env.example .env              # один раз; .env не попадает в git
+docker compose up -d --build --wait
+```
+
+Проверка:
+
+```bash
+curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"],"status":"UP"}
+curl http://127.0.0.1:8086/actuator/health   # движок, тот же ответ
+```
+
+Откройте <http://127.0.0.1:8090> и войдите как `admin` / `admin` (пользователь только для разработки).
+
+Остановить стенд: `docker compose down`; с `-v` удалятся и тома с данными (`app-pgdata`, `engine-pgdata`).
+
+## Сервисы и порты
+
+| Сервис | Образ | Порт на хосте (по умолчанию) | Переменная |
+| --- | --- | --- | --- |
+| `app` | собирается из `deploy/Dockerfile` | 8090 | `EDITORIAL_APP_PORT` |
+| `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
+| `engine` | `ghcr.io/digitilius/flowable-engine:0.1.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
+| `engine-db` | `postgres:17` | не публикуется | нет |
+
+Все опубликованные порты привязаны только к `127.0.0.1`. Значения по умолчанию обходят порты, которые обычно заняты на машине разработчика (5432–5437, 8080, 8085). База движка доступна только из сети compose. У каждого сервиса есть проверка здоровья, зависимый сервис стартует только после того, как его база стала healthy.
+
+## Настройка
+
+Все значения берутся из `deploy/.env` (копия `.env.example`). В примере только значения для разработки: перед любым нелокальным использованием смените все пароли.
+
+| Переменная | По умолчанию | Назначение |
+| --- | --- | --- |
+| `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 8090, 5438, 8086 | порты на хосте, см. выше |
+| `EDITORIAL_DB_PASSWORD` | `editlab` | пароль базы приложения |
+| `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | секрет временного OAuth-клиента |
+| `ENGINE_DB_PASSWORD` | `flowable` | пароль базы движка |
+| `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / обязателен | REST-учётная запись приложения |
+| `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / обязателен | REST-учётная запись администратора движка |
+| `ENGINE_HISTORY_LEVEL` | `audit` | уровень истории Flowable |
+
+У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение пока не обращается к движку (клиент появится в шаге 1.7).

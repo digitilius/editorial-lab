@@ -16,6 +16,8 @@
 
 ## Локальный запуск
 
+Чтобы поднять весь стенд (приложение, движок и обе базы), используйте docker compose: см. [deploy/README.ru.md](../deploy/README.ru.md).
+
 Поднимите PostgreSQL 16, затем:
 
 ```bash

@@ -1,0 +1,97 @@
+# Copyright 2026 Stanislav Makarov and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Local stack: the application, its PostgreSQL, the flowable-engine service and the engine's own PostgreSQL.
+#
+#   cp .env.example .env     # once; .env is not tracked by git
+#   docker compose up -d --build
+#
+# Run the commands from this directory (deploy/). Host ports are parameters (see .env.example); every published
+# port is bound to 127.0.0.1 only. The engine's PostgreSQL is not published on the host at all.
+name: editorial-lab
+
+services:
+  app-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: editlab
+      POSTGRES_USER: editlab
+      POSTGRES_PASSWORD: ${EDITORIAL_DB_PASSWORD:-editlab}
+    ports:
+      - "127.0.0.1:${EDITORIAL_DB_PORT:-5438}:5432"
+    volumes:
+      - app-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U editlab -d editlab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      # The Dockerfile expects the repository root as the build context.
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      app-db:
+        condition: service_healthy
+    environment:
+      EDITORIAL_DB_URL: jdbc:postgresql://app-db:5432/editlab
+      EDITORIAL_DB_USER: editlab
+      EDITORIAL_DB_PASSWORD: ${EDITORIAL_DB_PASSWORD:-editlab}
+      EDITORIAL_BOOTSTRAP_CLIENT_SECRET: ${EDITORIAL_BOOTSTRAP_CLIENT_SECRET:-dev-only-change-me}
+      SERVER_PORT: "8090"
+    ports:
+      - "127.0.0.1:${EDITORIAL_APP_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      # The first start runs the Liquibase changelog and initializes Vaadin.
+      start_period: 60s
+
+  engine-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: flowable
+      POSTGRES_USER: flowable
+      POSTGRES_PASSWORD: ${ENGINE_DB_PASSWORD:-flowable}
+    # No "ports": the engine database is reachable only from the compose network.
+    volumes:
+      - engine-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowable -d flowable"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  engine:
+    # The version is pinned on purpose: never "latest".
+    image: ghcr.io/digitilius/flowable-engine:0.1.0
+    depends_on:
+      engine-db:
+        condition: service_healthy
+    environment:
+      ENGINE_DB_URL: jdbc:postgresql://engine-db:5432/flowable
+      ENGINE_DB_USER: flowable
+      ENGINE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:-flowable}
+      # The REST accounts are required: the engine does not start without the passwords.
+      ENGINE_APP_USER: ${ENGINE_APP_USER:-app}
+      ENGINE_APP_PASSWORD: ${ENGINE_APP_PASSWORD:?Set ENGINE_APP_PASSWORD in deploy/.env (copy .env.example)}
+      ENGINE_ADMIN_USER: ${ENGINE_ADMIN_USER:-admin}
+      ENGINE_ADMIN_PASSWORD: ${ENGINE_ADMIN_PASSWORD:?Set ENGINE_ADMIN_PASSWORD in deploy/.env (copy .env.example)}
+      ENGINE_HISTORY_LEVEL: ${ENGINE_HISTORY_LEVEL:-audit}
+    ports:
+      # Inside the container the engine listens on 8080; the host port is a parameter.
+      - "127.0.0.1:${EDITORIAL_ENGINE_PORT:-8086}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  app-pgdata:
+  engine-pgdata:

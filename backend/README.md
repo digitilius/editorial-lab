@@ -16,6 +16,8 @@ Tests run on in-memory HSQLDB and need no database server.
 
 ## Run locally
 
+To run the whole stack (application, engine and both databases) use docker compose: see [deploy/README.md](../deploy/README.md).
+
 Start a PostgreSQL 16 database, then:
 
 ```bash
