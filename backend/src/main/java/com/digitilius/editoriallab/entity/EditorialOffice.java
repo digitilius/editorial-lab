@@ -1,0 +1,70 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.entity;
+
+import io.jmix.core.metamodel.annotation.InstanceName;
+import io.jmix.core.metamodel.annotation.JmixEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
+import java.math.BigDecimal;
+
+@JmixEntity
+@Table(name = "EDITLAB_EDITORIAL_OFFICE", indexes = {
+        @Index(name = "IDX_UNQ_EDITLAB_EDITORIAL_OFFICE_SLUG", columnList = "SLUG", unique = true)
+})
+@Entity(name = "editlab_EditorialOffice")
+public class EditorialOffice extends BasicEntity {
+    @InstanceName
+    @Column(name = "NAME", length = 255)
+    private String name;
+
+    @NotBlank
+    @Pattern(regexp = "^[a-z0-9-]+$")
+    @Column(name = "SLUG", nullable = false, length = 64)
+    private String slug;
+
+    @Column(name = "STATUS")
+    private Integer status;
+
+    @Column(name = "MONTHLY_LIMIT_RUB", precision = 19, scale = 2)
+    private BigDecimal monthlyLimitRub;
+
+    public BigDecimal getMonthlyLimitRub() {
+        return monthlyLimitRub;
+    }
+
+    public void setMonthlyLimitRub(BigDecimal monthlyLimitRub) {
+        this.monthlyLimitRub = monthlyLimitRub;
+    }
+
+    public EditorialOfficeStatus getStatus() {
+        return status == null ? null : EditorialOfficeStatus.fromId(status);
+    }
+
+    public void setStatus(EditorialOfficeStatus status) {
+        this.status = status == null ? null : status.getId();
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+}

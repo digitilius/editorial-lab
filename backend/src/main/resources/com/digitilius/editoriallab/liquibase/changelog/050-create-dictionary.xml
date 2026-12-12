@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/050-create-dictionary.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+
+        <createTable tableName="EDITLAB_DICTIONARY">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="KIND" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="varchar(255)"/>
+            <column name="IS_DEFAULT" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_DICTIONARY" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_DICTIONARY_OFFICE"/>
+
+        <createIndex indexName="IDX_EDITLAB_DICTIONARY_OFFICE"
+                     tableName="EDITLAB_DICTIONARY">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+
+    </changeSet>
+
+</databaseChangeLog>

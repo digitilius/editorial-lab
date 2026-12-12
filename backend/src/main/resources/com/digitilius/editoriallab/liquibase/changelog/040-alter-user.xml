@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/040-alter-user.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+
+        <addColumn tableName="EDITLAB_USER">
+            <column name="KIND" type="varchar(50)"/>
+            <column name="DEFAULT_OFFICE_ID" type="${uuid.type}"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </addColumn>
+
+        <modifyDataType tableName="EDITLAB_USER" columnName="USERNAME" newDataType="varchar(64)"/>
+        <modifyDataType tableName="EDITLAB_USER" columnName="EMAIL" newDataType="varchar(254)"/>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_USER" baseColumnNames="DEFAULT_OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_USER_ON_DEFAULT_OFFICE"/>
+
+        <createIndex indexName="IDX_EDITLAB_USER_DEFAULT_OFFICE"
+                     tableName="EDITLAB_USER">
+            <column name="DEFAULT_OFFICE_ID"/>
+        </createIndex>
+
+    </changeSet>
+
+</databaseChangeLog>

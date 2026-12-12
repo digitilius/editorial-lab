@@ -1,0 +1,33 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.entity;
+
+import io.jmix.core.metamodel.datatype.EnumClass;
+import org.springframework.lang.Nullable;
+
+public enum FindingSeverity implements EnumClass<Integer> {
+
+    MANDATORY(10),
+    ADVISORY(20);
+
+    private final Integer id;
+
+    FindingSeverity(Integer id) {
+        this.id = id;
+    }
+
+    public Integer getId() {
+        return id;
+    }
+
+    @Nullable
+    public static FindingSeverity fromId(Integer id) {
+        for (FindingSeverity at : FindingSeverity.values()) {
+            if (at.getId().equals(id)) {
+                return at;
+            }
+        }
+        return null;
+    }
+}

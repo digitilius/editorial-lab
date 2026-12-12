@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/020-create-editorial-office.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+
+        <createTable tableName="EDITLAB_EDITORIAL_OFFICE">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="varchar(255)"/>
+            <column name="SLUG" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STATUS" type="int"/>
+            <column name="MONTHLY_LIMIT_RUB" type="decimal(19,2)"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_EDITORIAL_OFFICE_SLUG"
+                     tableName="EDITLAB_EDITORIAL_OFFICE" unique="true">
+            <column name="SLUG"/>
+        </createIndex>
+
+    </changeSet>
+
+</databaseChangeLog>

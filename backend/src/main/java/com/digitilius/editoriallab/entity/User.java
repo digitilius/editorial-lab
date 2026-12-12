@@ -5,37 +5,33 @@ package com.digitilius.editoriallab.entity;
 
 import io.jmix.core.HasTimeZone;
 import io.jmix.core.annotation.Secret;
-import io.jmix.core.entity.annotation.JmixGeneratedValue;
 import io.jmix.core.entity.annotation.SystemLevel;
 import io.jmix.core.metamodel.annotation.DependsOnProperties;
 import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
 import io.jmix.security.authentication.JmixUserDetails;
 import io.jmix.security.user.PasswordChangeRequired;
-import org.springframework.security.core.GrantedAuthority;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.security.core.GrantedAuthority;
+
 import java.util.Collection;
 import java.util.Collections;
-import java.util.UUID;
 
 @JmixEntity
 @Entity(name = "editlab_User")
 @Table(name = "EDITLAB_USER", indexes = {
-        @Index(name = "IDX_EDITLAB_USER_ON_USERNAME", columnList = "USERNAME", unique = true)
+        @Index(name = "IDX_EDITLAB_USER_ON_USERNAME", columnList = "USERNAME", unique = true),
+        @Index(name = "IDX_EDITLAB_USER_DEFAULT_OFFICE", columnList = "DEFAULT_OFFICE_ID")
 })
-public class User implements JmixUserDetails, HasTimeZone {
+public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
 
-    @Id
-    @Column(name = "ID")
-    @JmixGeneratedValue
-    private UUID id;
+    @Column(name = "KIND", length = 50)
+    private String kind;
 
-    @Version
-    @Column(name = "VERSION", nullable = false)
-    private Integer version;
-
-    @Column(name = "USERNAME", nullable = false)
+    @NotNull
+    @Column(name = "USERNAME", nullable = false, length = 64)
     private String username;
 
     @Secret
@@ -50,7 +46,7 @@ public class User implements JmixUserDetails, HasTimeZone {
     private String lastName;
 
     @Email
-    @Column(name = "EMAIL")
+    @Column(name = "EMAIL", length = 254)
     private String email;
 
     @Column(name = "ACTIVE")
@@ -63,23 +59,27 @@ public class User implements JmixUserDetails, HasTimeZone {
     @Column(name = "PASSWORD_CHANGE_REQUIRED")
     private Boolean passwordChangeRequired = false;
 
+    @JoinColumn(name = "DEFAULT_OFFICE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private EditorialOffice defaultOffice;
+
     @Transient
     private Collection<? extends GrantedAuthority> authorities;
 
-    public UUID getId() {
-        return id;
+    public EditorialOffice getDefaultOffice() {
+        return defaultOffice;
     }
 
-    public void setId(final UUID id) {
-        this.id = id;
+    public void setDefaultOffice(EditorialOffice defaultOffice) {
+        this.defaultOffice = defaultOffice;
     }
 
-    public Integer getVersion() {
-        return version;
+    public UserKind getKind() {
+        return kind == null ? null : UserKind.fromId(kind);
     }
 
-    public void setVersion(final Integer version) {
-        this.version = version;
+    public void setKind(UserKind kind) {
+        this.kind = kind == null ? null : kind.getId();
     }
 
     public String getPassword() {
