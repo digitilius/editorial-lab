@@ -345,6 +345,8 @@ flowchart LR
 
 **Поставка зависимостей (решено Станиславом, 2026-12-08):** ядро получает зависимости по версии. `jmix-sse` (позже `jmix-notify`) публикуется Maven-артефактом в GitHub Packages организации `digitilius`; `flowable-engine` — Docker-образом в GHCR (`ghcr.io/digitilius/flowable-engine`). Ядро зависит от фиксированных версий. Порядок работ: сначала скелет `flowable-engine` с публикацией образа, затем `jmix-sse`, затем шаг 1.1 плана реализации. Чтобы читать из GitHub Packages, Gradle нужен токен с правом `read:packages` — локально и в CI, даже если пакет публичный.
 
+**Заголовки лицензии в исходниках (решено Станиславом, 2026-12-12):** каждый исходный файл во всех репозиториях Digitilius начинается с двухстрочного SPDX-заголовка: `Copyright 2026 Stanislav Makarov and contributors` и `SPDX-License-Identifier: …`. В `flowable-engine`, `jmix-sse` и `jmix-notify` идентификатор — `Apache-2.0`; в `editorial-lab` — `AGPL-3.0` (`-only` или `-or-later` решим вместе с CLA). Наличие заголовков проверяет Spotless в Gradle (`./gradlew spotlessApply` проставляет их, `./gradlew build` падает, если заголовка нет). В репозиториях под Apache есть файл `NOTICE`.
+
 ## Организация работ (2026-12-05)
 
 **Решено (Станислав, 2026-12-05):**
