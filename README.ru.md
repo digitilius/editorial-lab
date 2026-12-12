@@ -15,7 +15,7 @@ Digitilius Editorial Lab — редакторская лаборатория, в
 | [`backend/`](backend/README.ru.md) | Бэкенд на Jmix 3.1.1 (Spring Boot, Java 21, Gradle): админка, аддон Authorization Server, Liquibase, Actuator |
 | [`deploy/`](deploy/README.ru.md) | [`Dockerfile`](deploy/Dockerfile) образа приложения и [`compose.yaml`](deploy/compose.yaml) локального стенда |
 | [`docs/`](docs/README.md) | Проектный дизайн: скоуп, архитектура, модель данных, план реализации (пока на русском) |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Workflow CI |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`.github/workflows/image.yml`](.github/workflows/image.yml) | Workflow CI |
 | [`LICENSE`](LICENSE) | GNU Affero General Public License v3.0 |
 
 ## Соседние репозитории
@@ -86,7 +86,7 @@ docker build -f deploy/Dockerfile -t editorial-lab-app .
 
 ## CI
 
-[CI на GitHub Actions](.github/workflows/ci.yml) запускается на каждом pull request и при push в `main`. Он собирает бэкенд командой `./gradlew build`, куда входят проверка заголовков лицензии Spotless и тесты. Кроме того, он собирает Docker-образ приложения из `deploy/Dockerfile` (без публикации). Job для фронтенда и проверки OpenAPI пока заготовки: они ждут появления `frontend/` и `api/openapi.yaml`.
+[CI на GitHub Actions](.github/workflows/ci.yml) запускается на каждом pull request и при push в `main`. Он собирает бэкенд командой `./gradlew build`, куда входят проверка заголовков лицензии Spotless и тесты. Образ приложения собирается в отдельном workflow [`image.yml`](.github/workflows/image.yml) из `deploy/Dockerfile` (без публикации), там же выводится размер образа. Этот workflow запускается, только если изменились файлы, влияющие на образ: `backend/`, `deploy/`, `LICENSE` или сам workflow. Правки одной лишь документации, например README или `docs/`, его не запускают. Job для фронтенда и проверки OpenAPI пока заготовки: они ждут появления `frontend/` и `api/openapi.yaml`.
 
 ## Лицензия
 

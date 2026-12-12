@@ -15,7 +15,7 @@ Digitilius Editorial Lab is an editorial laboratory where people and AI agents m
 | [`backend/`](backend/README.md) | Jmix 3.1.1 backend (Spring Boot, Java 21, Gradle): admin UI, Authorization Server add-on, Liquibase, Actuator |
 | [`deploy/`](deploy/README.md) | [`Dockerfile`](deploy/Dockerfile) of the application image and [`compose.yaml`](deploy/compose.yaml) for the local stack |
 | [`docs/`](docs/README.md) | Design documents: scope, architecture, data model, implementation plan (in Russian for now) |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI workflow |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`.github/workflows/image.yml`](.github/workflows/image.yml) | CI workflows |
 | [`LICENSE`](LICENSE) | GNU Affero General Public License v3.0 |
 
 ## Related repositories
@@ -86,7 +86,7 @@ docker build -f deploy/Dockerfile -t editorial-lab-app .
 
 ## CI
 
-[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests. It also builds the application Docker image from `deploy/Dockerfile` (without publishing it). The jobs for the frontend and the OpenAPI check are placeholders until `frontend/` and `api/openapi.yaml` exist.
+[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests. A separate workflow, [`image.yml`](.github/workflows/image.yml), builds the application Docker image from `deploy/Dockerfile` (without publishing it) and reports its size. It runs only when files that affect the image change: `backend/`, `deploy/`, `LICENSE` or the workflow itself. Changes to documentation alone, such as the README or `docs/`, do not trigger it. The jobs for the frontend and the OpenAPI check are placeholders until `frontend/` and `api/openapi.yaml` exist.
 
 ## License
 
