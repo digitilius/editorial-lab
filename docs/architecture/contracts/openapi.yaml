@@ -1790,8 +1790,11 @@ components:
         id: *id005
         name:
           type: string
+          maxLength: 255
         slug:
           type: string
+          maxLength: 64
+          pattern: ^[a-z0-9-]+$
       required:
       - id
       - name
@@ -1801,11 +1804,14 @@ components:
         id: *id005
         username:
           type: string
+          maxLength: 64
         email:
           type: string
           format: email
+          maxLength: 254
         fullName:
           type: string
+          maxLength: 255
         memberships:
           type: array
           items:
@@ -1820,6 +1826,7 @@ components:
       properties:
         fullName:
           type: string
+          maxLength: 255
         currentPassword:
           type: string
           writeOnly: true
@@ -2654,6 +2661,7 @@ components:
           $ref: '#/components/schemas/DictionaryKind'
         name:
           type: string
+          maxLength: 255
         isDefault:
           type: boolean
           readOnly: true
@@ -2669,12 +2677,14 @@ components:
           readOnly: true
         term:
           type: string
+          maxLength: 255
         variants:
           type: array
           items:
             type: string
         preferred:
           type: string
+          maxLength: 255
         rule:
           type: string
         severity:
