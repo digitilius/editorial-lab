@@ -48,6 +48,7 @@
 
 ### Шаг 1.3. Материал, черновик, версии, blockId
 - Сущности `Material` (вкл. `author`, `outline`, `source` с `writer`, `workingDraft`, `workingDraftDirty`), `TextVersion` (`document`, `plainText`, `hash`, `reason`, `authorKind`, `promptVersion`), `Media` (FileRef, локальное хранилище), `Import`, `Export` (сущности; конвертеры — шаг 1.6).
+- `Material.number` — человекочитаемый номер в пределах редакции, уникальность `(office_id, number)`; назначается при создании через бином Jmix `Sequences` (последовательность на редакцию), только чтение, после удаления не переиспользуется (решено Станиславом, 2026-12-12; `model/entities.md`).
 - Валидатор документа по `api/document.schema.json` (networknt) + `BlockIdNormalizer` (`architecture/contracts/document-schema.md`: формат `b_`+nanoid(10), дубликаты — новый id второму по порядку, пустые — выдать); `blockText` и `plainText` по контракту (UTF-16, `hardBreak` = `\n`, блоки через `\n\n`).
 - Черновик: оптимистическая блокировка по `revision`, правит только `currentAssignee` (409 `NOT_ASSIGNEE` / `STALE_REVISION`); неизвестный узел — 422 `UNKNOWN_NODE`, `schemaVersion ≠ 1` — 422 `SCHEMA_VERSION`.
 - `VersionService.commit` (manual / handover), неизменяемость версии, diff по блокам.

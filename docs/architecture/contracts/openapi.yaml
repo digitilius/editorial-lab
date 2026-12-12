@@ -1877,6 +1877,11 @@ components:
       type: object
       properties:
         id: *id005
+        number:
+          type: integer
+          format: int64
+          readOnly: true
+          description: Человекочитаемый номер материала в пределах редакции
         office:
           $ref: '#/components/schemas/OfficeRef'
         title:
