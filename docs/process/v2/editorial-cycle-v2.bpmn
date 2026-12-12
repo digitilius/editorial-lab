@@ -13,7 +13,7 @@
 <bpmn:startEvent id="Start" name="Тема или заявка"><bpmn:outgoing>Flow_1</bpmn:outgoing></bpmn:startEvent>
 <bpmn:userTask id="T_task" name="Задание автору"><bpmn:incoming>Flow_1</bpmn:incoming><bpmn:outgoing>Flow_2</bpmn:outgoing></bpmn:userTask>
 <bpmn:userTask id="T_draft" name="Черновик"><bpmn:incoming>Flow_2</bpmn:incoming><bpmn:incoming>Flow_11</bpmn:incoming><bpmn:outgoing>Flow_3</bpmn:outgoing></bpmn:userTask>
-<bpmn:callActivity id="CA_analyze" name="Анализ материала" calledElement="analyze-material"><bpmn:incoming>Flow_3</bpmn:incoming><bpmn:outgoing>Flow_4</bpmn:outgoing></bpmn:callActivity>
+<bpmn:callActivity id="CA_analyze" name="Анализ материала" calledElement="analyze-article"><bpmn:incoming>Flow_3</bpmn:incoming><bpmn:outgoing>Flow_4</bpmn:outgoing></bpmn:callActivity>
 <bpmn:exclusiveGateway id="G_brief" name="Есть ТЗ?"><bpmn:incoming>Flow_4</bpmn:incoming><bpmn:outgoing>Flow_5</bpmn:outgoing><bpmn:outgoing>Flow_7</bpmn:outgoing></bpmn:exclusiveGateway>
 <bpmn:callActivity id="CA_brief" name="Проверка соответствия ТЗ" calledElement="check-brief"><bpmn:incoming>Flow_5</bpmn:incoming><bpmn:outgoing>Flow_6</bpmn:outgoing></bpmn:callActivity>
 <bpmn:exclusiveGateway id="G_bmerge" name=""><bpmn:incoming>Flow_6</bpmn:incoming><bpmn:incoming>Flow_7</bpmn:incoming><bpmn:outgoing>Flow_8</bpmn:outgoing></bpmn:exclusiveGateway>

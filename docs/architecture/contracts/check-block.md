@@ -25,12 +25,12 @@ public record BlockDescriptor(
     boolean autoFixCapable) {}
 
 public record CheckInput(
-    UUID runId, UUID materialId, UUID officeId, UUID versionId, int versionNumber,
+    UUID runId, UUID articleId, UUID officeId, UUID versionId, int versionNumber,
     List<TextBlock> blocks,            // все текстовые блоки версии в порядке документа
     Set<String> changedBlockIds,       // пусто = полный прогон
     String plainText, Map<String, Range> blockRanges,
     OfficeRules rules,                 // typographyRules, словари (glossary/styleguide/stopwords), память «не показывать»
-    String requirementsText,           // Material.requirementsText, может быть null
+    String requirementsText,           // Article.requirementsText, может быть null
     List<SourceDocText> sources,       // SourceDocument (для facts), может быть пустым
     PlatformProfile platform,          // заглушка MVP: id, name; образцы и пороги — позже
     Map<String, PromptVersionRef> prompts) {}   // только APPROVED, по promptCodes
@@ -59,7 +59,7 @@ public sealed interface AnchorDraft {
 }
 
 public interface BlockContext {
-    LlmGateway llm();                  // CallContext уже заполнен: office, material, run, purpose=CHECK
+    LlmGateway llm();                  // CallContext уже заполнен: office, article, run, purpose=CHECK
     Clock clock();
     boolean cancelled();               // таймаут / отмена прогона — блок проверяет между шагами
     Logger log();

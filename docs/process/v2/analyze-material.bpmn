@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Defs_analyze-material" targetNamespace="http://example.com/editorial">
-<bpmn:process id="analyze-material" name="Анализ материала" isExecutable="false">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Defs_analyze-article" targetNamespace="http://example.com/editorial">
+<bpmn:process id="analyze-article" name="Анализ материала" isExecutable="false">
 <bpmn:startEvent id="Start" name="Старт"><bpmn:outgoing>Flow_1</bpmn:outgoing></bpmn:startEvent>
 <bpmn:serviceTask id="S_convert" name="Конвертация и разметка (заголовки, лид, подпись)"><bpmn:incoming>Flow_1</bpmn:incoming><bpmn:outgoing>Flow_2</bpmn:outgoing></bpmn:serviceTask>
 <bpmn:serviceTask id="S_genre" name="Определить жанр и профиль"><bpmn:incoming>Flow_2</bpmn:incoming><bpmn:outgoing>Flow_3</bpmn:outgoing></bpmn:serviceTask>
@@ -20,7 +20,7 @@
 <bpmn:sequenceFlow id="Flow_8" name="" sourceRef="P_join" targetRef="S_report"></bpmn:sequenceFlow>
 <bpmn:sequenceFlow id="Flow_9" name="" sourceRef="S_report" targetRef="End"></bpmn:sequenceFlow>
 </bpmn:process>
-<bpmndi:BPMNDiagram id="Diagram_analyze-material" name="Анализ материала"><bpmndi:BPMNPlane id="Plane_analyze-material" bpmnElement="analyze-material">
+<bpmndi:BPMNDiagram id="Diagram_analyze-article" name="Анализ материала"><bpmndi:BPMNPlane id="Plane_analyze-article" bpmnElement="analyze-article">
 <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="212.0" y="232.0" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="167.0" y="272.0" width="126" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="S_convert_di" bpmnElement="S_convert"><dc:Bounds x="350.0" y="205.0" width="140" height="90"/></bpmndi:BPMNShape>
 <bpmndi:BPMNShape id="S_genre_di" bpmnElement="S_genre"><dc:Bounds x="540.0" y="205.0" width="140" height="90"/></bpmndi:BPMNShape>

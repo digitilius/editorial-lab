@@ -13,13 +13,13 @@
 
 | # | Модуль | Владеет | Зависит от | Старт |
 |---|---|---|---|---|
-| 1 | Ядро | EditorialOffice, User, Membership, OfficeSettings, Dictionary, DictionaryEntry, MaterialProfile | — | **можно сейчас** |
-| 2 | Материалы | Material (в т.ч. `author`, `outline`), TextVersion, Media, Import, Export | 1, 9 | **можно сейчас** |
+| 1 | Ядро | EditorialOffice, User, Membership, OfficeSettings, Dictionary, DictionaryEntry, ArticleProfile | — | **можно сейчас** |
+| 2 | Материалы | Article (в т.ч. `author`, `outline`), TextVersion, Media, Import, Export | 1, 9 | **можно сейчас** |
 | 3 | Редактор (фронт) | — (состояние клиента) | API 1, 2, 4, 9 | **можно сейчас** |
 | 4 | Проверки | CheckRun, CheckJob, Finding, Anchor, Source, Discussion, EditorialMemory | 1, 2, 9; 5 и 6 как исполнители | **можно сейчас** |
 | 5 | Детерминированные проверки | — (правила, справочники читает из 1) | 4 (SPI), 1 | **можно сейчас** |
 | 6 | LLM-шлюз | ModelConnection, UsageRecord, AuditQuota, Prompt, PromptVersion | 1 | **интерфейс сейчас, без цен** |
-| 7 | Писатель | SourceDocument, ChatMessage (`Material.outline` — поле в 2) | 2, 4, 6 | **модель и API есть; ждёт места в процессе (8)** |
+| 7 | Писатель | SourceDocument, ChatMessage (`Article.outline` — поле в 2) | 2, 4, 6 | **модель и API есть; ждёт места в процессе (8)** |
 | 8 | Процесс | WorkAction, ReleaseDecision, BPMN-модели | 1, 2, 4, 9 | решения приняты 2026-11-03; тонкая сдача — первый срез, полный цикл — трек 5 |
 | 9 | События | Event | 1 | **можно сейчас** |
 | 10 | Админка | — (экраны поверх сущностей 1–9) | все | по мере модулей |
@@ -76,13 +76,13 @@ flowchart LR
 
 **Назначение.** Аккаунты, редакции, членства, изоляция данных, вход во фронтенд. Настройки и справочники редакции. Этап 1 `dev-plan.md`.
 
-**Владеет.** `EditorialOffice`, `User`, `Membership`, `OfficeSettings` (`typographyRules`, `enabledChecks`, `defaultModelConnection`), `Dictionary`, `DictionaryEntry`, `MaterialProfile` (минимально). Позже — `Invitation`, `Notification`. Jmix-роли `admin`, `member`, `editor`, row-level `isolation`, `own-materials` (`security-roles.md`). Профиль площадки — атрибуты не детализированы (`../model/entities.md`), кладём сюда же.
+**Владеет.** `EditorialOffice`, `User`, `Membership`, `OfficeSettings` (`typographyRules`, `enabledChecks`, `defaultModelConnection`), `Dictionary`, `DictionaryEntry`, `ArticleProfile` (минимально). Позже — `Invitation`, `Notification`. Jmix-роли `admin`, `member`, `editor`, row-level `isolation`, `own-articles` (`security-roles.md`). Профиль площадки — атрибуты не детализированы (`../model/entities.md`), кладём сюда же.
 
 **Зависимости.** Аддоны Jmix: Authorization Server, Application Settings, Audit, Russian Translation. Пишет события в 9 (`dictionary.changed`, `settings.changed`).
 
 **Интерфейсы наружу.**
 - API: `GET/PATCH /me`; `GET/PUT /offices/{id}/settings`; `/offices/{id}/dictionaries[/{d}/entries]`.
-- Java: `MembershipService` — «роль пользователя в редакции», «проверить право на действие» (`finding.decide`, `material.release`, `memory.write`, `office.settings`); резолвер исполнителя по роли (`org-model.md`, `processes.md` п. 3) — его потребляет 8.
+- Java: `MembershipService` — «роль пользователя в редакции», «проверить право на действие» (`finding.decide`, `article.release`, `memory.write`, `office.settings`); резолвер исполнителя по роли (`org-model.md`, `processes.md` п. 3) — его потребляет 8.
 - Вход: `/oauth2/authorize`, токены access/refresh, PKCE.
 
 **Открытые вопросы.** Роль админа редакции и платформы; `MembershipRole` admin — «позже». Копирование стартовых справочников ИТ в новую редакцию (`admin-ui.md` п. 7) — кто и когда.
@@ -93,13 +93,13 @@ flowchart LR
 
 **Назначение.** Хранение текста: рабочий черновик с автосохранением, неизменяемые версии «как коммит», стабильные ID блоков, медиа, импорт docx/вставки и экспорт docx/md (`text-storage.md`, `import-export.md`, `file-storage.md`). Этап 2.
 
-**Владеет.** `Material` (кроме процессных полей `state`, `currentAssignee`, `processInstanceId` — их пишет 8 через сервис 2), `TextVersion` (`document` jsonb, `plainText`, `hash`, `reason`, `authorKind`, `model`), `Media` (FileRef), `Import`, `Export`; поля `Material.author`, `Material.outline`. `RoleAssignment` — позже (2026-11-03).
+**Владеет.** `Article` (кроме процессных полей `state`, `currentAssignee`, `processInstanceId` — их пишет 8 через сервис 2), `TextVersion` (`document` jsonb, `plainText`, `hash`, `reason`, `authorKind`, `model`), `Media` (FileRef), `Import`, `Export`; поля `Article.author`, `Article.outline`. `RoleAssignment` — позже (2026-11-03).
 
-**Зависимости.** 1 (членство, права), 9 (события `material.created`, `version.committed`, `material.handed_over`, `exported`, `published`, `rejected`). Pandoc или docx4j; хранилище FileRef (локально → S3).
+**Зависимости.** 1 (членство, права), 9 (события `article.created`, `version.committed`, `article.handed_over`, `exported`, `published`, `rejected`). Pandoc или docx4j; хранилище FileRef (локально → S3).
 
 **Интерфейсы наружу.**
-- API: `GET/POST /materials`, `GET/PATCH /materials/{id}`, `GET/PUT /materials/{id}/draft` (оптимистическая блокировка по `revision`, правит только `currentAssignee`), `POST/GET /materials/{id}/versions`, `GET /versions/{id}`, `GET /versions/{a}/diff/{b}`, `POST /media`, `POST /imports`, `GET /imports/{id}`, `POST /versions/{id}/exports`.
-- Java: `VersionService.commit(material, reason, handover…)` — вызывают фронт (ручная фиксация), 8 (передача) и 7 (версия 1 от агента); `BlockIdNormalizer` — проверка уникальности ID блоков на сервере.
+- API: `GET/POST /articles`, `GET/PATCH /articles/{id}`, `GET/PUT /articles/{id}/draft` (оптимистическая блокировка по `revision`, правит только `currentAssignee`), `POST/GET /articles/{id}/versions`, `GET /versions/{id}`, `GET /versions/{a}/diff/{b}`, `POST /media`, `POST /imports`, `GET /imports/{id}`, `POST /versions/{id}/exports`.
+- Java: `VersionService.commit(article, reason, handover…)` — вызывают фронт (ручная фиксация), 8 (передача) и 7 (версия 1 от агента); `BlockIdNormalizer` — проверка уникальности ID блоков на сервере.
 - Событие для 4: «версия зафиксирована» → пересчёт якорей и пометка устаревших прогонов.
 
 **Открытые вопросы.** Конвертер — Pandoc или docx4j (не выбран). Diff на сервере или на клиенте. Подписанные ссылки на картинки — только для S3; на локальном хранилище — отдача через ядро.
@@ -129,14 +129,14 @@ flowchart LR
 **Зависимости.** 1 (настройки `enabledChecks`, справочники, права `finding.decide`), 2 (версия, `plainText`, блоки), 9 (`run.started/finished/failed`, `finding.decided`). Исполнители блоков — 5 (без LLM) и LLM-блоки через 6. Перед запуском — проверка квоты в 6.
 
 **Интерфейсы наружу.**
-- API: `POST/GET /materials/{id}/runs` (409 при несохранённых правках), `GET /runs/{id}`, `GET/POST /materials/{id}/findings`, `POST /findings/{id}/decision`, `POST /findings/decisions`, `GET/POST /findings/{id}/discussion`, `GET/DELETE /offices/{id}/memory`.
+- API: `POST/GET /articles/{id}/runs` (409 при несохранённых правках), `GET /runs/{id}`, `GET/POST /articles/{id}/findings`, `POST /findings/{id}/decision`, `POST /findings/decisions`, `GET/POST /findings/{id}/discussion`, `GET/DELETE /offices/{id}/memory`.
 - Java SPI блока: `CheckBlock` — контракт `contracts/check-block.md` (было: `CheckBlock { CheckType type(); BlockResult run(CheckContext ctx) }`), вход — версия документа с ID блоков, выход — находки с якорем (`anchoring.md`, «Контракт с движком»).
-- Java: `CheckRunService.enqueue(material, version, types, scope)` — для фронта и для service task в 8; `FindingGuard.openMandatory(material)` — условие перехода для 8.
+- Java: `CheckRunService.enqueue(article, version, types, scope)` — для фронта и для service task в 8; `FindingGuard.openMandatory(article)` — условие перехода для 8.
 - Событие «прогон готов» → message event в BPMN (8) и SSE (9).
 
 **Состав MVP (2026-11-03, `../model/states-and-checks.md`):** волна 1 — типографика, глоссарий, повторы и длинные предложения, штампы (сигнал ИИ ур. 1); волна 2 — соответствие требованиям, факты по документам-источникам. Без веб-поиска, рисков через ИноМаркер и сигнала ИИ ур. 2.
 
-**Открытые вопросы.** Инвалидация решена (по блокам; весь текст — целиком), открыт только учёт соседних блоков для проверок с контекстом. Открывать ли автору в самопроверке веб-поиск (стоит денег). Повторы, блокировки и «Перезапустить» в очереди — политика ретраев не описана. Источник для находки факта: `Source.kind = material` ссылается на `SourceDocument`, который пока описан только в `../service/agent-writer.md`.
+**Открытые вопросы.** Инвалидация решена (по блокам; весь текст — целиком), открыт только учёт соседних блоков для проверок с контекстом. Открывать ли автору в самопроверке веб-поиск (стоит денег). Повторы, блокировки и «Перезапустить» в очереди — политика ретраев не описана. Источник для находки факта: `Source.kind = article` ссылается на `SourceDocument`, который пока описан только в `../service/agent-writer.md`.
 
 **Статус.** Можно сейчас: очередь, воркеры, модель находок и якорей, API — без LLM-блоков.
 
@@ -163,7 +163,7 @@ flowchart LR
 **Зависимости.** 1 (редакция, `monthlyLimitRub`, `defaultModelConnection`). Аддоны: коннектор; агрегаты — запросом или задачей db-scheduler. Позже — веб-поиск (способ не выбран).
 
 **Интерфейсы наружу.**
-- Java: контракт `contracts/llm-gateway.md`; `LlmGateway.call(CallContext{office, material, run, blockId, membership, purpose}, prompt)`; advisor/декоратор над `ChatModel` пишет `UsageRecord`; `QuotaService.canStart(office)` — для 4 перед прогоном; `ConnectionResolver.forOffice(office)`; `PromptRegistry.get(code, office)`.
+- Java: контракт `contracts/llm-gateway.md`; `LlmGateway.call(CallContext{office, article, run, blockId, membership, purpose}, prompt)`; advisor/декоратор над `ChatModel` пишет `UsageRecord`; `QuotaService.canStart(office)` — для 4 перед прогоном; `ConnectionResolver.forOffice(office)`; `PromptRegistry.get(code, office)`.
 - API: `GET/PUT /offices/{id}/model-connection` (ключ только на запись), `GET /offices/{id}/usage`.
 
 **Открытые вопросы.** Деньги — позже (2026-11-03): цены, `costRub`, квоты, `UsageKind` vs цели писателя. Веб-поиск — открыто, отложено. Смешение своих и общих ключей. Отказ ключа редакции — ошибка без перехода на общий (решено 2026-11-03). Ревьюер промпта ≠ автор — пока админ один. BYOK правит `editor` (решено 2026-11-03).
@@ -174,11 +174,11 @@ flowchart LR
 
 **Назначение.** Сценарий «агент пишет, Editorial Lab доводит, человек решает» (`../service/agent-writer.md`): источники материала, чат на всём цикле, план, версия 1 от агента, правки фрагмента и исправление находок как предложенные правки, проход «снять ИИ-штампы».
 
-**Владеет.** `SourceDocument` (документ-источник; kind url/file/note/transcript), `ChatMessage`, `Material.outline`. Все три описаны только в `agent-writer.md`, не в `entities.md`.
+**Владеет.** `SourceDocument` (документ-источник; kind url/file/note/transcript), `ChatMessage`, `Article.outline`. Все три описаны только в `agent-writer.md`, не в `entities.md`.
 
 **Зависимости.** 2 (черновик, версия с `authorKind = agent`), 4 (самопроверка, исправление находок, перепроверка изменённых блоков), 6 (вызовы, промпты, учёт с целью writing/chat).
 
-**Интерфейсы наружу.** API (2026-11-03, `api.md`, «Писатель»): `/materials/{id}/sources`, `/sources/{id}`, `/materials/{id}/outline`, `/materials/{id}/chat`, `/chat/{id}/proposal/{decision}`, `/materials/{id}/writer/draft`; SSE `chat.message`. Java: `WriterService` поверх `LlmGateway` и утверждённых `PromptVersion`.
+**Интерфейсы наружу.** API (2026-11-03, `api.md`, «Писатель»): `/articles/{id}/sources`, `/sources/{id}`, `/articles/{id}/outline`, `/articles/{id}/chat`, `/chat/{id}/proposal/{decision}`, `/articles/{id}/writer/draft`; SSE `chat.message`. Java: `WriterService` поверх `LlmGateway` и утверждённых `PromptVersion`.
 
 **Открытые вопросы.** Идея проверки «пустота и шаблонность» не решена. Исполнитель шага «Черновик от агента» — _закрыто 2026-12-07: отдельный user task агента, `processes.md`_. Сравнение с образцами площадки — профиль площадки не детализирован.
 
@@ -186,16 +186,16 @@ flowchart LR
 
 ## 8. Процесс — BPMN-цикл материала, правила переходов
 
-**Назначение.** Цикл MVP: создание → черновик (самопроверка) → на проверке → смысл закрыт → готов к выпуску → опубликован; отклонён (`processes.md`). Исполнение процесса — внешний движок Flowable 8 (сервис `digitilius/flowable-engine`, тонкий REST-клиент в ядре, события — вебхуками). В ядре остаются проекция задач в «Мои действия», панель действий, назначение исполнителя, проверка прав при завершении, условия переходов, связка с прогонами, передача материала, синхронизация `Material.state` (`processes.md`, `action-panel.md`). Этап 4. Первый срез — тонкая сдача редактору (`../mvp-scope.md`).
+**Назначение.** Цикл MVP: создание → черновик (самопроверка) → на проверке → смысл закрыт → готов к выпуску → опубликован; отклонён (`processes.md`). Исполнение процесса — внешний движок Flowable 8 (сервис `digitilius/flowable-engine`, тонкий REST-клиент в ядре, события — вебхуками). В ядре остаются проекция задач в «Мои действия», панель действий, назначение исполнителя, проверка прав при завершении, условия переходов, связка с прогонами, передача материала, синхронизация `Article.state` (`processes.md`, `action-panel.md`). Этап 4. Первый срез — тонкая сдача редактору (`../mvp-scope.md`).
 
-**Владеет.** `WorkAction`, `ReleaseDecision`, BPMN-модели; процессные поля `Material` (`state`, `currentAssignee`, `processInstanceId`) пишет через сервис 2.
+**Владеет.** `WorkAction`, `ReleaseDecision`, BPMN-модели; процессные поля `Article` (`state`, `currentAssignee`, `processInstanceId`) пишет через сервис 2.
 
 **Зависимости.** 1 (резолвер исполнителя, права), 2 (фиксация версии при передаче), 4 (`enqueue`, `FindingGuard`, message «прогон готов»), 9 (`state.changed`, `action.created`). Внешний сервис `flowable-engine`; живые обновления — аддон `jmix-sse`.
 
 **Интерфейсы наружу.**
-- API: `GET /actions`, `GET /materials/{id}/panel`, `POST /materials/{id}/actions/{action}` (`submit`, `close-meaning`, `ready`, `publish`, `reject`, `return`; 422 с тем, что держит).
+- API: `GET /actions`, `GET /articles/{id}/panel`, `POST /articles/{id}/actions/{action}` (`submit`, `close-meaning`, `ready`, `publish`, `reject`, `return`; 422 с тем, что держит).
 - Java: `ActionPanelService`, обработчик вебхуков движка, `TransitionRules`.
-- BPMN (2026-11-03, `../process/mvp-material-cycle.bpmn`; обвязка в ядре, не слушатели в JVM движка): `materialStateDelegate` (field `state`), `versionHandoverDelegate` (field `to`), `checkRunEnqueueDelegate` (field `wave`, через `CheckRunService.enqueue`), `transitionGuardDelegate` (field `transition`, через `FindingGuard`/`TransitionRules`, ставит `transitionAllowed`), `checkRunTimeoutDelegate` (таймер 15 мин на волну 1), `assigneeResolver.candidates(materialId, role)`; messages `runsFinished`, `rejectRequested`. _Устарело для внешнего движка, переводится перед треком 5: делегаты станут external worker (topic) и обработкой вебхуков, `assigneeResolver` заменён переменными старта `authorId`, `officeId` (решено 2026-12-08; `processes.md`)._
+- BPMN (2026-11-03, `../process/mvp-material-cycle.bpmn`; обвязка в ядре, не слушатели в JVM движка): `articleStateDelegate` (field `state`), `versionHandoverDelegate` (field `to`), `checkRunEnqueueDelegate` (field `wave`, через `CheckRunService.enqueue`), `transitionGuardDelegate` (field `transition`, через `FindingGuard`/`TransitionRules`, ставит `transitionAllowed`), `checkRunTimeoutDelegate` (таймер 15 мин на волну 1), `assigneeResolver.candidates(articleId, role)`; messages `runsFinished`, `rejectRequested`. _Устарело для внешнего движка, переводится перед треком 5: делегаты станут external worker (topic) и обработкой вебхуков, `assigneeResolver` заменён переменными старта `authorId`, `officeId` (решено 2026-12-08; `processes.md`)._
 
 **Открытые вопросы.** _Закрыто (2026-11-03, 2026-12-07): противоречия BPMN v2 сняты исполняемым циклом `../process/mvp-material-cycle.bpmn`; модель MVP-процесса нарисована; место писателя — отдельный user task агента (`processes.md`, решение 7)._ Остаётся: перевести BPMN на внешний движок (`processes.md`, «Исполняемый цикл MVP»). Кто снимает пункт требований или критическую находку; согласование цитат и юрист — жёсткий критерий или политика (там же, вопросы 3–5).
 
@@ -210,8 +210,8 @@ flowchart LR
 **Зависимости.** 1 (видимость по членству, SPI аддона). Пишут все модули. Живой поток — `jmix-sse`.
 
 **Интерфейсы наружу.**
-- API ядра: `GET /materials/{id}/events`, `GET /offices/{id}/events`.
-- Поток `GET /events` — аддон `jmix-sse` (SSE: `run.finished`, `action.created`, `material.changed`; polling — запасной).
+- API ядра: `GET /articles/{id}/events`, `GET /offices/{id}/events`.
+- Поток `GET /events` — аддон `jmix-sse` (SSE: `run.finished`, `action.created`, `article.changed`; polling — запасной).
 - Java: `EventLog.append(...)` в ядре; после коммита хост публикует внутреннее событие в аддон.
 
 **Открытые вопросы.** Закрыты в брифе `jmix-sse` (2026-12-06): несколько узлов — PostgreSQL `LISTEN`/`NOTIFY`; авторизация потока — fetch-стрим с заголовком `Authorization`, не голый `EventSource`.
@@ -250,13 +250,13 @@ flowchart LR
 
 ### Исправлено 2026-11-03
 - `overview.md`: WebSocket → SSE; движок проверок — модуль в ядре, а не отдельный сервис.
-- Сущность «Источник материала» из `../service/agent-writer.md` переименована в `SourceDocument`; enum `MaterialSource` (upload/paste/brief/order) в `../model/entities.md` остался.
-- `EventType` в `../model/entities.md` дополнен `material.changed`, `action.created` (как в `api.md`).
+- Сущность «Источник материала» из `../service/agent-writer.md` переименована в `SourceDocument`; enum `ArticleSource` (upload/paste/brief/order) в `../model/entities.md` остался.
+- `EventType` в `../model/entities.md` дополнен `article.changed`, `action.created` (как в `api.md`).
 - `../model/data-model.md`, `../model/text-states.md`, `erd-1.png` (в `../model/erd.md`) помечены устаревшими со ссылками на актуальные файлы.
 - Название: заголовки `../positioning.md` и `org-model.md` — «Шлиф»; задача про название в README закрыта. _С 2026-12-08 продукт — Digitilius Editorial Lab, `../naming.md`._
 
 ### Решено 2026-11-03
-- Сущности писателя и промптов внесены: `SourceDocument`, `ChatMessage`, `Material.outline`, `Prompt` + `PromptVersion` с ревью (`../model/entities.md`, `../model/erd.md`, `api.md`, `admin-ui.md`).
+- Сущности писателя и промптов внесены: `SourceDocument`, `ChatMessage`, `Article.outline`, `Prompt` + `PromptVersion` с ревью (`../model/entities.md`, `../model/erd.md`, `api.md`, `admin-ui.md`).
 - Роли: только в Членстве (`security-roles.md`, позднее в журнале 2026-10-16), `RoleAssignment` → позже, у материала поле `author`.
 - BYOK правит `editor` (`token-accounting.md`, `../model/entities.md`, `../service/screens.md` выровнены).
 - Инвалидация: по журналу решено 2026-10-16; `../model/states-and-checks.md` выровнен с `check-orchestration.md`.

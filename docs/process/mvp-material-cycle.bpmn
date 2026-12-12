@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- УСТАРЕЛО ДЛЯ ВНЕШНЕГО ДВИЖКА, переводится перед треком 5 (решение 2026-12-08, review-2026-12-08.md, вопрос 3): в файле delegateExpression, taskListener и выражения с бинами хоста, которых во внешнем движке нет. Первый срез исполняется по process/first-slice.bpmn (тот же ключ mvpMaterialCycle, версия 1). -->
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:flowable="http://flowable.org/bpmn" id="defs_mvp_material_cycle" targetNamespace="http://shlif.ru/bpmn" exporter="Camunda Modeler" exporterVersion="5.38.1">
+<!-- УСТАРЕЛО ДЛЯ ВНЕШНЕГО ДВИЖКА, переводится перед треком 5 (решение 2026-12-08, review-2026-12-08.md, вопрос 3): в файле delegateExpression, taskListener и выражения с бинами хоста, которых во внешнем движке нет. Первый срез исполняется по process/first-slice.bpmn (тот же ключ mvpArticleCycle, версия 1). -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:flowable="http://flowable.org/bpmn" id="defs_mvp_article_cycle" targetNamespace="http://shlif.ru/bpmn" exporter="Camunda Modeler" exporterVersion="5.38.1">
   <message id="msgRunsFinished" name="runsFinished" />
   <message id="msgRejectRequested" name="rejectRequested" />
   <collaboration id="collab">
-    <participant id="pool" name="Цикл материала MVP" processRef="mvpMaterialCycle" />
+    <participant id="pool" name="Цикл материала MVP" processRef="mvpArticleCycle" />
   </collaboration>
-  <process id="mvpMaterialCycle" name="Цикл материала MVP" isExecutable="true">
-    <documentation>[УСТАРЕЛО ДЛЯ ВНЕШНЕГО ДВИЖКА, переводится перед треком 5 (решение 2026-12-08, review-2026-12-08.md, вопрос 3): в файле delegateExpression, taskListener и выражения с бинами хоста, которых во внешнем движке нет. Первый срез исполняется по process/first-slice.bpmn (тот же ключ mvpMaterialCycle, версия 1).] Шлиф, цикл материала MVP (2026-11-03, решения по вопросам приняты). Переменные: materialId (UUID), writerMode (bool, = Material.source == writer), reviewDecision (closeMeaning/return/reject), transitionAllowed (bool, ставит transitionGuardDelegate). Исполнители — резолвер по членству в редакции материала (assigneeResolver.candidates); candidateGroups — только подсказка роли. Override перехода — редактор с причиной, в Event state.changed и ReleaseDecision.comment. Failed-прогоны держат «Готов к выпуску».</documentation>
+  <process id="mvpArticleCycle" name="Цикл материала MVP" isExecutable="true">
+    <documentation>[УСТАРЕЛО ДЛЯ ВНЕШНЕГО ДВИЖКА, переводится перед треком 5 (решение 2026-12-08, review-2026-12-08.md, вопрос 3): в файле delegateExpression, taskListener и выражения с бинами хоста, которых во внешнем движке нет. Первый срез исполняется по process/first-slice.bpmn (тот же ключ mvpArticleCycle, версия 1).] Шлиф, цикл материала MVP (2026-11-03, решения по вопросам приняты). Переменные: articleId (UUID), writerMode (bool, = Article.source == writer), reviewDecision (closeMeaning/return/reject), transitionAllowed (bool, ставит transitionGuardDelegate). Исполнители — резолвер по членству в редакции материала (assigneeResolver.candidates); candidateGroups — только подсказка роли. Override перехода — редактор с причиной, в Event state.changed и ReleaseDecision.comment. Failed-прогоны держат «Готов к выпуску».</documentation>
     <startEvent id="start" name="Материал создан">
-      <documentation>Стартует MaterialService при создании материала: source = upload / paste / writer (writerMode = true); brief — позже, тот же старт с source = brief.</documentation>
+      <documentation>Стартует ArticleService при создании материала: source = upload / paste / writer (writerMode = true); brief — позже, тот же старт с source = brief.</documentation>
       <outgoing>f1</outgoing>
     </startEvent>
-    <serviceTask id="stDraft" name="Состояние: Черновик" flowable:delegateExpression="${materialStateDelegate}">
+    <serviceTask id="stDraft" name="Состояние: Черновик" flowable:delegateExpression="${articleStateDelegate}">
       <extensionElements>
         <flowable:field name="state">
           <flowable:string>DRAFT</flowable:string>
@@ -26,7 +26,7 @@
       <outgoing>fW</outgoing>
       <outgoing>fNoW</outgoing>
     </exclusiveGateway>
-    <userTask id="tWriter" name="Писатель: источники, план, черновик (чат)" flowable:candidateGroups="author" flowable:candidateUsers="${assigneeResolver.candidates(materialId, &#39;author&#39;)}">
+    <userTask id="tWriter" name="Писатель: источники, план, черновик (чат)" flowable:candidateGroups="author" flowable:candidateUsers="${assigneeResolver.candidates(articleId, &#39;author&#39;)}">
       <documentation>Роль в членстве: author (исполнители — резолвер по членству в редакции материала). Решено 2026-11-03: задача автора, агент работает асинхронно внутри неё; версия 1 — authorKind=agent. Завершается, когда автор принимает черновик.</documentation>
       <extensionElements>
         <flowable:taskListener event="create" delegateExpression="${workActionTaskListener}" />
@@ -41,7 +41,7 @@
       <incoming>fRet2</incoming>
       <outgoing>f3</outgoing>
     </exclusiveGateway>
-    <userTask id="tDraft" name="Черновик и самопроверка" flowable:candidateGroups="author" flowable:candidateUsers="${assigneeResolver.candidates(materialId, &#39;author&#39;)}">
+    <userTask id="tDraft" name="Черновик и самопроверка" flowable:candidateGroups="author" flowable:candidateUsers="${assigneeResolver.candidates(articleId, &#39;author&#39;)}">
       <documentation>Роль в членстве: author (исполнители — резолвер по членству в редакции материала). Текущий исполнитель — автор. Самопроверка — ручные прогоны из карточки вне процесса. Кнопка submit. Отклонить может только редактор (граничное событие).</documentation>
       <extensionElements>
         <flowable:taskListener event="create" delegateExpression="${workActionTaskListener}" />
@@ -74,12 +74,12 @@
       <outgoing>f6b</outgoing>
     </eventBasedGateway>
     <intermediateCatchEvent id="catch1" name="Прогоны волны 1 готовы">
-      <documentation>Воркер шлёт message runsFinished, когда все прогоны волны завершены; корреляция по materialId.</documentation>
+      <documentation>Воркер шлёт message runsFinished, когда все прогоны волны завершены; корреляция по articleId.</documentation>
       <incoming>f6a</incoming>
       <outgoing>f7</outgoing>
       <messageEventDefinition messageRef="msgRunsFinished" />
     </intermediateCatchEvent>
-    <serviceTask id="stReview" name="Состояние: На проверке" flowable:delegateExpression="${materialStateDelegate}">
+    <serviceTask id="stReview" name="Состояние: На проверке" flowable:delegateExpression="${articleStateDelegate}">
       <extensionElements>
         <flowable:field name="state">
           <flowable:string>REVIEW</flowable:string>
@@ -106,7 +106,7 @@
       <incoming>f6c</incoming>
       <outgoing>f6d</outgoing>
     </serviceTask>
-    <userTask id="tReview" name="Приёмка и разбор смысла" flowable:candidateGroups="editor" flowable:candidateUsers="${assigneeResolver.candidates(materialId, &#39;editor&#39;)}">
+    <userTask id="tReview" name="Приёмка и разбор смысла" flowable:candidateGroups="editor" flowable:candidateUsers="${assigneeResolver.candidates(articleId, &#39;editor&#39;)}">
       <documentation>Роль в членстве: editor (исполнители — резолвер по членству в редакции материала). Редактор: находки, решения. Исход reviewDecision = closeMeaning / return / reject.</documentation>
       <extensionElements>
         <flowable:taskListener event="create" delegateExpression="${workActionTaskListener}" />
@@ -127,7 +127,7 @@
       <outgoing>fOk1</outgoing>
       <outgoing>fNo1</outgoing>
     </exclusiveGateway>
-    <serviceTask id="stMeaning" name="Состояние: Смысл закрыт" flowable:delegateExpression="${materialStateDelegate}">
+    <serviceTask id="stMeaning" name="Состояние: Смысл закрыт" flowable:delegateExpression="${articleStateDelegate}">
       <extensionElements>
         <flowable:field name="state">
           <flowable:string>MEANING_CLOSED</flowable:string>
@@ -145,8 +145,8 @@
       <incoming>f11</incoming>
       <outgoing>f12</outgoing>
     </serviceTask>
-    <userTask id="tVerify" name="Выверка: факты, требования, стиль" flowable:candidateGroups="editor" flowable:candidateUsers="${assigneeResolver.candidates(materialId, &#39;editor&#39;)}">
-      <documentation>Роль в членстве: editor (исполнители — резолвер по членству в редакции материала). Волна 2 запущена автоматически на входе (решено 2026-11-03); повтор — кнопкой в карточке (POST /materials/{id}/runs). Кнопка ready. Возврата на разбор смысла и отклонения отсюда в MVP нет.</documentation>
+    <userTask id="tVerify" name="Выверка: факты, требования, стиль" flowable:candidateGroups="editor" flowable:candidateUsers="${assigneeResolver.candidates(articleId, &#39;editor&#39;)}">
+      <documentation>Роль в членстве: editor (исполнители — резолвер по членству в редакции материала). Волна 2 запущена автоматически на входе (решено 2026-11-03); повтор — кнопкой в карточке (POST /articles/{id}/runs). Кнопка ready. Возврата на разбор смысла и отклонения отсюда в MVP нет.</documentation>
       <extensionElements>
         <flowable:taskListener event="create" delegateExpression="${workActionTaskListener}" />
         <flowable:taskListener event="complete" delegateExpression="${workActionTaskListener}" />
@@ -169,7 +169,7 @@
       <outgoing>fOk2</outgoing>
       <outgoing>fNo2</outgoing>
     </exclusiveGateway>
-    <serviceTask id="stReady" name="Состояние: Готов к выпуску" flowable:delegateExpression="${materialStateDelegate}">
+    <serviceTask id="stReady" name="Состояние: Готов к выпуску" flowable:delegateExpression="${articleStateDelegate}">
       <extensionElements>
         <flowable:field name="state">
           <flowable:string>READY_TO_RELEASE</flowable:string>
@@ -178,7 +178,7 @@
       <incoming>fOk2</incoming>
       <outgoing>f15</outgoing>
     </serviceTask>
-    <userTask id="tRelease" name="Выпуск: экспорт, отметка о публикации" flowable:candidateGroups="editor" flowable:candidateUsers="${assigneeResolver.candidates(materialId, &#39;editor&#39;)}">
+    <userTask id="tRelease" name="Выпуск: экспорт, отметка о публикации" flowable:candidateGroups="editor" flowable:candidateUsers="${assigneeResolver.candidates(articleId, &#39;editor&#39;)}">
       <documentation>Роль в членстве: editor (исполнители — резолвер по членству в редакции материала). Экспорт docx/md, ручная отметка publishedAt/publishedUrl, ReleaseDecision (comment — в т.ч. причина override).</documentation>
       <extensionElements>
         <flowable:taskListener event="create" delegateExpression="${workActionTaskListener}" />
@@ -187,7 +187,7 @@
       <incoming>f15</incoming>
       <outgoing>f16</outgoing>
     </userTask>
-    <serviceTask id="stPub" name="Состояние: Опубликован" flowable:delegateExpression="${materialStateDelegate}">
+    <serviceTask id="stPub" name="Состояние: Опубликован" flowable:delegateExpression="${articleStateDelegate}">
       <extensionElements>
         <flowable:field name="state">
           <flowable:string>PUBLISHED</flowable:string>
@@ -208,7 +208,7 @@
       <incoming>fRet</incoming>
       <outgoing>fRet2</outgoing>
     </serviceTask>
-    <serviceTask id="stRej" name="Состояние: Отклонён" flowable:delegateExpression="${materialStateDelegate}">
+    <serviceTask id="stRej" name="Состояние: Отклонён" flowable:delegateExpression="${articleStateDelegate}">
       <extensionElements>
         <flowable:field name="state">
           <flowable:string>REJECTED</flowable:string>

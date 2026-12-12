@@ -16,7 +16,7 @@ security:
 tags:
 - name: me
   description: профиль и членства
-- name: materials
+- name: articles
   description: материалы, «Мои действия», импорт
 - name: process
   description: панель действий BPMN
@@ -80,7 +80,7 @@ paths:
     get:
       operationId: listActions
       tags:
-      - materials
+      - articles
       summary: «Мои действия» по всем редакциям
       parameters:
       - name: office
@@ -93,7 +93,7 @@ paths:
         in: query
         required: false
         schema:
-          $ref: '#/components/schemas/MaterialState'
+          $ref: '#/components/schemas/ArticleState'
       - name: deadlineBefore
         in: query
         required: false
@@ -113,11 +113,11 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials:
+  /articles:
     get:
-      operationId: listMaterials
+      operationId: listArticles
       tags:
-      - materials
+      - articles
       summary: Материалы, доступные мне
       parameters:
       - name: office
@@ -128,7 +128,7 @@ paths:
         in: query
         required: false
         schema:
-          $ref: '#/components/schemas/MaterialState'
+          $ref: '#/components/schemas/ArticleState'
       - name: q
         in: query
         required: false
@@ -143,29 +143,29 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MaterialPage'
+                $ref: '#/components/schemas/ArticlePage'
         '400': *id001
         '401': *id002
         '403': *id003
         '404': *id004
     post:
-      operationId: createMaterial
+      operationId: createArticle
       tags:
-      - materials
+      - articles
       summary: Создать материал (вставка, импорт, писатель) — стартует процесс
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MaterialCreate'
+              $ref: '#/components/schemas/ArticleCreate'
       responses:
         '201':
           description: Создан
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Material'
+                $ref: '#/components/schemas/Article'
         '400': *id001
         '401': *id002
         '403': *id003
@@ -176,7 +176,7 @@ paths:
     post:
       operationId: createImport
       tags:
-      - materials
+      - articles
       summary: Загрузка docx → импорт
       requestBody:
         required: true
@@ -207,7 +207,7 @@ paths:
     get:
       operationId: getImport
       tags:
-      - materials
+      - articles
       summary: Статус импорта
       parameters:
       - $ref: '#/components/parameters/id'
@@ -222,11 +222,11 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials/{id}:
+  /articles/{id}:
     get:
-      operationId: getMaterial
+      operationId: getArticle
       tags:
-      - materials
+      - articles
       summary: Шапка материала
       parameters:
       - $ref: '#/components/parameters/id'
@@ -236,15 +236,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Material'
+                $ref: '#/components/schemas/Article'
         '400': *id001
         '401': *id002
         '403': *id003
         '404': *id004
     patch:
-      operationId: patchMaterial
+      operationId: patchArticle
       tags:
-      - materials
+      - articles
       summary: Название, требования, срок
       parameters:
       - $ref: '#/components/parameters/id'
@@ -253,21 +253,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MaterialPatch'
+              $ref: '#/components/schemas/ArticlePatch'
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Material'
+                $ref: '#/components/schemas/Article'
         '400': *id001
         '401': *id002
         '403': *id003
         '404': *id004
         '409':
           $ref: '#/components/responses/Conflict'
-  /materials/{id}/panel:
+  /articles/{id}/panel:
     get:
       operationId: getPanel
       tags:
@@ -286,7 +286,7 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials/{id}/actions/{action}:
+  /articles/{id}/actions/{action}:
     post:
       operationId: doAction
       tags:
@@ -320,7 +320,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
-  /materials/{id}/draft:
+  /articles/{id}/draft:
     get:
       operationId: getDraft
       tags:
@@ -367,7 +367,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
-  /materials/{id}/versions:
+  /articles/{id}/versions:
     post:
       operationId: commitVersion
       tags:
@@ -478,12 +478,12 @@ paths:
                 file:
                   type: string
                   contentMediaType: image/*
-                material: *id005
+                article: *id005
                 alt:
                   type: string
               required:
               - file
-              - material
+              - article
       responses:
         '201':
           description: Создано
@@ -525,7 +525,7 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials/{id}/sources:
+  /articles/{id}/sources:
     get:
       operationId: listSources
       tags:
@@ -596,7 +596,7 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials/{id}/outline:
+  /articles/{id}/outline:
     get:
       operationId: getOutline
       tags:
@@ -641,7 +641,7 @@ paths:
         '404': *id004
         '409':
           $ref: '#/components/responses/Conflict'
-  /materials/{id}/chat:
+  /articles/{id}/chat:
     get:
       operationId: listChat
       tags:
@@ -725,7 +725,7 @@ paths:
         '404': *id004
         '409':
           $ref: '#/components/responses/Conflict'
-  /materials/{id}/writer/draft:
+  /articles/{id}/writer/draft:
     post:
       operationId: writerDraft
       tags:
@@ -750,7 +750,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooMany'
-  /materials/{id}/runs:
+  /articles/{id}/runs:
     post:
       operationId: startRuns
       tags:
@@ -822,7 +822,7 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials/{id}/findings:
+  /articles/{id}/findings:
     get:
       operationId: listFindings
       tags:
@@ -1335,9 +1335,9 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
-  /materials/{id}/events:
+  /articles/{id}/events:
     get:
-      operationId: listMaterialEvents
+      operationId: listArticleEvents
       tags:
       - events
       summary: История материала
@@ -1381,7 +1381,7 @@ paths:
         in: query
         required: false
         schema: *id005
-      - name: material
+      - name: article
         in: query
         required: false
         schema: *id005
@@ -1404,7 +1404,7 @@ paths:
       tags:
       - events
       summary: SSE-поток текущего пользователя
-      description: text/event-stream. Поле `event:` — тип (run.finished, action.created, material.changed, chat.delta, chat.message), `data:` — JSON по схеме SseEvent, `id:` — для Last-Event-ID (повтор
+      description: text/event-stream. Поле `event:` — тип (run.finished, action.created, article.changed, chat.delta, chat.message), `data:` — JSON по схеме SseEvent, `id:` — для Last-Event-ID (повтор
         за 5 мин). Каждые 25 с — комментарий-heartbeat. Авторизация — заголовок Authorization (клиент на fetch, не EventSource).
       parameters:
       - name: Last-Event-ID
@@ -1522,7 +1522,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
-    MaterialState:
+    ArticleState:
       type: string
       enum:
       - assignment
@@ -1532,7 +1532,7 @@ components:
       - readyToRelease
       - published
       - rejected
-    MaterialSource:
+    ArticleSource:
       type: string
       enum:
       - upload
@@ -1621,7 +1621,7 @@ components:
       enum:
       - web
       - dictionary
-      - material
+      - article
       - registry
     SourceDocumentKind:
       type: string
@@ -1684,13 +1684,13 @@ components:
     EventType:
       type: string
       enum:
-      - material.created
-      - material.changed
+      - article.created
+      - article.changed
       - action.created
       - chat.message
       - chat.delta
       - version.committed
-      - material.handed_over
+      - article.handed_over
       - run.started
       - run.finished
       - run.failed
@@ -1851,8 +1851,8 @@ components:
       type: object
       properties:
         id: *id005
-        material:
-          $ref: '#/components/schemas/MaterialRef'
+        article:
+          $ref: '#/components/schemas/ArticleRef'
         actionType:
           $ref: '#/components/schemas/WorkActionType'
         createdAt: *id006
@@ -1863,10 +1863,10 @@ components:
           format: date
       required:
       - id
-      - material
+      - article
       - actionType
       - createdAt
-    MaterialRef:
+    ArticleRef:
       type: object
       properties:
         id: *id005
@@ -1875,12 +1875,12 @@ components:
         office:
           $ref: '#/components/schemas/OfficeRef'
         state:
-          $ref: '#/components/schemas/MaterialState'
+          $ref: '#/components/schemas/ArticleState'
       required:
       - id
       - title
       - state
-    Material:
+    Article:
       type: object
       properties:
         id: *id005
@@ -1894,9 +1894,9 @@ components:
         title:
           type: string
         state:
-          $ref: '#/components/schemas/MaterialState'
+          $ref: '#/components/schemas/ArticleState'
         source:
-          $ref: '#/components/schemas/MaterialSource'
+          $ref: '#/components/schemas/ArticleSource'
         author:
           $ref: '#/components/schemas/MemberRef'
         currentAssignee:
@@ -1942,13 +1942,13 @@ components:
       - author
       - workingDraftDirty
       - canEdit
-    MaterialPage:
+    ArticlePage:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/MaterialRef'
+            $ref: '#/components/schemas/ArticleRef'
         total:
           type: integer
         page:
@@ -1958,7 +1958,7 @@ components:
       required:
       - items
       - total
-    MaterialCreate:
+    ArticleCreate:
       type: object
       properties:
         office: *id005
@@ -1985,7 +1985,7 @@ components:
       - title
       - source
       description: upload — нужен importId; paste — text; writer — пустой черновик, путь писателя
-    MaterialPatch:
+    ArticlePatch:
       type: object
       properties:
         title:
@@ -2038,9 +2038,9 @@ components:
     ActionPanel:
       type: object
       properties:
-        materialId: *id005
+        articleId: *id005
         state:
-          $ref: '#/components/schemas/MaterialState'
+          $ref: '#/components/schemas/ArticleState'
         currentAction:
           type:
           - string
@@ -2056,7 +2056,7 @@ components:
           items:
             $ref: '#/components/schemas/Blocker'
       required:
-      - materialId
+      - articleId
       - state
       - buttons
       - blockers
@@ -2077,7 +2077,7 @@ components:
     Draft:
       type: object
       properties:
-        materialId: *id005
+        articleId: *id005
         revision:
           type: integer
         doc:
@@ -2086,7 +2086,7 @@ components:
           type: boolean
         savedAt: *id006
       required:
-      - materialId
+      - articleId
       - revision
       - doc
       - dirty
@@ -2380,7 +2380,7 @@ components:
       type: object
       properties:
         id: *id005
-        material: *id005
+        article: *id005
         version:
           $ref: '#/components/schemas/TextVersionSummary'
         checkType:
@@ -2423,7 +2423,7 @@ components:
             type: integer
       required:
       - id
-      - material
+      - article
       - version
       - checkType
       - status
@@ -2703,7 +2703,7 @@ components:
           type: string
           enum:
           - office
-          - material
+          - article
         quote:
           type: string
         createdBy:
@@ -2765,7 +2765,7 @@ components:
           $ref: '#/components/schemas/Purpose'
         kind:
           $ref: '#/components/schemas/UsageKind'
-        material:
+        article:
           type:
           - string
           - 'null'
@@ -2860,9 +2860,9 @@ components:
           oneOf:
           - $ref: '#/components/schemas/MemberRef'
           - type: 'null'
-        material:
+        article:
           oneOf:
-          - $ref: '#/components/schemas/MaterialRef'
+          - $ref: '#/components/schemas/ArticleRef'
           - type: 'null'
         summary:
           type: string
@@ -2906,10 +2906,10 @@ components:
           enum:
           - run.finished
           - action.created
-          - material.changed
+          - article.changed
           - chat.delta
           - chat.message
-        materialId: *id005
+        articleId: *id005
         officeId: *id005
         runId: *id005
         actionId: *id005

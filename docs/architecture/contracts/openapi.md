@@ -10,8 +10,8 @@
 - 38 путей: я, материалы и «Мои действия», импорт, панель действий, черновик и версии, медиа, экспорт, писатель (источники, план, чат, предложенные правки, черновик агента), прогоны и паспорт, находки и решения, обсуждения, настройки, справочники, память, BYOK, расход, лог событий, SSE `GET /events`.
 - Безопасность: `oauth2` Authorization Code + PKCE (Jmix Authorization Server, `/oauth2/authorize`, `/oauth2/token`).
 - Ошибки: `application/problem+json` (RFC 9457) со стабильным `code` (`ErrorCode`) и `blockers` для 422 `TRANSITION_BLOCKED`.
-- DTO: `Material`, `Draft` (`revision` + `doc`), `TextVersion`, `Finding` (якоря 0..N по `anchor.md`), `CheckRun` (отчёт по блокам из `check-block.md`), `ChatMessage`, `SourceDocument`, `Outline`, `UsageRecord` (поля из `llm-gateway.md`, `costRub` = null), `Event`, `SseEvent`.
-- SSE: `text/event-stream`; `event:` = тип (`run.finished`, `action.created`, `material.changed`, `chat.delta`, `chat.message`), `data:` = JSON `SseEvent` (схема в расширении `x-sse-data-schema`, т.к. `itemSchema` есть только в OpenAPI 3.2), `id:` + `Last-Event-ID`, heartbeat 25 с.
+- DTO: `Article`, `Draft` (`revision` + `doc`), `TextVersion`, `Finding` (якоря 0..N по `anchor.md`), `CheckRun` (отчёт по блокам из `check-block.md`), `ChatMessage`, `SourceDocument`, `Outline`, `UsageRecord` (поля из `llm-gateway.md`, `costRub` = null), `Event`, `SseEvent`.
+- SSE: `text/event-stream`; `event:` = тип (`run.finished`, `action.created`, `article.changed`, `chat.delta`, `chat.message`), `data:` = JSON `SseEvent` (схема в расширении `x-sse-data-schema`, т.к. `itemSchema` есть только в OpenAPI 3.2), `id:` + `Last-Event-ID`, heartbeat 25 с.
 
 ## Как пользоваться
 - Проверка: `npx @redocly/cli lint architecture/contracts/openapi.yaml` (2026-11-03: валидно, 1 предупреждение — `SseEvent` используется только из расширения `x-sse-data-schema`).
@@ -33,7 +33,7 @@
 4. Повтор SSE → **решено:** `Last-Event-ID`, буфер 5 мин; дальше — перечитать данные REST.
 5. Пагинация → **решено:** `page`/`size` (до 200) для материалов и событий, остальное — списком.
 6. Даты → **решено:** ISO 8601 UTC, фронт показывает в поясе пользователя.
-7. Override перехода → **решено:** `override: true` + `reason` в `POST /materials/{id}/actions/{action}`, только editor.
+7. Override перехода → **решено:** `override: true` + `reason` в `POST /articles/{id}/actions/{action}`, только editor.
 8. Квота в `GET /offices/{id}/usage` → **решено:** `quota: null` до решения по деньгам.
 9. Ответ агента на `POST /chat` и `/writer/draft` → **решено:** 202, результат по SSE.
 10. Генерация типов фронта → **решено:** `openapi-typescript` + `openapi-fetch`.
@@ -42,7 +42,7 @@
 1. `DELETE /offices/{id}/memory` → `DELETE /offices/{id}/memory/{m}` (удаляется одна запись).
 2. Справочники расписаны явно: `/offices/{id}/dictionaries[/{d}]` и `/{d}/entries[/{e}]`.
 3. Действия панели: тело `reason`, `override` (override с причиной принят в процессе MVP).
-4. `POST /materials`: поле `source` (`upload` / `paste` / `writer`).
+4. `POST /articles`: поле `source` (`upload` / `paste` / `writer`).
 5. Расход: только токены, квота — null (деньги позже).
 6. Ошибки: добавлены 429 (`QUOTA_EXCEEDED`, `RATE_LIMITED`) и коды 422 (`UNKNOWN_NODE`, `SCHEMA_VERSION`, `NO_APPROVED_PROMPT`, `BYOK_KEY_FAILED`).
 7. SSE: авторизация заголовком, `Last-Event-ID`, heartbeat.

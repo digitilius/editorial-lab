@@ -1,9 +1,9 @@
 # Контракт 1. Схема документа (ProseMirror JSON), MVP
 
-Статус: 2026-11-03, контракт принят (все 10 решений ниже). Основа: `../text-storage.md`, `../frontend.md`, `../import-export.md`, `../anchoring.md`, `../../model/entities.md` (`TextVersion.document`, `Material.workingDraft`). Схема общая для фронта (TipTap), ядра (Java: валидация, `plainText`, проверки) и импорта/экспорта.
+Статус: 2026-11-03, контракт принят (все 10 решений ниже). Основа: `../text-storage.md`, `../frontend.md`, `../import-export.md`, `../anchoring.md`, `../../model/entities.md` (`TextVersion.document`, `Article.workingDraft`). Схема общая для фронта (TipTap), ядра (Java: валидация, `plainText`, проверки) и импорта/экспорта.
 
 ## Принципы
-- Документ — дерево ProseMirror JSON (`{"type":"doc","attrs":{...},"content":[...]}`), хранится в `jsonb` у `TextVersion.document` и `Material.workingDraft`.
+- Документ — дерево ProseMirror JSON (`{"type":"doc","attrs":{...},"content":[...]}`), хранится в `jsonb` у `TextVersion.document` и `Article.workingDraft`.
 - Документ чистый: находки, комментарии, подсветка — не в документе, а рядом (якоря, `anchor.md`).
 - У каждого **блока** — `attrs.blockId`. Блок = любой узел уровня блока, кроме `doc`, `text` и `hardBreak`.
 - Неизвестные узлы и марки ядро отвергает (422); схема — закрытый список.

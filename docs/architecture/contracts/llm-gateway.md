@@ -14,7 +14,7 @@ public interface LlmGateway {
 
 public record CallContext(
     UUID officeId,             // обязательно — на кого расход, чей ключ
-    UUID materialId,           // опц.
+    UUID articleId,           // опц.
     UUID runId, String blockId,// для проверок
     UUID membershipId,         // кто инициировал (для агента — человек, запустивший)
     Purpose purpose,           // CHECK | WRITING | CHAT
@@ -49,7 +49,7 @@ public interface PromptRegistry { PromptVersion approved(String code, UUID offic
 3. `QuotaHook.canSpend` — крючок. В MVP всегда разрешает; позже — квота ₽/мес на общих ключах (`../token-accounting.md`). На BYOK не применяется.
 4. Вызов `ChatModel` (Spring AI) через advisor учёта; структурированный выход — JSON-режим провайдера, где есть, иначе инструкция + разбор.
 5. Валидация по `outputSchema` (networknt json-schema-validator). Невалидно → один «ремонтный» запрос с текстом ошибки → снова невалидно → `InvalidOutputException`.
-6. Учёт: `UsageRecord` на **каждую** попытку (включая неудачные и ремонтные): office, run, material, blockId, membership, connection, `ownKey`, `kind=tokens`, токены вход/выход, `at`, `promptVersion`, `purpose`. `costRub` — пусто (деньги позже).
+6. Учёт: `UsageRecord` на **каждую** попытку (включая неудачные и ремонтные): office, run, article, blockId, membership, connection, `ownKey`, `kind=tokens`, токены вход/выход, `at`, `promptVersion`, `purpose`. `costRub` — пусто (деньги позже).
 7. Результат с `promptVersionId` — вызывающий пишет его в `CheckRun.promptVersions` / `ChatMessage.promptVersion` / `TextVersion.promptVersion`.
 
 ## Стриминг (писатель и чат)

@@ -16,9 +16,9 @@
 Правки агента идут в рабочий черновик; версию фиксирует человек (исключение — версия 1 от агента).
 
 ## Модель
-- **Документ-источник** (SourceDocument — в `../model/entities.md` с 2026-11-03, «источник материала»; не путать с enum `MaterialSource` — откуда пришёл текст): material, kind (url / file / note / transcript), url, file, title, text (извлечённый), addedBy.
+- **Документ-источник** (SourceDocument — в `../model/entities.md` с 2026-11-03, «источник материала»; не путать с enum `ArticleSource` — откуда пришёл текст): article, kind (url / file / note / transcript), url, file, title, text (извлечённый), addedBy.
 - **План** — атрибут материала `outline` (jsonb), меняется через чат; история — в сообщениях чата (решено 2026-11-03).
-- **Сообщение чата** (ChatMessage, в `../model/entities.md`): material, authorKind (human / agent), membership (для человека), text, blockRefs, findingRefs, proposedChange (опц.), at.
+- **Сообщение чата** (ChatMessage, в `../model/entities.md`): article, authorKind (human / agent), membership (для человека), text, blockRefs, findingRefs, proposedChange (опц.), at.
 - **Версия**: `authorKind` (human / agent), `model` (для агента).
 - Агент — не членство; исполнитель шага «Черновик от агента» — системный.
 - Расход на написание и чат — в учёт редакции; цель расхода (writing / chat / check) vs `UsageKind` — деньги позже (2026-11-03).

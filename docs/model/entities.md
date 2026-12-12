@@ -1,6 +1,6 @@
 # Сущности: атрибуты и связи (2026-10-16)
 
-Сводит решения из `data-model.md`, `erd.md`, `../architecture/*`, `../mvp-scope.md`. Общие поля у всех сущностей (Jmix): `id` (UUID), `version`, `createdBy/At`, `lastModifiedBy/At`. **Удаление (решено Станиславом, 2026-12-12):** мягкого удаления (soft delete) у сущностей шага 1.2 (`EditorialOffice`, `User`, `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `MaterialProfile`) нет. Где важна история, хватает статуса: у редакции — `OfficeStatus` (`ACTIVE` / `SUSPENDED`), у пользователя — штатный флаг `active` Jmix. `Membership`, `Dictionary`, `DictionaryEntry` удаляются физически. Причины: мягкое удаление в Jmix требует частичных уникальных индексов в Liquibase (логин, slug редакции); каждый запрос REST и каждая проверка изоляции должны учитывать `deletedDate`; удалённые записи тянутся за связями. Для `Material` (шаг 1.3) вопрос вернётся; скорее всего, хватит статуса «в архиве» и версий черновика. **Человекочитаемые номера (решено Станиславом, 2026-12-12):** первичный ключ везде остаётся UUID. Читаемый номер `number` (Long) добавляется только сущностям, на которые люди ссылаются устно или в тексте; у сущностей шага 1.2 его нет (у редакции есть slug, у пользователя — логин, на членства и записи справочников не ссылаются). Первая такая сущность — `Material` (шаг 1.3), см. там. **Трейты Jmix (решено Станиславом, 2026-12-12):** у всех семи сущностей шага 1.2 — Created и Modified (работают без аддона Audit); Versioned (оптимистическая блокировка, поле `version`) — как минимум у `OfficeSettings`, `Dictionary`, `DictionaryEntry`, которые правятся через PUT/PATCH. Трейта Soft Delete нет. **Длины строк (решено Станиславом, 2026-12-12):** по умолчанию 255; исключения указаны у полей. В PostgreSQL ограничение длины работает только как проверка, на хранение не влияет. **[MVP]** — нужно в MVP, **[позже]** — заложено, но не строим. Все сущности, кроме Пользователя, несут `office` (Редакция) для row-level изоляции.
+Сводит решения из `data-model.md`, `erd.md`, `../architecture/*`, `../mvp-scope.md`. Общие поля у всех сущностей (Jmix): `id` (UUID), `version`, `createdBy/At`, `lastModifiedBy/At`. **Удаление (решено Станиславом, 2026-12-12):** мягкого удаления (soft delete) у сущностей шага 1.2 (`EditorialOffice`, `User`, `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `ArticleProfile`) нет. Где важна история, хватает статуса: у редакции — `OfficeStatus` (`ACTIVE` / `SUSPENDED`), у пользователя — штатный флаг `active` Jmix. `Membership`, `Dictionary`, `DictionaryEntry` удаляются физически. Причины: мягкое удаление в Jmix требует частичных уникальных индексов в Liquibase (логин, slug редакции); каждый запрос REST и каждая проверка изоляции должны учитывать `deletedDate`; удалённые записи тянутся за связями. Для `Article` (шаг 1.3) вопрос вернётся; скорее всего, хватит статуса «в архиве» и версий черновика. **Человекочитаемые номера (решено Станиславом, 2026-12-12):** первичный ключ везде остаётся UUID. Читаемый номер `number` (Long) добавляется только сущностям, на которые люди ссылаются устно или в тексте; у сущностей шага 1.2 его нет (у редакции есть slug, у пользователя — логин, на членства и записи справочников не ссылаются). Первая такая сущность — `Article` (шаг 1.3), см. там. **Трейты Jmix (решено Станиславом, 2026-12-12):** у всех семи сущностей шага 1.2 — Created и Modified (работают без аддона Audit); Versioned (оптимистическая блокировка, поле `version`) — как минимум у `OfficeSettings`, `Dictionary`, `DictionaryEntry`, которые правятся через PUT/PATCH. Трейта Soft Delete нет. **Длины строк (решено Станиславом, 2026-12-12):** по умолчанию 255; исключения указаны у полей. В PostgreSQL ограничение длины работает только как проверка, на хранение не влияет. **[MVP]** — нужно в MVP, **[позже]** — заложено, но не строим. Все сущности, кроме Пользователя, несут `office` (Редакция) для row-level изоляции.
 
 ## 1. Люди и редакции
 
@@ -55,7 +55,7 @@ office (1–1), typographyRules (jsonb: кавычки, тире, неразры
 ### Запись справочника (DictionaryEntry) [MVP]
 dictionary, term, variants (массив), preferred, rule / comment, severity. Длины (решено Станиславом, 2026-12-12): `term` и `preferred` — 255; `rule` и `comment` — свободный текст, `@Lob` (PostgreSQL `text`), без длины; `variants` хранится как `@Lob` text, по одному варианту в строке (простое TextArea в Studio/админке, без jsonb).
 
-### Профиль материала (MaterialProfile) [MVP — минимально]
+### Профиль материала (ArticleProfile) [MVP — минимально]
 office, name (string(255); новость, аналитика, колонка, кейс), checkSet (1–N Пункт набора проверок). В MVP все проверки включены, профиль почти не влияет.
 
 ### Пункт набора проверок (CheckSetItem) [позже]
@@ -71,7 +71,9 @@ office, createdBy, title, brief text, deadline, assignee (→ Членство).
 
 ## 4. Материал и текст
 
-### Материал (Material) — процессная сущность [MVP]
+### Материал (Article) — процессная сущность [MVP]
+Прежде `Material`: английский идентификатор переименован 2026-12-12 (решено Станиславом), русское слово «материал» не меняется.
+
 | Атрибут | Тип | Заметка |
 |---|---|---|
 | office | → Редакция | |
@@ -97,7 +99,7 @@ office, createdBy, title, brief text, deadline, assignee (→ Членство).
 ### Версия текста (TextVersion) [MVP]
 | Атрибут | Тип | Заметка |
 |---|---|---|
-| material | → Материал | |
+| article | → Материал | |
 | number | int | 1, 2, 3… |
 | document | jsonb | ProseMirror JSON по `../architecture/contracts/document-schema.md` (`schemaVersion`), блоки со стабильными ID |
 | plainText | text | копия для поиска и проверок |
@@ -112,23 +114,23 @@ office, createdBy, title, brief text, deadline, assignee (→ Членство).
 Неизменяема. Связи: 1–N Прогон, 1–N Якорь, 1–N Экспорт.
 
 ### Медиа (Media) [MVP]
-material, blockId, kind (image), file (FileRef), caption, alt. Таблицы — блоки документа, отдельной сущности нет.
+article, blockId, kind (image), file (FileRef), caption, alt. Таблицы — блоки документа, отдельной сущности нет.
 
 ### Роль на материале (RoleAssignment) [позже]
-material, membership, role (фактчекер, юрист, выпускающий, спикер…). 2026-11-03: в MVP ролей на материале нет (`../architecture/security-roles.md`, решение позже по журналу) — роль только в Членстве, автор — `Material.author`, исполнитель — `Material.currentAssignee`.
+article, membership, role (фактчекер, юрист, выпускающий, спикер…). 2026-11-03: в MVP ролей на материале нет (`../architecture/security-roles.md`, решение позже по журналу) — роль только в Членстве, автор — `Article.author`, исполнитель — `Article.currentAssignee`.
 
 ### Документ-источник (SourceDocument) [MVP] (2026-11-03)
-Источник, по которому пишет агент и сверяет факты проверка. material, kind (url / file / note / transcript), url, file (FileRef), title, text (извлечённый), addedBy (→ Членство), addedAt. Не путать с enum `MaterialSource` (откуда пришёл текст материала). Ссылается из `Source.kind = material`.
+Источник, по которому пишет агент и сверяет факты проверка. article, kind (url / file / note / transcript), url, file (FileRef), title, text (извлечённый), addedBy (→ Членство), addedAt. Не путать с enum `ArticleSource` (откуда пришёл текст материала). Ссылается из `Source.kind = article`.
 
 ### Сообщение чата (ChatMessage) [MVP] (2026-11-03)
-material, authorKind (human / agent), membership (для человека), text, blockRefs (массив ID блоков), findingRefs (→ Находки), proposedChange (jsonb, опц.: предложенная правка, как автоправка), proposalStatus (open / accepted / rejected, опц.), promptVersion (→ Версия промпта, для агента), at. Только добавление.
+article, authorKind (human / agent), membership (для человека), text, blockRefs (массив ID блоков), findingRefs (→ Находки), proposedChange (jsonb, опц.: предложенная правка, как автоправка), proposalStatus (open / accepted / rejected, опц.), promptVersion (→ Версия промпта, для агента), at. Только добавление.
 
 ## 5. Проверки и находки
 
 ### Прогон проверки (CheckRun) [MVP]
 | Атрибут | Тип | Заметка |
 |---|---|---|
-| material, version | | всегда на зафиксированной версии |
+| article, version | | всегда на зафиксированной версии |
 | checkType | enum: typography / style / glossary / requirements / facts / risks / aiSignal | |
 | scope | enum: full / changedBlocks | |
 | blockIds | массив, опц. | для частичной перепроверки |
@@ -147,7 +149,7 @@ run, status, attempts, lockedBy, lockedUntil, payload. Таблица в Postgre
 ### Находка (Finding) [MVP]
 | Атрибут | Тип | Заметка |
 |---|---|---|
-| material | → Материал | |
+| article | → Материал | |
 | run | → Прогон, опц. | пусто, если создал человек |
 | type | enum: typography / style / glossary / requirement / fact / risk / aiSignal / gap / comment | |
 | severity | enum: mandatory / advisory | держит переход или нет |
@@ -167,41 +169,41 @@ run, status, attempts, lockedBy, lockedUntil, payload. Таблица в Postgre
 finding, version, blockId (только текстовый блок), startOffset, endOffset (полуинтервал, UTF-16), quote, prefix, suffix (до 32 символов, W3C Web Annotation), status (exact / relocated / lost). Новый якорь на каждую версию; фрагмент через несколько блоков — несколько якорей. Контракт — `../architecture/contracts/anchor.md`.
 
 ### Источник (Source) [MVP]
-finding, url, title, snippet, retrievedAt, kind (web / dictionary / material / registry). material — документ-источник материала (SourceDocument, `../service/agent-writer.md`), registry — ответ ИноМаркера.
+finding, url, title, snippet, retrievedAt, kind (web / dictionary / article / registry). article — документ-источник материала (SourceDocument, `../service/agent-writer.md`), registry — ответ ИноМаркера.
 
 ### Обсуждение (Discussion) [MVP]
-material, finding (опц.), author (→ Членство), text, parent (ответ), resolved.
+article, finding (опц.), author (→ Членство), text, parent (ответ), resolved.
 
 ### Память редакции (EditorialMemory) [MVP — минимально]
-office, fingerprint, checkType, scope (office / material), decision (doNotShow), createdBy (только редактор), sourceFinding. Отклонение автором в самопроверке — scope = material.
+office, fingerprint, checkType, scope (office / article), decision (doNotShow), createdBy (только редактор), sourceFinding. Отклонение автором в самопроверке — scope = article.
 
 ## 6. Процесс и работа
 
 ### Действие в списке (WorkAction) [MVP]
-material, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство с ролью `agent`, поэтому `WorkAction.membership` работает без изменений и для его user task.
+article, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство с ролью `agent`, поэтому `WorkAction.membership` работает без изменений и для его user task.
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
-material, decidedBy, decidedAt, version, comment.
+article, decidedBy, decidedAt, version, comment.
 
 ### Согласование (Approval) [позже]
-material, version, approver, kind (author / speaker / lawyer), status, comment. Внешний доступ (ExternalAccess) [позже]: approval, token, expiresAt.
+article, version, approver, kind (author / speaker / lawyer), status, comment. Внешний доступ (ExternalAccess) [позже]: approval, token, expiresAt.
 
 ### Исправление после выхода (PostReleaseFix) [позже]
-material, feedbackSource, summary, version.
+article, feedbackSource, summary, version.
 
 ### Уведомление (Notification) [позже, в MVP — минимально]
-user, material, kind, text, read.
+user, article, kind, text, read.
 
 ### Событие (Event) [MVP]
-Пользовательский лог (не Entity Log Jmix). office, material (опц.), actor (→ Членство или машина), at, type, summary (короткий текст), targetType + targetId (версия, прогон, находка, экспорт), payload (jsonb). Пишут сервисы ядра и обработчик вебхуков движка, выполняющие действие. Только добавление, не меняется.
-Типы: material.created, material.changed, action.created, chat.message, chat.delta, version.committed, material.handed_over, run.started, run.finished, run.failed, finding.decided, state.changed, exported, published, rejected, dictionary.changed, settings.changed.
-`material.changed`, `action.created`, `chat.delta` (фрагмент потокового ответа агента, в лог не пишется) — сигналы обновления для SSE (`../architecture/api.md`); в ленту можно не выводить.
+Пользовательский лог (не Entity Log Jmix). office, article (опц.), actor (→ Членство или машина), at, type, summary (короткий текст), targetType + targetId (версия, прогон, находка, экспорт), payload (jsonb). Пишут сервисы ядра и обработчик вебхуков движка, выполняющие действие. Только добавление, не меняется.
+Типы: article.created, article.changed, action.created, chat.message, chat.delta, version.committed, article.handed_over, run.started, run.finished, run.failed, finding.decided, state.changed, exported, published, rejected, dictionary.changed, settings.changed.
+`article.changed`, `action.created`, `chat.delta` (фрагмент потокового ответа агента, в лог не пишется) — сигналы обновления для SSE (`../architecture/api.md`); в ленту можно не выводить.
 Видимость: как у материала; события редакции без материала (справочники, настройки) — всем членам редакции.
 
 ## 7. Импорт и экспорт
 
 ### Импорт (Import) [MVP]
-material, sourceKind (docx / paste), file, converter (pandoc / docx4j), status, warnings (jsonb), resultVersion.
+article, sourceKind (docx / paste), file, converter (pandoc / docx4j), status, warnings (jsonb), resultVersion.
 
 ### Экспорт (Export) [MVP]
 version, format (docx / md), file, createdBy.
@@ -216,7 +218,7 @@ version, format (docx / md), file, createdBy.
 |---|---|---|
 | office | → Редакция | на кого относится |
 | run | → Прогон | |
-| material, blockId, membership | | для аналитики |
+| article, blockId, membership | | для аналитики |
 | connection | → Подключение | |
 | ownKey | bool | на ключах редакции — не в квоту |
 | kind | enum: tokens / search | |
@@ -269,7 +271,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 ### Integer (порядок важен)
 | Enum | Значения (id) | MVP |
 |---|---|---|
-| MaterialState | ASSIGNMENT 10, DRAFT 20, REVIEW 30, MEANING_CLOSED 40, VERIFIED 50, AGREED 60, READY_TO_RELEASE 70, PUBLISHED 80, CORRECTED 90, REJECTED 100 | все, кроме VERIFIED, AGREED, CORRECTED |
+| ArticleState | ASSIGNMENT 10, DRAFT 20, REVIEW 30, MEANING_CLOSED 40, VERIFIED 50, AGREED 60, READY_TO_RELEASE 70, PUBLISHED 80, CORRECTED 90, REJECTED 100 | все, кроме VERIFIED, AGREED, CORRECTED |
 | CheckRunStatus | QUEUED 10, RUNNING 20, DONE 30, FAILED 40, OUTDATED 50 | да |
 | CheckJobStatus | PENDING 10, LOCKED 20, DONE 30, FAILED 40 | да |
 | FindingStatus | OPEN 10, IN_PROGRESS 20, ACCEPTED 30, REJECTED 40, WITHDRAWN 50, OUTDATED 60 | да |
@@ -279,7 +281,6 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 | AnchorStatus | EXACT 10, RELOCATED 20, LOST 30 | да |
 | WorkActionStatus | OPEN 10, DONE 20 | да |
 | ImportStatus | PENDING 10, DONE 20, FAILED 30 | да |
-| OfficeStatus | ACTIVE 10, SUSPENDED 20 | да |
 | BriefStatus | DRAFT 10, SUBMITTED 20, RETURNED 30, ACCEPTED 40, REJECTED 50 | позже |
 | InvitationStatus | SENT 10, ACCEPTED 20, EXPIRED 30 | позже |
 | ApprovalStatus | REQUESTED 10, OBJECTED 20, APPROVED 30, DECLINED 40 | позже |
@@ -288,17 +289,19 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 ### String (порядок не важен)
 | Enum | Значения (id) | MVP |
 |---|---|---|
-| MembershipRole | editor, author, agent (admin — позже) | да: editor, author; `agent` — в модели до следующего среза (решено 2026-12-08) |
-| MaterialRole | factchecker, lawyer, releaser, speaker | позже (2026-11-03) |
+| OfficeStatus | ACTIVE "A", SUSPENDED "S" (String, id длиной 1; прежде Integer 10/20 — синхронизировано с кодом, решено 2026-12-12) | да |
+| UserKind | AGENT "A", HUMAN "H" (String, id длиной 1; синхронизировано с кодом, решено 2026-12-12) | признак `User.kind` |
+| MembershipRole | AUTHOR "A", EDITOR "E", AGENT "G" (String, id длиной 1; синхронизировано с кодом, решено 2026-12-12); admin — позже | да: editor, author; `agent` — в модели до следующего среза (решено 2026-12-08) |
+| ArticleRole | factchecker, lawyer, releaser, speaker | позже (2026-11-03) |
 | DictionaryKind | styleguide, glossary, stopwords | да |
-| MaterialSource | upload, paste, writer, brief, order | upload, paste, writer (2026-11-03) |
+| ArticleSource | upload, paste, writer, brief, order | upload, paste, writer (2026-11-03) |
 | VersionReason | manual, handover | да |
 | AuthorKind | human, agent | да |
 | CheckType | typography, style, glossary, requirements, facts, risks, ai_signal | да |
 | RunScope | full, changed_blocks | да |
 | FindingType | typography, style, glossary, requirement, fact, risk, ai_signal, gap, comment | да |
-| SourceKind | web, dictionary, material, registry | да |
-| MemoryScope | office, material | да |
+| SourceKind | web, dictionary, article, registry | да |
+| MemoryScope | office, article | да |
 | WorkActionType | self_check, review, close_meaning, release | да |
 | ImportFormat | docx, paste | да |
 | Converter | pandoc, docx4j | да |
@@ -316,7 +319,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 CheckType и FindingType раздельно: в находках есть gap и comment от человека, а одна проверка (risks) со временем может давать находки нескольких типов.
 
 ### Статусы утверждений в фактчеке (2026-10-16)
-Каждое утверждение из инвентаря фактов получает ClaimStatus: **подтверждено по источнику** (источник материала), **подтверждено в вебе**, **не удалось подтвердить**, **скорее неверно** — со ссылкой (Источник: material / web). Находками становятся только «не удалось подтвердить» и «скорее неверно»; подтверждённые видны в сводке прогона (`CheckRun.report`). FactVerdict остаётся решением фактчекера по находке.
+Каждое утверждение из инвентаря фактов получает ClaimStatus: **подтверждено по источнику** (источник материала), **подтверждено в вебе**, **не удалось подтвердить**, **скорее неверно** — со ссылкой (Источник: article / web). Находками становятся только «не удалось подтвердить» и «скорее неверно»; подтверждённые видны в сводке прогона (`CheckRun.report`). FactVerdict остаётся решением фактчекера по находке.
 
 ### Профиль площадки (2026-10-17, решено в принципе)
 Бывшие «Образцы площадки». Профиль целевой площадки (Хабр, CNews, Шторм…) у редакции: образцы публикаций (url или текст, извлечённый текст), пороги (длина фраз и вложенность, разговорность, «вы» / «мы», грамматические сигналы, сигнал ИИ), глоссарий терминов. Пользуются проверка и писатель (`../service/style-guide.md`, «Профиль площадки»). Материал ссылается на целевую площадку; нет образцов — система просит их при проверке. Атрибуты не детализированы.
