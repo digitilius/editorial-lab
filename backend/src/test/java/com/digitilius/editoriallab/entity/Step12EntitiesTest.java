@@ -44,7 +44,7 @@ public class Step12EntitiesTest {
         office = dataManager.create(EditorialOffice.class);
         office.setName("Test office");
         office.setSlug("test-office-" + System.nanoTime());
-        office.setStatus(EditorialOfficeStatus.ACTIVE);
+        // status defaults to ACTIVE (not set explicitly)
         office = dataManager.save(office);
 
         membership = dataManager.create(Membership.class);
@@ -86,6 +86,7 @@ public class Step12EntitiesTest {
         ArticleProfile loadedProfile = dataManager.load(ArticleProfile.class).id(articleProfile.getId()).one();
 
         assertThat(loadedOffice.getSlug()).isEqualTo(office.getSlug());
+        assertThat(loadedOffice.getStatus()).isEqualTo(EditorialOfficeStatus.ACTIVE);
         assertThat(loadedOffice.getCreatedBy()).isEqualTo("admin");
         assertThat(loadedMembership.getUser().getUsername()).isEqualTo("admin");
         assertThat(loadedMembership.getOffice().getId()).isEqualTo(office.getId());
@@ -107,8 +108,12 @@ public class Step12EntitiesTest {
         User userWithEmail = dataManager.create(User.class);
         userWithEmail.setUsername("email-user-" + System.nanoTime());
         userWithEmail.setEmail("unique-" + System.nanoTime() + "@example.com");
+        // kind defaults to HUMAN (not set explicitly)
         userWithEmail = dataManager.save(userWithEmail);
         try {
+            User loadedUserWithEmail = dataManager.load(User.class).id(userWithEmail.getId()).one();
+            assertThat(loadedUserWithEmail.getKind()).isEqualTo(UserKind.HUMAN);
+
             User duplicateEmailUser = dataManager.create(User.class);
             duplicateEmailUser.setUsername("duplicate-email-" + System.nanoTime());
             duplicateEmailUser.setEmail(userWithEmail.getEmail());

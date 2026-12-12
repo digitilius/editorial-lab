@@ -28,8 +28,9 @@ import java.util.Collections;
 })
 public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
 
-    @Column(name = "KIND", length = 50)
-    private String kind;
+    @NotNull
+    @Column(name = "KIND", nullable = false, length = 50)
+    private String kind = UserKind.HUMAN.getId();
 
     @NotNull
     @Column(name = "USERNAME", nullable = false, length = 64)

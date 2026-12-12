@@ -10,6 +10,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
@@ -29,8 +30,9 @@ public class EditorialOffice extends BasicEntity {
     @Column(name = "SLUG", nullable = false, length = 64)
     private String slug;
 
-    @Column(name = "STATUS")
-    private Integer status;
+    @NotNull
+    @Column(name = "STATUS", nullable = false)
+    private Integer status = EditorialOfficeStatus.ACTIVE.getId();
 
     @Column(name = "MONTHLY_LIMIT_RUB", precision = 19, scale = 2)
     private BigDecimal monthlyLimitRub;

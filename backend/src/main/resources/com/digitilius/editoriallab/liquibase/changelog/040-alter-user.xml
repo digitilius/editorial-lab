@@ -9,7 +9,9 @@
     <changeSet id="1" author="editorial-lab" context="!cuba">
 
         <addColumn tableName="EDITLAB_USER">
-            <column name="KIND" type="varchar(50)"/>
+            <column name="KIND" type="varchar(50)" defaultValue="human">
+                <constraints nullable="false"/>
+            </column>
             <column name="DEFAULT_OFFICE_ID" type="${uuid.type}"/>
             <column name="CREATED_BY" type="varchar(255)"/>
             <column name="CREATED_DATE" type="timestamp with time zone"/>
