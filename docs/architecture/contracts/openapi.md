@@ -46,4 +46,4 @@
 5. Расход: только токены, квота — null (деньги позже).
 6. Ошибки: добавлены 429 (`QUOTA_EXCEEDED`, `RATE_LIMITED`) и коды 422 (`UNKNOWN_NODE`, `SCHEMA_VERSION`, `NO_APPROVED_PROMPT`, `BYOK_KEY_FAILED`).
 7. SSE: авторизация заголовком, `Last-Event-ID`, heartbeat.
-8. `PATCH /me`: `currentOffice` (переключатель редакции из `entities.md`).
+8. `PATCH /me`: `currentOffice` (переключатель редакции из `entities.md`). **2026-12-12:** `currentOffice` переименован в `defaultOffice` — редакция, открываемая по умолчанию после входа; текущая редакция на пользователе не хранится и передаётся путём `/offices/{id}/…` (решено Станиславом). В `openapi.yaml` поле переименовано.

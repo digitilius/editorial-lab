@@ -1810,7 +1810,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Membership'
-        currentOffice: *id005
+        defaultOffice: *id005
       required:
       - id
       - username
@@ -1827,7 +1827,7 @@ components:
           type: string
           writeOnly: true
           minLength: 10
-        currentOffice: *id005
+        defaultOffice: *id005
     MemberRef:
       type: object
       properties:

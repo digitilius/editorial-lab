@@ -38,7 +38,7 @@
 - **Готово, когда:** `docker compose up` поднимает приложение, движок и две БД; админка Jmix открывается, вход `admin`; CI зелёный на PR; `GET /actuator/health` = UP.
 
 ### Шаг 1.2. Редакции, пользователи, членства, вход PKCE
-- Сущности `EditorialOffice`, `User` (+`currentOffice`), `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `MaterialProfile` — атрибуты и enum по `model/entities.md` (EnumClass с id по правилу «Integer с шагом 10 / String»). Схема — только Liquibase.
+- Сущности `EditorialOffice`, `User` (+`defaultOffice`; текущая редакция на пользователе не хранится, решено Станиславом, 2026-12-12), `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `MaterialProfile` — атрибуты и enum по `model/entities.md` (EnumClass с id по правилу «Integer с шагом 10 / String»). Схема — только Liquibase. Без мягкого удаления (решено Станиславом, 2026-12-12; `model/entities.md`).
 - Роли Jmix `admin`, `member`, `editor`; row-level `isolation`, `own-materials` (`architecture/security-roles.md`); `MembershipService` (роль в редакции, проверка действия).
 - Authorization Server: публичный клиент SPA, Authorization Code + PKCE (S256), refresh, отзыв.
 - Админские экраны 1–3 (`architecture/admin-ui.md`): редакции, пользователи, членства, «Создать пользователя и членство».
