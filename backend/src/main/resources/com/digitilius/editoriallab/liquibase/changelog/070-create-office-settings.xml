@@ -46,6 +46,16 @@
             <column name="OFFICE_ID"/>
         </createIndex>
 
+        <createIndex indexName="IDX_EDITLAB_OFFICE_SETTINGS_STYLEGUIDE"
+                     tableName="EDITLAB_OFFICE_SETTINGS">
+            <column name="STYLEGUIDE_ID"/>
+        </createIndex>
+
+        <createIndex indexName="IDX_EDITLAB_OFFICE_SETTINGS_GLOSSARY"
+                     tableName="EDITLAB_OFFICE_SETTINGS">
+            <column name="GLOSSARY_ID"/>
+        </createIndex>
+
     </changeSet>
 
 </databaseChangeLog>

@@ -21,8 +21,12 @@
             <column name="OFFICE_ID" type="${uuid.type}">
                 <constraints nullable="false"/>
             </column>
-            <column name="ROLE" type="varchar(50)"/>
-            <column name="ACTIVE" type="boolean"/>
+            <column name="ROLE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ACTIVE" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
             <column name="CREATED_BY" type="varchar(255)"/>
             <column name="CREATED_DATE" type="timestamp with time zone"/>
             <column name="LAST_MODIFIED_BY" type="varchar(255)"/>

@@ -19,7 +19,9 @@ import jakarta.validation.constraints.NotNull;
 
 @JmixEntity
 @Table(name = "EDITLAB_OFFICE_SETTINGS", indexes = {
-        @Index(name = "IDX_UNQ_EDITLAB_OFFICE_SETTINGS_OFFICE", columnList = "OFFICE_ID", unique = true)
+        @Index(name = "IDX_UNQ_EDITLAB_OFFICE_SETTINGS_OFFICE", columnList = "OFFICE_ID", unique = true),
+        @Index(name = "IDX_EDITLAB_OFFICE_SETTINGS_STYLEGUIDE", columnList = "STYLEGUIDE_ID"),
+        @Index(name = "IDX_EDITLAB_OFFICE_SETTINGS_GLOSSARY", columnList = "GLOSSARY_ID")
 })
 @Entity(name = "editlab_OfficeSettings")
 public class OfficeSettings extends BasicEntity {

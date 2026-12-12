@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.entity;
 
 import io.jmix.core.metamodel.annotation.JmixEntity;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 
 @JmixEntity
 @Table(name = "EDITLAB_MEMBERSHIP", indexes = {
@@ -21,11 +22,13 @@ public class Membership extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private EditorialOffice office;
 
-    @Column(name = "ROLE", length = 50)
+    @NotNull
+    @Column(name = "ROLE", nullable = false, length = 50)
     private String role;
 
-    @Column(name = "ACTIVE")
-    private Boolean active;
+    @NotNull
+    @Column(name = "ACTIVE", nullable = false)
+    private Boolean active = true;
 
     public Boolean getActive() {
         return active;

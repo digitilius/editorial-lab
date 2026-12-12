@@ -29,6 +29,11 @@
             <column name="DEFAULT_OFFICE_ID"/>
         </createIndex>
 
+        <createIndex indexName="IDX_UNQ_EDITLAB_USER_ON_EMAIL"
+                     tableName="EDITLAB_USER" unique="true">
+            <column name="EMAIL"/>
+        </createIndex>
+
     </changeSet>
 
 </databaseChangeLog>

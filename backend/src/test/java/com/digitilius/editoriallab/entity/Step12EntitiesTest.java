@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration test for the step 1.2 entities: tables, references and audit attributes.
@@ -50,7 +51,7 @@ public class Step12EntitiesTest {
         membership.setUser(admin);
         membership.setOffice(office);
         membership.setRole(MembershipRole.EDITOR);
-        membership.setActive(true);
+        // active defaults to true (not set explicitly)
         membership = dataManager.save(membership);
 
         dictionary = dataManager.create(Dictionary.class);
@@ -93,7 +94,29 @@ public class Step12EntitiesTest {
         assertThat(loadedEntry.getDictionary().getId()).isEqualTo(dictionary.getId());
         assertThat(loadedSettings.getOffice().getId()).isEqualTo(office.getId());
         assertThat(loadedSettings.getLlmTraceEnabled()).isFalse();
+        assertThat(loadedMembership.getActive()).isTrue();
         assertThat(loadedProfile.getName()).isEqualTo("News");
+
+        Membership duplicateMembership = dataManager.create(Membership.class);
+        duplicateMembership.setUser(admin);
+        duplicateMembership.setOffice(office);
+        duplicateMembership.setRole(MembershipRole.AUTHOR);
+        assertThatThrownBy(() -> dataManager.save(duplicateMembership))
+                .isInstanceOf(RuntimeException.class);
+
+        User userWithEmail = dataManager.create(User.class);
+        userWithEmail.setUsername("email-user-" + System.nanoTime());
+        userWithEmail.setEmail("unique-" + System.nanoTime() + "@example.com");
+        userWithEmail = dataManager.save(userWithEmail);
+        try {
+            User duplicateEmailUser = dataManager.create(User.class);
+            duplicateEmailUser.setUsername("duplicate-email-" + System.nanoTime());
+            duplicateEmailUser.setEmail(userWithEmail.getEmail());
+            assertThatThrownBy(() -> dataManager.save(duplicateEmailUser))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            dataManager.remove(userWithEmail);
+        }
     }
 
     @AfterEach

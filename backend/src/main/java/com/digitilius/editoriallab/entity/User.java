@@ -23,6 +23,7 @@ import java.util.Collections;
 @Entity(name = "editlab_User")
 @Table(name = "EDITLAB_USER", indexes = {
         @Index(name = "IDX_EDITLAB_USER_ON_USERNAME", columnList = "USERNAME", unique = true),
+        @Index(name = "IDX_UNQ_EDITLAB_USER_ON_EMAIL", columnList = "EMAIL", unique = true),
         @Index(name = "IDX_EDITLAB_USER_DEFAULT_OFFICE", columnList = "DEFAULT_OFFICE_ID")
 })
 public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
@@ -39,10 +40,10 @@ public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
     @Column(name = "PASSWORD")
     private String password;
 
-    @Column(name = "FIRST_NAME")
+    @Column(name = "FIRST_NAME", length = 255)
     private String firstName;
 
-    @Column(name = "LAST_NAME")
+    @Column(name = "LAST_NAME", length = 255)
     private String lastName;
 
     @Email
