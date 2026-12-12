@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    # Gradle build of the Jmix backend: compilation, spotlessCheck (license headers) and tests on in-memory HSQLDB.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build --no-daemon
+      - name: Test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: backend/build/reports/tests
+
+  frontend:
+    # Placeholder: lint and build of frontend/ once it exists.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Frontend lint and build
+        run: |
+          if [ -d frontend ]; then
+            echo "::warning::frontend/ exists, but the frontend lint and build are not configured in CI yet."
+          else
+            echo "frontend/ does not exist yet; nothing to do."
+          fi
+
+  openapi:
+    # Placeholder: OpenAPI check of api/openapi.yaml once it exists.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: OpenAPI check
+        run: |
+          if [ -f api/openapi.yaml ]; then
+            echo "::warning::api/openapi.yaml exists, but the OpenAPI check is not configured in CI yet."
+          else
+            echo "api/openapi.yaml does not exist yet; nothing to do."
+          fi
