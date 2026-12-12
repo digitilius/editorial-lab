@@ -50,7 +50,8 @@ public class Step12EntitiesTest {
         membership = dataManager.create(Membership.class);
         membership.setUser(admin);
         membership.setOffice(office);
-        membership.setRole(MembershipRole.EDITOR);
+        // A non-editor membership: the last-editor rule would otherwise block the teardown removal.
+        membership.setRole(MembershipRole.AUTHOR);
         // active defaults to true (not set explicitly)
         membership = dataManager.save(membership);
 
