@@ -1,11 +1,102 @@
 # Digitilius Editorial Lab
 
-Редакторская лаборатория
+[Русская версия](README.ru.md)
 
-An editorial laboratory where people and AI agents move texts through one shared editorial process.
+[![CI](https://github.com/digitilius/editorial-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/digitilius/editorial-lab/actions/workflows/ci.yml)
 
-**Status:** design phase, no code yet.
+Digitilius Editorial Lab is an editorial laboratory where people and AI agents move texts through one shared editorial process. A text is brought in by an author or an editor and goes through the steps of the process and automated checks; people make the editorial decisions, and the machine takes over routine work and points out problems.
 
-- Design documents: [docs/README.md](docs/README.md)
-- License: [AGPL-3.0](LICENSE)
-- Соседние репозитории: [digitilius/flowable-engine](https://github.com/digitilius/flowable-engine) (внешний движок процессов), [digitilius/jmix-sse](https://github.com/digitilius/jmix-sse) (живые обновления по SSE), [digitilius/jmix-notify](https://github.com/digitilius/jmix-notify) (уведомления); доска задач: [Digitilius Editorial Lab](https://github.com/orgs/digitilius/projects/1).
+**Status:** early development, step 1.1 (skeleton) is done. The repository contains the Jmix 3 backend skeleton with the admin UI, the Docker image of the application, a docker compose stack (the application, its database, the `flowable-engine` process service and its database) and GitHub Actions CI. Editorial features are not implemented yet; the design is in [`docs/`](docs/README.md).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`backend/`](backend/README.md) | Jmix 3.1.1 backend (Spring Boot, Java 21, Gradle): admin UI, Authorization Server add-on, Liquibase, Actuator |
+| [`deploy/`](deploy/README.md) | [`Dockerfile`](deploy/Dockerfile) of the application image and [`compose.yaml`](deploy/compose.yaml) for the local stack |
+| [`docs/`](docs/README.md) | Design documents: scope, architecture, data model, implementation plan (in Russian for now) |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI workflow |
+| [`LICENSE`](LICENSE) | GNU Affero General Public License v3.0 |
+
+## Related repositories
+
+- [digitilius/flowable-engine](https://github.com/digitilius/flowable-engine): external process engine (Apache-2.0), run from the published image `ghcr.io/digitilius/flowable-engine:0.1.0`.
+- [digitilius/jmix-sse](https://github.com/digitilius/jmix-sse): live updates over SSE (used from step 1.5).
+- [digitilius/jmix-notify](https://github.com/digitilius/jmix-notify): notifications.
+- Task board: [Digitilius Editorial Lab](https://github.com/orgs/digitilius/projects/1).
+
+## Quick start
+
+You need Docker with Compose v2. From a clean checkout:
+
+```bash
+cd deploy
+cp .env.example .env              # once; .env is not tracked by git
+docker compose up -d --build --wait
+```
+
+The copy of `.env.example` is required: `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default, and `docker compose` stops if they are not set.
+
+Then open <http://127.0.0.1:8090> and log in as `admin` / `admin` (a development-only seed user). Check the health endpoints:
+
+```bash
+curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"],"status":"UP"}
+curl http://127.0.0.1:8086/actuator/health   # the engine, the same answer
+```
+
+Stop the stack with `docker compose down` (add `-v` to delete the data volumes). Ports, services and details are in [deploy/README.md](deploy/README.md).
+
+To run the backend from Gradle against a local PostgreSQL instead, see [backend/README.md](backend/README.md).
+
+## Environment variables
+
+All compose settings come from `deploy/.env`, which you copy from [`deploy/.env.example`](deploy/.env.example). The example contains development values only: change every password before any non-local use.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `EDITORIAL_APP_PORT` | 8090 | host port of the application |
+| `EDITORIAL_DB_PORT` | 5438 | host port of the application database |
+| `EDITORIAL_ENGINE_PORT` | 8086 | host port of the engine |
+| `EDITORIAL_DB_PASSWORD` | `editlab` | application database password |
+| `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | secret of the placeholder OAuth client |
+| `ENGINE_DB_PASSWORD` | `flowable` | engine database password |
+| `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / required | REST account of the application |
+| `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
+| `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
+
+Every published port is bound to `127.0.0.1` only; the engine database is not published on the host. The backend itself reads `EDITORIAL_DB_URL`, `EDITORIAL_DB_USER`, `EDITORIAL_DB_PASSWORD`, `SERVER_PORT` and `EDITORIAL_BOOTSTRAP_CLIENT_SECRET`; see [backend/README.md](backend/README.md).
+
+## Build and tests
+
+The backend is built with the Gradle wrapper; Java 21 is required.
+
+```bash
+cd backend
+./gradlew build          # compile, spotlessCheck (license headers), tests
+./gradlew spotlessApply  # add missing license headers
+```
+
+Tests run on in-memory HSQLDB and need no database server.
+
+The application image is built from the repository root:
+
+```bash
+docker build -f deploy/Dockerfile -t editorial-lab-app .
+```
+
+## CI
+
+[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests. The jobs for the frontend and the OpenAPI check are placeholders until `frontend/` and `api/openapi.yaml` exist.
+
+## License
+
+Editorial Lab is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). Copyright 2026 Stanislav Makarov and contributors.
+
+Every source file carries a two-line license header:
+
+```
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+```
+
+The header is checked by Spotless (`./gradlew build`); `./gradlew spotlessApply` adds missing headers.
