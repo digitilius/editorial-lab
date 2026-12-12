@@ -15,8 +15,10 @@ RUN ./gradlew --no-daemon bootJar -x test -Pvaadin.productionMode=true
 # Runtime stage: JRE only, non-root user, no Node.js or build tools.
 FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 --create-home app
+# /app must be writable by the app user so Jmix can create /app/.jmix/temp.
+RUN mkdir -p /app && chown app:app /app
 WORKDIR /app
-COPY --from=build /src/backend/build/libs/editorial-lab-*.jar /app/
+COPY --from=build --chown=app:app /src/backend/build/libs/editorial-lab-*.jar /app/
 # Drop the plain (non-executable) jar that the java plugin builds next to the boot jar.
 RUN rm -f /app/*-plain.jar && mv /app/editorial-lab-*.jar /app/app.jar
 COPY LICENSE /app/licenses/
