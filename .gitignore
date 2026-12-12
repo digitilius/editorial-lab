@@ -1,0 +1,27 @@
+# Gradle / build
+.gradle/
+build/
+out/
+bin/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Jmix / Vaadin generated
+.jmix/
+node_modules/
+backend/src/main/frontend/generated/
+backend/src/main/bundles/
+pnpmfile.js
+vite.generated.ts
+webpack.generated.js
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+
+# local env
+.env
+*.log

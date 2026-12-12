@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<menu-config xmlns="http://jmix.io/schema/flowui/menu">
+
+    <menu id="application" title="msg://com.digitilius.editoriallab/menu.application.title" opened="true">
+        <item view="editlab_User.list" title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
+    </menu>
+
+</menu-config>

@@ -1,0 +1,37 @@
+# Бэкенд Editorial Lab
+
+[English version](README.md)
+
+Бэкенд Editorial Lab на Jmix 3 (Jmix 3.1.1, Spring Boot 4.1, Java 21, Gradle 9.8, базовый пакет `com.digitilius.editoriallab`).
+Каркас шага 1.1: админка Jmix, аддон Authorization Server (только клиент-заглушка), русский перевод, PostgreSQL через Liquibase и Spring Boot Actuator.
+
+## Сборка и тесты
+
+```bash
+./gradlew build          # компиляция, spotlessCheck (заголовки лицензии), тесты
+./gradlew spotlessApply  # проставить недостающие заголовки лицензии
+```
+
+Тесты идут на HSQLDB в памяти, сервер БД не нужен.
+
+## Локальный запуск
+
+Поднимите PostgreSQL 16, затем:
+
+```bash
+EDITORIAL_DB_URL=jdbc:postgresql://localhost:5438/editlab \
+EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
+./gradlew bootRun
+```
+
+Указанные значения — значения по умолчанию. Приложение слушает порт 8090 (`SERVER_PORT`).
+Откройте <http://localhost:8090> и войдите как `admin` / `admin` (пользователь только для разработки: смените пароль до любого реального развёртывания).
+`GET /actuator/health` отдаёт `{"status":"UP"}` без аутентификации.
+
+| Переменная | По умолчанию | Назначение |
+| --- | --- | --- |
+| `EDITORIAL_DB_URL` | `jdbc:postgresql://localhost:5438/editlab` | JDBC URL |
+| `EDITORIAL_DB_USER` | `editlab` | Пользователь БД |
+| `EDITORIAL_DB_PASSWORD` | `editlab` | Пароль БД (значение для разработки) |
+| `SERVER_PORT` | `8090` | HTTP-порт |
+| `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Секрет клиента-заглушки OAuth без ролей |

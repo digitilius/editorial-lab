@@ -1,0 +1,37 @@
+# Editorial Lab backend
+
+[Русская версия](README.ru.md)
+
+The Jmix 3 backend of Editorial Lab (Jmix 3.1.1, Spring Boot 4.1, Java 21, Gradle 9.8, base package `com.digitilius.editoriallab`).
+Step 1.1 skeleton: the Jmix admin UI, the Authorization Server add-on (placeholder client only), Russian translation, PostgreSQL through Liquibase and Spring Boot Actuator.
+
+## Build and test
+
+```bash
+./gradlew build          # compile, spotlessCheck (license headers), tests
+./gradlew spotlessApply  # add missing license headers
+```
+
+Tests run on in-memory HSQLDB and need no database server.
+
+## Run locally
+
+Start a PostgreSQL 16 database, then:
+
+```bash
+EDITORIAL_DB_URL=jdbc:postgresql://localhost:5438/editlab \
+EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
+./gradlew bootRun
+```
+
+The values above are the defaults. The application listens on port 8090 (`SERVER_PORT`).
+Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only seed user: change it before any real deployment).
+`GET /actuator/health` returns `{"status":"UP"}` without authentication.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `EDITORIAL_DB_URL` | `jdbc:postgresql://localhost:5438/editlab` | JDBC URL |
+| `EDITORIAL_DB_USER` | `editlab` | Database user |
+| `EDITORIAL_DB_PASSWORD` | `editlab` | Database password (development default) |
+| `SERVER_PORT` | `8090` | HTTP port |
+| `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Secret of the placeholder OAuth client, which has no roles |
