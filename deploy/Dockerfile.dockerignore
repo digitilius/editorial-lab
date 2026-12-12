@@ -1,0 +1,12 @@
+.git
+.github
+**/.gradle
+.idea
+**/.jmix
+**/build
+**/out
+**/node_modules
+backend/src/main/frontend/generated
+backend/src/main/bundles
+.env
+*.md
