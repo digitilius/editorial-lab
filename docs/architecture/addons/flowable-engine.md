@@ -67,7 +67,7 @@
 - Служебные шаги (проверки, вызовы агента) — external worker: `flowable:type="external-worker"` с topic. Хост забирает их fetch-and-lock, выполняет и завершает или помечает неудачей.
 - В определениях для движка нет `delegateExpression`, `taskListener`, `executionListener`, `class` и выражений с бинами: в сервисе движка нет кода хоста. Реакцию на события задач заменяет вебхук (п. 2).
 - Агент как исполнитель user task получает задачу и контекст через ядро (не через движок) — `../security-roles.md`, «Агент получает задачу и контекст» (решено 2026-12-08).
-- Определения Editorial Lab: первый срез — `process/first-slice.bpmn` (ключ `mvpArticleCycle`, версия 1); полный `process/mvp-material-cycle.bpmn` переводится на эту схему перед треком 5.
+- Определения Editorial Lab: первый срез — `process/first-slice.bpmn` (ключ `mvpArticleCycle`, версия 1); полный `process/mvp-article-cycle.bpmn` переводится на эту схему перед треком 5.
 
 Общая транзакция с БД движка не нужна: хост сначала сохраняет свои данные, потом вызывает complete или complete job; шаги идемпотентны.
 

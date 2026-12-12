@@ -1,6 +1,6 @@
 # Перечень процессов
 
-> **2026-11-03, выровнено 2026-12-07.** Исполняемый цикл MVP — `../process/mvp-material-cycle.bpmn` (внешний движок Flowable 8, сервис `digitilius/flowable-engine`, `isExecutable=true`, PNG рядом). Схемы `../process/v1/*`, `../process/v2/*` — **устаревшие** аналитические (`isExecutable=false`, дорожки, ТЗ, без «Отклонён» и самопроверки), не править и не исполнять.
+> **2026-11-03, выровнено 2026-12-07.** Исполняемый цикл MVP — `../process/mvp-article-cycle.bpmn` (внешний движок Flowable 8, сервис `digitilius/flowable-engine`, `isExecutable=true`, PNG рядом). Схемы `../process/v1/*`, `../process/v2/*` — **устаревшие** аналитические (`isExecutable=false`, дорожки, ТЗ, без «Отклонён» и самопроверки), не править и не исполнять.
 
 ## Основные (BPMN)
 1. Рассмотрение брифа — подача → рассмотрение → принят / возвращён / отклонён; принятие порождает материал.
@@ -61,7 +61,7 @@
 9. Изоляция — в процессе храним только ID материала (business key) и `tenantId`, остальное берём из модели.
 
 ## Исполняемый цикл MVP (2026-11-03)
-Файл `../process/mvp-material-cycle.bpmn`, процесс `mvpArticleCycle`. Переменные: `articleId`, `writerMode`, `reviewDecision` (closeMeaning / return / reject), `transitionAllowed`. **Устарело для внешнего движка, переводится перед треком 5** (см. ниже); первый срез — `../process/first-slice.bpmn`.
+Файл `../process/mvp-article-cycle.bpmn`, процесс `mvpArticleCycle`. Переменные: `articleId`, `writerMode`, `reviewDecision` (closeMeaning / return / reject), `transitionAllowed`. **Устарело для внешнего движка, переводится перед треком 5** (см. ниже); первый срез — `../process/first-slice.bpmn`.
 1. Старт при создании материала (`ArticleService`): upload / paste; путь писателя при `writerMode`.
 2. Состояние «Черновик» → (если пишет агент) отдельный user task агента «Писатель: источники, план, черновик» (не внутри задачи автора) → задача автора «Черновик и самопроверка» (самопроверка — ручные прогоны вне процесса). Редактор может отклонить (граничное message `rejectRequested`).
 3. Сдача: версия фиксируется с передачей редактору → волна 1 в очередь → событийный шлюз: message `runsFinished` или таймер 15 мин (`checkRunTimeoutDelegate` помечает незавершённые прогоны failed) → «На проверке».
@@ -69,7 +69,7 @@
 5. «Смысл закрыт» → волна 2 в очередь → «Выверка» → проверка перехода → «Готов к выпуску» → «Выпуск: экспорт, отметка» → «Опубликован».
 Обвязка в ядре (сервисы тонкого клиента и обработки вебхуков, не слушатели в одном JVM с движком): `articleStateDelegate`, `checkRunTimeoutDelegate`, `versionHandoverDelegate`, `checkRunEnqueueDelegate`, `transitionGuardDelegate`, `assigneeResolver` (`modules.md`, модуль 8). Блокирующие находки — `../model/states-and-checks.md`, «Переход → блокирующие находки». _Названия делегатов — историческая схема 2026-11-03: на внешнем движке они становятся external worker (topic) и обработкой вебхуков в ядре._
 
-> **Решено (Станислав, 2026-12-08, вопрос 3 вычитки).** `mvp-material-cycle.bpmn` написан до перехода на внешний движок: служебные шаги — `flowable:delegateExpression` (`articleStateDelegate` и др.), события задач — `taskListener`, исполнители — выражения `${assigneeResolver.candidates(...)}`, группы `author` / `editor` без префикса редакции. Таких бинов во внешнем движке нет, файл в нынешнем виде там не исполнится; он оставлен как есть с пометкой «устарело для внешнего движка, переводится перед треком 5». Схема перевода: исполнители — переменные старта (`authorId`, `officeId`) и выражения `assignee="${authorId}"`, `candidateGroups="${officeId}:editor"`; служебные шаги — external worker (`flowable:type="external-worker"`, topic), которые забирает ядро; слушателей нет (их заменяет вебхук), делегатов и Spring-бинов нет. Первый срез использует новый тонкий BPMN `../process/first-slice.bpmn` (шаг 1.7 плана; ниже). Подробнее — `addons/flowable-engine.md`, §4.
+> **Решено (Станислав, 2026-12-08, вопрос 3 вычитки).** `mvp-article-cycle.bpmn` написан до перехода на внешний движок: служебные шаги — `flowable:delegateExpression` (`articleStateDelegate` и др.), события задач — `taskListener`, исполнители — выражения `${assigneeResolver.candidates(...)}`, группы `author` / `editor` без префикса редакции. Таких бинов во внешнем движке нет, файл в нынешнем виде там не исполнится; он оставлен как есть с пометкой «устарело для внешнего движка, переводится перед треком 5». Схема перевода: исполнители — переменные старта (`authorId`, `officeId`) и выражения `assignee="${authorId}"`, `candidateGroups="${officeId}:editor"`; служебные шаги — external worker (`flowable:type="external-worker"`, topic), которые забирает ядро; слушателей нет (их заменяет вебхук), делегатов и Spring-бинов нет. Первый срез использует новый тонкий BPMN `../process/first-slice.bpmn` (шаг 1.7 плана; ниже). Подробнее — `addons/flowable-engine.md`, §4.
 
 ## Первый срез: тонкий BPMN (2026-12-08)
 Файл `../process/first-slice.bpmn` (+ PNG, SVG), ключ `mvpArticleCycle`, версия 1 (номер присваивает Flowable при деплое); полный цикл придёт новой версией того же ключа.
