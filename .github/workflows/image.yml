@@ -41,7 +41,32 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Report image size
-        # inspect reports the uncompressed size, comparable with local 'docker image ls' output.
+        # Sum the sizes of regular files in the uncompressed layers. This matches the
+        # size shown locally by 'docker image ls' / 'docker image inspect .Size' (overlay2).
+        # On the runner's containerd image store, 'inspect .Size' returns the compressed
+        # size instead, so it is printed only for comparison.
         run: |
-          bytes=$(docker image inspect --format '{{.Size}}' editorial-lab-app:ci)
-          echo "Image size: $bytes bytes ($(awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1000000 }') MB)"
+          tmp=$(mktemp -d)
+          docker save editorial-lab-app:ci -o "$tmp/image.tar"
+          tar -xf "$tmp/image.tar" -C "$tmp"
+          bytes=$(python3 - "$tmp" <<'PY'
+          import gzip, json, os, sys, tarfile
+          root = sys.argv[1]
+          total = 0
+          for layer in json.load(open(os.path.join(root, "manifest.json")))[0]["Layers"]:
+              path = os.path.join(root, layer)
+              with open(path, "rb") as f:
+                  magic = f.read(4)
+              opener = gzip.open if magic[:2] == b"\x1f\x8b" else open
+              if magic == b"\x28\xb5\x2f\xfd":
+                  sys.exit("zstd-compressed layer; add zstd decompression")
+              with opener(path, "rb") as f, tarfile.open(fileobj=f, mode="r:") as t:
+                  total += sum(e.size for e in t if e.isfile())
+          print(total)
+          PY
+          )
+          rm -rf "$tmp"
+          stored=$(docker image inspect --format '{{.Size}}' editorial-lab-app:ci)
+          mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1000000 }'; }
+          echo "Image size (uncompressed): $bytes bytes ($(mb "$bytes") MB)"
+          echo "Size in the local image store (compressed on containerd): $stored bytes ($(mb "$stored") MB)"
