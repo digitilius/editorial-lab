@@ -44,7 +44,11 @@ dependencies {
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    implementation 'com.vaadin:vaadin-dev'
+    // Vaadin development mode (dev server, live reload). developmentOnly is on the runtime and test
+    // classpaths, but Spring Boot leaves it out of the boot jar, so production builds ship without it.
+    // The Jmix BOM manages versions of the implementation configurations only, so developmentOnly imports it explicitly.
+    developmentOnly platform('io.jmix.bom:jmix-bom:' + jmix.bomVersion)
+    developmentOnly 'com.vaadin:vaadin-dev'
 
 
     testImplementation('org.springframework.boot:spring-boot-starter-test') {

@@ -55,3 +55,23 @@ jobs:
           else
             echo "api/openapi.yaml does not exist yet; nothing to do."
           fi
+
+  image:
+    # Builds the application image from deploy/Dockerfile to catch Dockerfile breakage. The image is not published.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          push: false
+          # Load the image into the local Docker daemon so that its size can be reported.
+          load: true
+          tags: editorial-lab-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Report image size
+        run: docker image ls editorial-lab-app:ci

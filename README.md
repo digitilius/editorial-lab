@@ -86,7 +86,7 @@ docker build -f deploy/Dockerfile -t editorial-lab-app .
 
 ## CI
 
-[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests. The jobs for the frontend and the OpenAPI check are placeholders until `frontend/` and `api/openapi.yaml` exist.
+[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests. It also builds the application Docker image from `deploy/Dockerfile` (without publishing it). The jobs for the frontend and the OpenAPI check are placeholders until `frontend/` and `api/openapi.yaml` exist.
 
 ## License
 
