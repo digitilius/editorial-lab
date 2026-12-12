@@ -1,6 +1,6 @@
 # Сущности: атрибуты и связи (2026-10-16)
 
-Сводит решения из `data-model.md`, `erd.md`, `../architecture/*`, `../mvp-scope.md`. Общие поля у всех сущностей (Jmix): `id` (UUID), `version`, `createdBy/At`, `lastModifiedBy/At`. **Удаление (решено Станиславом, 2026-12-12):** мягкого удаления (soft delete) у сущностей шага 1.2 (`EditorialOffice`, `User`, `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `ArticleProfile`) нет. Где важна история, хватает статуса: у редакции — `OfficeStatus` (`ACTIVE` / `SUSPENDED`), у пользователя — штатный флаг `active` Jmix. `Membership`, `Dictionary`, `DictionaryEntry` удаляются физически. Причины: мягкое удаление в Jmix требует частичных уникальных индексов в Liquibase (логин, slug редакции); каждый запрос REST и каждая проверка изоляции должны учитывать `deletedDate`; удалённые записи тянутся за связями. Для `Article` (шаг 1.3) вопрос вернётся; скорее всего, хватит статуса «в архиве» и версий черновика. **Человекочитаемые номера (решено Станиславом, 2026-12-12):** первичный ключ везде остаётся UUID. Читаемый номер `number` (Long) добавляется только сущностям, на которые люди ссылаются устно или в тексте; у сущностей шага 1.2 его нет (у редакции есть slug, у пользователя — логин, на членства и записи справочников не ссылаются). Первая такая сущность — `Article` (шаг 1.3), см. там. **Трейты Jmix (решено Станиславом, 2026-12-12):** у всех семи сущностей шага 1.2 — Created и Modified (работают без аддона Audit); Versioned (оптимистическая блокировка, поле `version`) — как минимум у `OfficeSettings`, `Dictionary`, `DictionaryEntry`, которые правятся через PUT/PATCH. Трейта Soft Delete нет. **Длины строк (решено Станиславом, 2026-12-12):** по умолчанию 255; исключения указаны у полей. В PostgreSQL ограничение длины работает только как проверка, на хранение не влияет. **[MVP]** — нужно в MVP, **[позже]** — заложено, но не строим. Все сущности, кроме Пользователя, несут `office` (Редакция) для row-level изоляции.
+Сводит решения из `data-model.md`, `erd.md`, `../architecture/*`, `../mvp-scope.md`. Общие поля у всех сущностей (Jmix): `id` (UUID), `version`, `createdBy/At`, `lastModifiedBy/At`. **Удаление (решено Станиславом, 2026-12-12):** мягкого удаления (soft delete) у сущностей шага 1.2 (`EditorialOffice`, `User`, `Membership`, `OfficeSettings`, `Dictionary`, `DictionaryEntry`, `ArticleProfile`) нет. Где важна история, хватает статуса: у редакции — `EditorialOfficeStatus` (`ACTIVE` / `SUSPENDED`), у пользователя — штатный флаг `active` Jmix. `Membership`, `Dictionary`, `DictionaryEntry` удаляются физически. Причины: мягкое удаление в Jmix требует частичных уникальных индексов в Liquibase (логин, slug редакции); каждый запрос REST и каждая проверка изоляции должны учитывать `deletedDate`; удалённые записи тянутся за связями. Для `Article` (шаг 1.3) вопрос вернётся; скорее всего, хватит статуса «в архиве» и версий черновика. **Человекочитаемые номера (решено Станиславом, 2026-12-12):** первичный ключ везде остаётся UUID. Читаемый номер `number` (Long) добавляется только сущностям, на которые люди ссылаются устно или в тексте; у сущностей шага 1.2 его нет (у редакции есть slug, у пользователя — логин, на членства и записи справочников не ссылаются). Первая такая сущность — `Article` (шаг 1.3), см. там. **Трейты Jmix (решено Станиславом, 2026-12-12):** у всех семи сущностей шага 1.2 — Created и Modified (работают без аддона Audit); Versioned (оптимистическая блокировка, поле `version`) — как минимум у `OfficeSettings`, `Dictionary`, `DictionaryEntry`, которые правятся через PUT/PATCH. Трейта Soft Delete нет. **Длины строк (решено Станиславом, 2026-12-12):** по умолчанию 255; исключения указаны у полей. В PostgreSQL ограничение длины работает только как проверка, на хранение не влияет. **[MVP]** — нужно в MVP, **[позже]** — заложено, но не строим. Все сущности, кроме Пользователя, несут `office` (Редакция) для row-level изоляции.
 
 ## 1. Люди и редакции
 
@@ -42,7 +42,7 @@ email, office, role, token, expiresAt, status (sent / accepted / expired).
 ## 2. Настройки и справочники
 
 ### Настройки редакции (OfficeSettings) [MVP]
-office (1–1), typographyRules (jsonb: кавычки, тире, неразрывные пробелы), styleguide (→ Справочник), glossary (→ Справочник), enabledChecks (набор типов проверок; по умолчанию все), defaultModelConnection (→ Подключение, опц.), llmTraceEnabled (bool, по умолчанию false, меняет только admin; 2026-11-03). Уровни редактора и автора — [позже].
+office (1–1), typographyRules (кавычки, тире, неразрывные пробелы; хранится как `@Lob` text с JSON внутри, не `jsonb` — отступление шага 1.2, решено 2026-12-12: у Jmix нет готового отображения JSON, `jsonb` через columnDefinition ненадёжен с EclipseLink; вернуться, когда появится отображение JSON), styleguide (→ Справочник), glossary (→ Справочник), enabledChecks (набор типов проверок; по умолчанию все; хранится как `@Lob` text, id `CheckType` через запятую — отступление шага 1.2, решено 2026-12-12: Jmix не поддерживает коллекции элементов-enum), defaultModelConnection (→ Подключение, опц.; отложено до появления сущности `ModelConnection`, в шаг 1.2 не входит — решено 2026-12-12), llmTraceEnabled (bool, по умолчанию false, меняет только admin; 2026-11-03). Уровни редактора и автора — [позже].
 
 ### Справочник (Dictionary) [MVP]
 | Атрибут | Тип | Заметка |
@@ -54,10 +54,10 @@ office (1–1), typographyRules (jsonb: кавычки, тире, неразры
 Связи: 1–N Запись справочника.
 
 ### Запись справочника (DictionaryEntry) [MVP]
-dictionary, term, variants (массив), preferred, rule / comment, severity. Длины (решено Станиславом, 2026-12-12): `term` и `preferred` — 255; `rule` и `comment` — свободный текст, `@Lob` (PostgreSQL `text`), без длины; `variants` хранится как `@Lob` text, по одному варианту в строке (простое TextArea в Studio/админке, без jsonb).
+dictionary, term, variants (массив), preferred, rule / comment, severity. Длины (решено Станиславом, 2026-12-12): `term` и `preferred` — 255; `rule` и `comment` — свободный текст, `@Lob` (PostgreSQL `text`), без длины; `variants` хранится как `@Lob` text, по одному варианту в строке (простое TextArea в Studio/админке, без jsonb). У записи есть своя `office` (для row-level изоляции) помимо `dictionary`; сервис обязан держать её равной `dictionary.office` (решено 2026-12-12).
 
 ### Профиль материала (ArticleProfile) [MVP — минимально]
-office, name (string(255); новость, аналитика, колонка, кейс), checkSet (1–N Пункт набора проверок). В MVP все проверки включены, профиль почти не влияет.
+office, name (string(255); новость, аналитика, колонка, кейс), checkSet (1–N Пункт набора проверок; отложено до появления сущности `CheckSetItem`, в шаг 1.2 не входит — решено 2026-12-12). В MVP все проверки включены, профиль почти не влияет.
 
 ### Пункт набора проверок (CheckSetItem) [позже]
 profile, checkType, mandatory, params (jsonb).
@@ -282,6 +282,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 | AnchorStatus | EXACT 10, RELOCATED 20, LOST 30 | да |
 | WorkActionStatus | OPEN 10, DONE 20 | да |
 | ImportStatus | PENDING 10, DONE 20, FAILED 30 | да |
+| EditorialOfficeStatus | ACTIVE 10, SUSPENDED 20 (прежде в доках `OfficeStatus`; 2026-12-12 решено оставить Integer, как в коде) | да |
 | BriefStatus | DRAFT 10, SUBMITTED 20, RETURNED 30, ACCEPTED 40, REJECTED 50 | позже |
 | InvitationStatus | SENT 10, ACCEPTED 20, EXPIRED 30 | позже |
 | ApprovalStatus | REQUESTED 10, OBJECTED 20, APPROVED 30, DECLINED 40 | позже |
@@ -290,9 +291,8 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 ### String (порядок не важен)
 | Enum | Значения (id) | MVP |
 |---|---|---|
-| OfficeStatus | ACTIVE "A", SUSPENDED "S" (String, id длиной 1; прежде Integer 10/20 — синхронизировано с кодом, решено 2026-12-12) | да |
-| UserKind | AGENT "A", HUMAN "H" (String, id длиной 1; синхронизировано с кодом, решено 2026-12-12) | признак `User.kind` |
-| MembershipRole | AUTHOR "A", EDITOR "E", AGENT "G" (String, id длиной 1; синхронизировано с кодом, решено 2026-12-12); admin — позже | да: editor, author; `agent` — в модели до следующего среза (решено 2026-12-08) |
+| UserKind | HUMAN "human", AGENT "agent" (читаемые id, как в коде; решено Станиславом, 2026-12-12) | признак `User.kind` |
+| MembershipRole | EDITOR "editor", AUTHOR "author", AGENT "agent" (читаемые id, как в коде; решено Станиславом, 2026-12-12); admin — позже | да: editor, author; `agent` — в модели до следующего среза (решено 2026-12-08) |
 | ArticleRole | factchecker, lawyer, releaser, speaker | позже (2026-11-03) |
 | DictionaryKind | styleguide, glossary, stopwords | да |
 | ArticleSource | upload, paste, writer, brief, order | upload, paste, writer (2026-11-03) |
