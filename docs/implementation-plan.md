@@ -12,7 +12,7 @@
   - `backend/src/main/resources/processes/first-slice.bpmn` ← `process/first-slice.bpmn` (первый срез, шаг 1.7);
   - `backend/src/main/resources/processes/mvp-article-cycle.bpmn` ← `process/mvp-article-cycle.bpmn` — только после перевода на внешний движок перед треком 5 (сейчас помечен «устарело для внешнего движка»).
 - **Остальной дизайн — здесь же, в `docs/`** (с 2026-12-08, перенесён из `ase-book/service-design`; там осталась только ссылка сюда): модель (`model/entities.md`, `model/states-and-checks.md`), контракты в прозе (`architecture/contracts/*.md`), архитектура (`architecture/*.md`).
-- `docs/adr/` — решения, принятые при реализации; `docs/questions.md` — вопросы агента.
+- Решения, принятые при реализации, записываются в журнал решений «Решения» в `docs/README.md` (с датой и автором); отдельной папки ADR нет. `docs/questions.md` — вопросы агента.
 - Другие репозитории (не этот монорепо): `digitilius/flowable-engine` — сервис движка; `digitilius/jmix-sse` и `digitilius/jmix-notify` — общие аддоны; `digitilius-llm-connection` уже есть; рабочий календарь остаётся в Multi-reestr.
 - **Зависимости ядра — по версии (решено Станиславом, 2026-12-08).** `jmix-sse` (позже `jmix-notify`) публикуется Maven-артефактом в GitHub Packages организации `digitilius`; `flowable-engine` — Docker-образом в GHCR (`ghcr.io/digitilius/flowable-engine`). Ядро зависит от фиксированных версий. Порядок работ (уточнено Станиславом, 2026-12-12): сначала скелет `flowable-engine` с публикацией образа, затем шаг 1.1. Шаг 1.1 от `jmix-sse` не зависит; аддон `jmix-sse` нужен начиная с шага 1.5 (события и SSE). Чтобы читать из GitHub Packages, Gradle нужен токен с правом `read:packages` — локально и в CI, даже если пакет публичный.
 - Копии контрактов в ase-book — **ссылками, не зеркалом** (закрыто 2026-12-06, правило: `architecture/modules.md`, «Организация работ»). С 2026-12-08 проектный дизайн целиком в `docs/` этого репозитория; рабочие копии контрактов — `docs/architecture/contracts/`.
@@ -67,14 +67,14 @@
 - **Готово, когда:** аддон подключён, самодельного SSE в ядре нет; тест: подписка → `PATCH /articles/{id}` → приходит `article.changed`; переподключение с `Last-Event-ID` отдаёт пропущенные; пользователь другой редакции событие не получает; heartbeat виден в потоке.
 
 ### Шаг 1.6 (после 1.5). Импорт и экспорт
-- Импорт docx (Pandoc или docx4j — выбрать в ADR, вопрос открыт в `architecture/import-export.md`) и вставки (markdown) в схему документа; экспорт docx/md (`architecture/contracts/document-schema.md`, «Импорт и экспорт»).
+- Импорт docx (Pandoc или docx4j — выбрать и записать решение в журнал решений `docs/README.md`, вопрос открыт в `architecture/import-export.md`) и вставки (markdown) в схему документа; экспорт docx/md (`architecture/contracts/document-schema.md`, «Импорт и экспорт»).
 - **Готово, когда:** фикстуры docx из текстов ASE импортируются без потери структуры (заголовки, списки, таблицы, картинки с подписями, сноски); экспорт md и обратный импорт дают тот же документ с точностью до id.
 
 ### Шаг 1.7. Внешний движок и тонкий процесс сдачи
 - Сервис `digitilius/flowable-engine` (Flowable 8.0.x, своя БД, вебхуки на создание, назначение и завершение задачи) — бриф `architecture/addons/flowable-engine.md`. В ядре — тонкий REST-клиент, не аддон Jmix. Образ движка в compose — из GHCR (`ghcr.io/digitilius/flowable-engine`), версия фиксирована; вебхуки добавляются в тот же образ новой версией (решено 2026-12-08).
 - BPMN первого среза — новый тонкий `process/first-slice.bpmn` (в `backend/src/main/resources/processes`, деплой в движок через REST): черновик → «сдать редактору» → Маша «принять» или «вернуть» (без волн проверок и пути писателя). Шаги людей — обычные user task; `tenantId` = редакция, права проверяет ядро. **Исполнители (решено Станиславом 2026-12-08):** ядро передаёт переменные старта `articleId` (business key), `authorId`, `officeId`; в BPMN `assignee="${authorId}"` и `candidateGroups="${officeId}:editor"` (формат «редакция:роль»), редактор берёт задачу через claim. Служебные шаги (в срезе их нет) — external worker с topic, их забирает ядро; delegateExpression, taskListener и Spring-бинов в движке нет.
 - Вебхук → внутреннее событие → `jmix-sse` и проекция в «Мои действия». Опрос движка — страховка от потерянных событий.
-- **Допущения среза (вычитка 2026-12-08; решений не меняют, уточнить в ADR):**
+- **Допущения среза (вычитка 2026-12-08; решений не меняют, уточнить и записать в журнал решений `docs/README.md`):**
   - Процесс стартует при создании материала (`ArticleService`), ключ `mvpArticleCycle`. BPMN среза — версия 1 этого ключа; полный цикл (трек 5) приходит новой версией, запущенные процессы доходят по старой (`architecture/modules.md`, «Версии процессов»).
   - Цепочка задач: «Черновик и самопроверка» (Анна, `WorkActionType.self_check`) → `submit` → «Приёмка и разбор смысла» (Маша, `review`) → `close-meaning` («принять») или `return` («вернуть»: версия фиксируется, задача снова у Анны). Состояния среза: `DRAFT` → `REVIEW` → `MEANING_CLOSED`; на `MEANING_CLOSED` процесс среза заканчивается. `Article.state` ядро обновляет по вебхуку.
   - В шаге появляются сущность `WorkAction` и эндпоинты `GET /actions`, `GET /articles/{id}/panel`, `POST /articles/{id}/actions/{action}` (в срезе — только `submit`, `return`, `close-meaning`). Для `submit` порядок такой: ядро фиксирует версию с передачей, затем завершает задачу на движке.
@@ -136,7 +136,7 @@
    - `digitilius/jmix-sse` и `digitilius/jmix-notify` — отдельные репозитории общих аддонов;
    - `digitilius-llm-connection` уже существует; рабочий календарь остаётся в Multi-reestr (бот Reestr);
    - `deploy/` — Dockerfile, compose (приложение, движок, две БД), скрипты развёртывания; образ движка — из GHCR `ghcr.io/digitilius/flowable-engine`, аддоны `jmix-sse` и `jmix-notify` — Maven-артефакты из GitHub Packages, версии фиксированы (решено 2026-12-08);
-   - `docs/` — проектный дизайн (перенесён из `ase-book/service-design` 2026-12-08; там осталась только ссылка) и ADR, принятые при реализации;
+   - `docs/` — проектный дизайн (перенесён из `ase-book/service-design` 2026-12-08; там осталась только ссылка) и журнал решений «Решения» в `docs/README.md`, куда записываются и решения, принятые при реализации;
    - `.cursor/rules/`.
 4. **Переиспользуемые рецепты.** _(рекомендация All repos, утвердить у Станислава)_
    - Docker: multi-stage, production-сборка Vaadin, non-root, git-информация через build-arg (образец — multi-reestr-helper);

@@ -1809,7 +1809,10 @@ components:
           type: string
           format: email
           maxLength: 254
-        fullName:
+        firstName:
+          type: string
+          maxLength: 255
+        lastName:
           type: string
           maxLength: 255
         memberships:
@@ -1824,7 +1827,10 @@ components:
     MePatch:
       type: object
       properties:
-        fullName:
+        firstName:
+          type: string
+          maxLength: 255
+        lastName:
           type: string
           maxLength: 255
         currentPassword:

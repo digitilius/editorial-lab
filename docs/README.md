@@ -11,7 +11,8 @@
 - [`architecture/modules.md`](architecture/modules.md) — модули, репозитории, решения по аддонам и движку; [`architecture/processes.md`](architecture/processes.md) — процесс и обвязка;
 - [`architecture/contracts/`](architecture/contracts/) — контракты; [`architecture/addons/`](architecture/addons/) — брифы отдельных репозиториев (`flowable-engine`, `jmix-sse`, `jmix-notify`);
 - [`model/entities.md`](model/entities.md) — сущности и перечисления;
-- [`review-2026-12-08.md`](review-2026-12-08.md) — сквозная вычитка перед кодом и открытые вопросы.
+- [`review-2026-12-08.md`](review-2026-12-08.md) — сквозная вычитка перед кодом и открытые вопросы;
+- [`questions.md`](questions.md) — открытые вопросы агентов реализации.
 
 Устарели и оставлены как история: `process/v1`, `process/v2`, `model/data-model.md`, `model/text-states.md`, `review-2026-10-16.md`.
 
@@ -155,3 +156,4 @@
 - 2026-12-12. Состав шага 1.2 не меняется (решено Станиславом): справочники, `ArticleProfile` и `OfficeSettings` остаются в 1.2; предложение перенести их в 1.3 отклонено.
 - 2026-12-12. Английский идентификатор `Material` переименован в `Article` (решено Станиславом): «material» как счётная единица текста — калька с русского, по-английски это сырой исходный материал; `Article` однозначен в коде и API. Переименованы все идентификаторы: сущности и enum (`ArticleProfile`, `ArticleState`, `ArticleSource`, `ArticleRole`…), атрибуты `article` / `articleId` (в том числе business key движка), пути REST `/articles`, события `article.*`, MCP `get_article`, схемы, теги и operationId OpenAPI, ключ процесса `mvpArticleCycle`, роль `own-articles`. Русское слово «материал» в текстах не меняется; файлы BPMN переименованы следом: `mvp-article-cycle.bpmn`, `analyze-article.bpmn`.
 - 2026-12-12. Id перечислений шага 1.2 синхронизированы с кодом (решено 2026-12-12): String-id длиной 1 — `OfficeStatus`: ACTIVE "A", SUSPENDED "S" (прежде Integer 10/20); `MembershipRole`: AUTHOR "A", EDITOR "E", AGENT "G"; `UserKind`: AGENT "A", HUMAN "H". Запись — `model/entities.md`, §9.
+- 2026-12-12. Имя пользователя (решено Станиславом): в коде остаются стандартные поля Jmix `firstName` и `lastName` (по 255) вместо `fullName`. Запись — `model/entities.md`, `architecture/api.md`, `architecture/contracts/openapi.yaml` (`Me`, `MePatch`).
