@@ -34,7 +34,7 @@ public class Step12EntitiesTest {
     Dictionary dictionary;
     DictionaryEntry dictionaryEntry;
     OfficeSettings officeSettings;
-    MaterialProfile materialProfile;
+    ArticleProfile articleProfile;
 
     @Test
     void savesAndLoadsStep12Entities() {
@@ -72,17 +72,17 @@ public class Step12EntitiesTest {
         officeSettings.setEnabledChecks("typography,style");
         officeSettings = dataManager.save(officeSettings);
 
-        materialProfile = dataManager.create(MaterialProfile.class);
-        materialProfile.setOffice(office);
-        materialProfile.setName("News");
-        materialProfile = dataManager.save(materialProfile);
+        articleProfile = dataManager.create(ArticleProfile.class);
+        articleProfile.setOffice(office);
+        articleProfile.setName("News");
+        articleProfile = dataManager.save(articleProfile);
 
         EditorialOffice loadedOffice = dataManager.load(EditorialOffice.class).id(office.getId()).one();
         Membership loadedMembership = dataManager.load(Membership.class).id(membership.getId()).one();
         Dictionary loadedDictionary = dataManager.load(Dictionary.class).id(dictionary.getId()).one();
         DictionaryEntry loadedEntry = dataManager.load(DictionaryEntry.class).id(dictionaryEntry.getId()).one();
         OfficeSettings loadedSettings = dataManager.load(OfficeSettings.class).id(officeSettings.getId()).one();
-        MaterialProfile loadedProfile = dataManager.load(MaterialProfile.class).id(materialProfile.getId()).one();
+        ArticleProfile loadedProfile = dataManager.load(ArticleProfile.class).id(articleProfile.getId()).one();
 
         assertThat(loadedOffice.getSlug()).isEqualTo(office.getSlug());
         assertThat(loadedOffice.getCreatedBy()).isEqualTo("admin");
@@ -98,7 +98,7 @@ public class Step12EntitiesTest {
 
     @AfterEach
     void tearDown() {
-        remove(materialProfile);
+        remove(articleProfile);
         remove(officeSettings);
         remove(dictionaryEntry);
         remove(dictionary);

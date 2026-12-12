@@ -4,11 +4,11 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
-        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/080-create-material-profile.xml">
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/080-create-article-profile.xml">
 
     <changeSet id="1" author="editorial-lab" context="!cuba">
 
-        <createTable tableName="EDITLAB_MATERIAL_PROFILE">
+        <createTable tableName="EDITLAB_ARTICLE_PROFILE">
             <column name="ID" type="${uuid.type}">
                 <constraints primaryKey="true" nullable="false"/>
             </column>
@@ -25,12 +25,12 @@
             <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
         </createTable>
 
-        <addForeignKeyConstraint baseTableName="EDITLAB_MATERIAL_PROFILE" baseColumnNames="OFFICE_ID"
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE_PROFILE" baseColumnNames="OFFICE_ID"
                                  referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
-                                 constraintName="FK_EDITLAB_MATERIAL_PROFILE_OFFICE"/>
+                                 constraintName="FK_EDITLAB_ARTICLE_PROFILE_OFFICE"/>
 
-        <createIndex indexName="IDX_EDITLAB_MATERIAL_PROFILE_OFFICE"
-                     tableName="EDITLAB_MATERIAL_PROFILE">
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_PROFILE_OFFICE"
+                     tableName="EDITLAB_ARTICLE_PROFILE">
             <column name="OFFICE_ID"/>
         </createIndex>
 

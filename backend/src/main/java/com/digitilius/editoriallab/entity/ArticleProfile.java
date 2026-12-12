@@ -15,11 +15,11 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 
 @JmixEntity
-@Table(name = "EDITLAB_MATERIAL_PROFILE", indexes = {
-        @Index(name = "IDX_EDITLAB_MATERIAL_PROFILE_OFFICE", columnList = "OFFICE_ID")
+@Table(name = "EDITLAB_ARTICLE_PROFILE", indexes = {
+        @Index(name = "IDX_EDITLAB_ARTICLE_PROFILE_OFFICE", columnList = "OFFICE_ID")
 })
-@Entity(name = "editlab_MaterialProfile")
-public class MaterialProfile extends BasicEntity {
+@Entity(name = "editlab_ArticleProfile")
+public class ArticleProfile extends BasicEntity {
 
     @NotNull
     @JoinColumn(name = "OFFICE_ID", nullable = false)

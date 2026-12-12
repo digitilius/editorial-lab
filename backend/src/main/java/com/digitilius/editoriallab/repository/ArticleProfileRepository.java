@@ -3,10 +3,10 @@
 
 package com.digitilius.editoriallab.repository;
 
-import com.digitilius.editoriallab.entity.MaterialProfile;
+import com.digitilius.editoriallab.entity.ArticleProfile;
 import io.jmix.core.repository.JmixDataRepository;
 
 import java.util.UUID;
 
-public interface MaterialProfileRepository extends JmixDataRepository<MaterialProfile, UUID> {
+public interface ArticleProfileRepository extends JmixDataRepository<ArticleProfile, UUID> {
 }
