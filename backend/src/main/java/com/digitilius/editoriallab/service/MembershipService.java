@@ -3,11 +3,15 @@
 
 package com.digitilius.editoriallab.service;
 
+import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import io.jmix.core.DataManager;
-import io.jmix.core.EntityStates;
+import io.jmix.core.Id;
+import io.jmix.core.event.AttributeChanges;
+import io.jmix.core.event.EntityChangedEvent;
 import io.jmix.core.validation.CustomValidationException;
+import org.springframework.context.event.EventListener;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -21,16 +25,17 @@ import java.util.UUID;
  * Membership logic: the role of a user in an office, membership checks and the last-editor rule.
  * Rights in a specific office are checked against the active membership in that office
  * (see {@code docs/architecture/security-roles.md}).
+ * <p>
+ * The entity change listener at the bottom is the single guard of the last-editor rule for every save
+ * and remove path, including plain {@code DataManager} calls.
  */
 @Service("editlab_MembershipService")
 public class MembershipService {
 
     private final DataManager dataManager;
-    private final EntityStates entityStates;
 
-    public MembershipService(DataManager dataManager, EntityStates entityStates) {
+    public MembershipService(DataManager dataManager) {
         this.dataManager = dataManager;
-        this.entityStates = entityStates;
     }
 
     /**
@@ -80,39 +85,47 @@ public class MembershipService {
     }
 
     /**
-     * Validates a save of a membership before it reaches the data store.
-     * New memberships are never blocked.
+     * Enforces the last-editor rule for every membership change, including plain {@code DataManager}
+     * calls. This listener is the single guard of the rule for every save and remove path.
      * <p>
-     * This is the eager check of the Membership Update Service. The authoritative check for every save
-     * and remove, including plain {@code DataManager} calls, is done by the update service listener.
+     * The event is published before the transaction commit, so an exception rolls the change back.
      */
-    public void validateSave(Membership membership) {
-        if (membership.getId() == null || entityStates.isNew(membership)) {
+    @EventListener
+    public void onMembershipChanged(EntityChangedEvent<Membership> event) {
+        if (event.getType() == EntityChangedEvent.Type.CREATED) {
+            // Creating a membership never removes an editor.
             return;
         }
-        Membership previous = dataManager.load(Membership.class).id(membership.getId()).optional().orElse(null);
-        if (previous == null || previous == membership) {
-            // The previous state is unknown or already overwritten in the persistence context.
-            // The entity change listener enforces the rule for every save anyway.
-            return;
-        }
-        validateChange(membership, membership.getId(),
-                previous.getRole(), isActive(previous), officeId(previous));
-    }
 
-    /**
-     * Validates removal of a membership against the last-editor rule.
-     */
-    public void validateRemoval(Membership membership) {
-        if (membership == null) {
-            return;
+        UUID membershipId = (UUID) event.getEntityId().getValue();
+        AttributeChanges changes = event.getChanges();
+
+        // For an update, the event carries only the changed attributes, so the unchanged ones are taken
+        // from the current state. For a deletion, the event carries all attributes.
+        Membership current = event.getType() == EntityChangedEvent.Type.UPDATED
+                ? dataManager.load(Membership.class).id(membershipId).optional().orElse(null)
+                : null;
+
+        MembershipRole previousRole = changes.isChanged("role")
+                ? role(changes.getOldValue("role"))
+                : (current == null ? null : current.getRole());
+        boolean previousActive = changes.isChanged("active")
+                ? Boolean.TRUE.equals(changes.getOldValue("active"))
+                : (current != null && Boolean.TRUE.equals(current.getActive()));
+        UUID previousOfficeId = changes.isChanged("office")
+                ? officeId(changes.getOldReferenceId("office"))
+                : (current == null ? null : officeId(current));
+
+        if (current == null) {
+            validateRemoval(membershipId, previousOfficeId, previousRole, previousActive);
+        } else {
+            validateChange(current, membershipId, previousRole, previousActive, previousOfficeId);
         }
-        validateRemoval(membership.getId(), officeId(membership), membership.getRole(), isActive(membership));
     }
 
     /**
      * Validates removal of a membership from an office when only its previous values are known.
-     * Used by the Membership Update Service listener.
+     * Called by the entity change listener.
      */
     public void validateRemoval(UUID membershipId, @Nullable UUID officeId,
                                 @Nullable MembershipRole role, boolean active) {
@@ -124,7 +137,7 @@ public class MembershipService {
 
     /**
      * Validates a change of an existing membership against the last-editor rule: the change is rejected
-     * if the previous office would be left without any active editor.
+     * if the previous office would be left without any active editor. Called by the entity change listener.
      *
      * @param updated          membership in its new state
      * @param membershipId     identifier of the membership
@@ -138,7 +151,7 @@ public class MembershipService {
         if (previousOfficeId == null || !isActiveEditor(previousRole, previousActive)) {
             return;
         }
-        if (isActiveEditor(updated.getRole(), isActive(updated))
+        if (isActiveEditor(updated.getRole(), Boolean.TRUE.equals(updated.getActive()))
                 && Objects.equals(previousOfficeId, officeId(updated))) {
             // The membership is still an active editor of the same office, nothing is lost.
             return;
@@ -173,12 +186,24 @@ public class MembershipService {
         return active && role == MembershipRole.EDITOR;
     }
 
-    private static boolean isActive(Membership membership) {
-        return Boolean.TRUE.equals(membership.getActive());
+    @Nullable
+    private static UUID officeId(@Nullable Id<EditorialOffice> officeId) {
+        return officeId == null ? null : (UUID) officeId.getValue();
     }
 
     @Nullable
     private static UUID officeId(Membership membership) {
         return membership.getOffice() == null ? null : membership.getOffice().getId();
+    }
+
+    @Nullable
+    private static MembershipRole role(@Nullable Object value) {
+        if (value instanceof MembershipRole membershipRole) {
+            return membershipRole;
+        }
+        if (value instanceof String id) {
+            return MembershipRole.fromId(id);
+        }
+        return null;
     }
 }

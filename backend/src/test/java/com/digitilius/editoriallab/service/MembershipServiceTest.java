@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.User;
+import com.digitilius.editoriallab.repository.MembershipRepository;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Integration test for {@link MembershipService} and the Membership Update Service.
+ * Integration test for {@link MembershipService}: role lookups and the last-editor guard.
  */
 @SpringBootTest
 @ExtendWith(AuthenticatedAsAdmin.class)
@@ -42,7 +43,7 @@ public class MembershipServiceTest {
     MembershipService membershipService;
 
     @Autowired
-    MembershipUpdateService membershipUpdateService;
+    MembershipRepository membershipRepository;
 
     final List<Membership> memberships = new ArrayList<>();
     final List<EditorialOffice> offices = new ArrayList<>();
@@ -142,6 +143,19 @@ public class MembershipServiceTest {
     }
 
     @Test
+    void allowsMovingEditorViaRepositoryWhenAnotherActiveEditorRemains() {
+        EditorialOffice office = createOffice();
+        EditorialOffice otherOffice = createOffice();
+        Membership editor = createMembership(createUser(), office, MembershipRole.EDITOR, true);
+        createMembership(createUser(), office, MembershipRole.EDITOR, true);
+        editor.setOffice(otherOffice);
+
+        membershipRepository.save(editor);
+
+        assertThat(findMembership(editor).orElseThrow().getOffice().getId()).isEqualTo(otherOffice.getId());
+    }
+
+    @Test
     void allowsRemovingInactiveEditorAndNonEditorMembership() {
         EditorialOffice office = createOffice();
         createMembership(createUser(), office, MembershipRole.EDITOR, true);
@@ -153,41 +167,6 @@ public class MembershipServiceTest {
 
         assertThat(findMembership(inactiveEditor)).isEmpty();
         assertThat(findMembership(agent)).isEmpty();
-    }
-
-    @Test
-    void updateServiceRejectsRemovingDeactivatingAndDemotingLastActiveEditor() {
-        User user = createUser();
-        EditorialOffice office = createOffice();
-        Membership editor = createMembership(user, office, MembershipRole.EDITOR, true);
-
-        assertThatThrownBy(() -> membershipUpdateService.remove(editor))
-                .isInstanceOf(CustomValidationException.class);
-
-        editor.setActive(false);
-        assertThatThrownBy(() -> membershipUpdateService.save(editor, new SaveContext()))
-                .isInstanceOf(CustomValidationException.class);
-
-        Membership reloaded = findMembership(editor).orElseThrow();
-        reloaded.setRole(MembershipRole.AUTHOR);
-        assertThatThrownBy(() -> membershipUpdateService.save(reloaded, new SaveContext()))
-                .isInstanceOf(CustomValidationException.class);
-    }
-
-    @Test
-    void updateServiceAllowsRemovingAndDeactivatingEditorWhenAnotherActiveEditorRemains() {
-        EditorialOffice office = createOffice();
-        Membership removed = createMembership(createUser(), office, MembershipRole.EDITOR, true);
-        Membership deactivated = createMembership(createUser(), office, MembershipRole.EDITOR, true);
-        createMembership(createUser(), office, MembershipRole.EDITOR, true);
-
-        membershipUpdateService.remove(removed);
-        deactivated = findMembership(deactivated).orElseThrow();
-        deactivated.setActive(false);
-        membershipUpdateService.save(deactivated, new SaveContext());
-
-        assertThat(findMembership(removed)).isEmpty();
-        assertThat(findMembership(deactivated).orElseThrow().getActive()).isFalse();
     }
 
     @AfterEach
@@ -231,7 +210,7 @@ public class MembershipServiceTest {
 
     /**
      * Removes test data bypassing the last-editor rule, which is the subject under test.
-     * The entity changed event is skipped, so the update service listener does not run.
+     * The entity changed event is skipped, so the last-editor listener does not run.
      */
     private void removeIgnoringRule(Object entity) {
         try {
