@@ -6,6 +6,7 @@ bin/
 !gradle/wrapper/gradle-wrapper.jar
 
 # Jmix / Vaadin generated
+backend/target/
 .jmix/
 node_modules/
 backend/src/main/frontend/generated/
