@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.file.Path;
 
@@ -39,19 +41,51 @@ public class DocumentImportConverter {
         return fromAst(pandocRunner.docxToAst(docx, workDir));
     }
 
-    /** Converts GitHub-flavoured markdown. */
+    /**
+     * Converts GitHub-flavoured markdown. HTML tables in it (Pandoc writes tables with merged or
+     * multi-paragraph cells that way) are parsed as tables, other raw HTML is dropped with a warning.
+     */
     public ImportedDocument fromMarkdown(String markdown) {
-        return fromAst(pandocRunner.markdownToAst(markdown));
+        return fromAst(expandHtmlTables(pandocRunner.markdownToAst(markdown)));
+    }
+
+    private String expandHtmlTables(String astJson) {
+        JsonNode root = readTree(astJson);
+        ArrayNode blocks = (ArrayNode) root.get("blocks");
+        if (blocks == null) {
+            return astJson;
+        }
+        ArrayNode expanded = objectMapper.createArrayNode();
+        boolean changed = false;
+        for (JsonNode block : blocks) {
+            JsonNode c = block.get("c");
+            if ("RawBlock".equals(block.path("t").asString()) && c != null && "html".equals(c.get(0).asString())
+                    && c.get(1).asString().contains("<table")) {
+                JsonNode html = readTree(pandocRunner.htmlToAst(c.get(1).asString()));
+                html.get("blocks").forEach(expanded::add);
+                changed = true;
+            } else {
+                expanded.add(block);
+            }
+        }
+        if (!changed) {
+            return astJson;
+        }
+        ((ObjectNode) root).set("blocks", expanded);
+        return root.toString();
+    }
+
+    private JsonNode readTree(String json) {
+        try {
+            return objectMapper.readTree(json);
+        } catch (JacksonException e) {
+            throw new PandocException(PandocException.Reason.FAILED, "Pandoc produced invalid JSON", e);
+        }
     }
 
     /** Converts a Pandoc JSON AST. */
     public ImportedDocument fromAst(String astJson) {
-        JsonNode root;
-        try {
-            root = objectMapper.readTree(astJson);
-        } catch (JacksonException e) {
-            throw new PandocException(PandocException.Reason.FAILED, "Pandoc produced invalid JSON", e);
-        }
+        JsonNode root = readTree(astJson);
         PandocAstReader reader = new PandocAstReader(objectMapper);
         JsonNode document = reader.read(root);
         NormalizedDocument normalized = documentProcessor.normalize(document);

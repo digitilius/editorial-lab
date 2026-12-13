@@ -14,6 +14,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -203,9 +204,7 @@ final class PandocAstReader {
             return;
         }
         List<ObjectNode> inline = new ArrayList<>();
-        for (JsonNode node : pending) {
-            inline(node, List.of(), inline);
-        }
+        inlineList(List.copyOf(pending), List.of(), inline);
         pending.clear();
         addParagraph(inline, out);
     }
@@ -439,9 +438,47 @@ final class PandocAstReader {
     // ---- Inlines ----
 
     private void inlines(JsonNode pandocInlines, List<ObjectNode> marks, List<ObjectNode> out) {
-        for (JsonNode inline : pandocInlines) {
-            inline(inline, marks, out);
+        List<JsonNode> list = new ArrayList<>();
+        pandocInlines.forEach(list::add);
+        inlineList(list, marks, out);
+    }
+
+    private void inlineList(List<JsonNode> list, List<ObjectNode> marks, List<ObjectNode> out) {
+        for (int i = 0; i < list.size(); i++) {
+            String tag = htmlTag(list.get(i));
+            int close = tag == null ? -1 : closingTag(list, i, tag);
+            if (close > 0) {
+                // GitHub-flavoured markdown has no sub/superscript syntax: Pandoc writes <sub>/<sup>.
+                ObjectNode mark = mark(tag.equals("sub") ? "subscript" : "superscript");
+                for (JsonNode inner : list.subList(i + 1, close)) {
+                    inline(inner, withMark(marks, mark), out);
+                }
+                i = close;
+            } else {
+                inline(list.get(i), marks, out);
+            }
         }
+    }
+
+    /** {@code sub} or {@code sup} for an HTML opening tag of those elements, otherwise {@code null}. */
+    @Nullable
+    private static String htmlTag(JsonNode inline) {
+        if (!"RawInline".equals(type(inline)) || !"html".equals(inline.get("c").get(0).asString())) {
+            return null;
+        }
+        String raw = inline.get("c").get(1).asString().trim().toLowerCase(Locale.ROOT);
+        return raw.equals("<sub>") ? "sub" : raw.equals("<sup>") ? "sup" : null;
+    }
+
+    private static int closingTag(List<JsonNode> inlines, int open, String tag) {
+        for (int j = open + 1; j < inlines.size(); j++) {
+            JsonNode inline = inlines.get(j);
+            if ("RawInline".equals(type(inline)) && "html".equals(inline.get("c").get(0).asString())
+                    && inline.get("c").get(1).asString().trim().equalsIgnoreCase("</" + tag + ">")) {
+                return j;
+            }
+        }
+        return -1;
     }
 
     private void inline(JsonNode inline, List<ObjectNode> marks, List<ObjectNode> out) {

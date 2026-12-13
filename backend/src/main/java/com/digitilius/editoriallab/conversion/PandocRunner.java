@@ -71,6 +71,11 @@ public class PandocRunner {
         return runText(List.of("--sandbox", "-f", "gfm", "-t", "json"), markdown);
     }
 
+    /** Converts an HTML fragment to the Pandoc JSON AST (used for HTML tables inside markdown). */
+    public String htmlToAst(String html) {
+        return runText(List.of("--sandbox", "-f", "html", "-t", "json"), html);
+    }
+
     /** Converts the Pandoc JSON AST to GitHub-flavoured markdown without line wrapping. */
     public String astToMarkdown(String astJson) {
         return runText(List.of("--sandbox", "-f", "json", "-t", "gfm", "--wrap=none"), astJson);
