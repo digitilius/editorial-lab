@@ -41,6 +41,10 @@ public interface MemberRole {
     @EntityPolicy(entityClass = ArticleProfile.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = Article.class,
             actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE})
+    @EntityAttributePolicy(entityClass = Article.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = Article.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = TextVersion.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityAttributePolicy(entityClass = TextVersion.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)

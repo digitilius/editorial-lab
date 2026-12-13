@@ -111,6 +111,7 @@ public class ArticleService {
     @Transactional(readOnly = true)
     public ArticleListPage list(@Nullable UUID officeId,
                                 @Nullable ArticleState state,
+                                @Nullable String query,
                                 int page,
                                 int size) {
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -119,12 +120,17 @@ public class ArticleService {
         StringBuilder jpql = new StringBuilder("select a from editlab_Article a where 1=1");
         Map<String, Object> params = new HashMap<>();
         if (officeId != null) {
-            jpql.append(" and a.office.id = :officeId");
-            params.put("officeId", officeId);
+            jpql.append(" and a.office = :office");
+            params.put("office", dataManager.getReference(EditorialOffice.class, officeId));
         }
         if (state != null) {
             jpql.append(" and a.state = :state");
             params.put("state", state.getId());
+        }
+        if (query != null && !query.isBlank()) {
+            jpql.append(" and (lower(a.title) like :q or (a.currentVersion is not null"
+                    + " and lower(a.currentVersion.plainText) like :q))");
+            params.put("q", "%" + query.toLowerCase() + "%");
         }
 
         var loader = dataManager.load(Article.class)
@@ -135,7 +141,7 @@ public class ArticleService {
         params.forEach(loader::parameter);
 
         List<Article> items = loader.list();
-        long total = countArticles(officeId, state);
+        long total = countArticles(officeId, state, query);
         return new ArticleListPage(items, total);
     }
 
@@ -144,16 +150,23 @@ public class ArticleService {
         return dataManager.load(Article.class).id(articleId).optional();
     }
 
-    private long countArticles(@Nullable UUID officeId, @Nullable ArticleState state) {
+    private long countArticles(@Nullable UUID officeId,
+                               @Nullable ArticleState state,
+                               @Nullable String query) {
         StringBuilder jpql = new StringBuilder("select count(a) from editlab_Article a where 1=1");
         Map<String, Object> params = new HashMap<>();
         if (officeId != null) {
-            jpql.append(" and a.office.id = :officeId");
-            params.put("officeId", officeId);
+            jpql.append(" and a.office = :office");
+            params.put("office", dataManager.getReference(EditorialOffice.class, officeId));
         }
         if (state != null) {
             jpql.append(" and a.state = :state");
             params.put("state", state.getId());
+        }
+        if (query != null && !query.isBlank()) {
+            jpql.append(" and (lower(a.title) like :q or (a.currentVersion is not null"
+                    + " and lower(a.currentVersion.plainText) like :q))");
+            params.put("q", "%" + query.toLowerCase() + "%");
         }
         var loader = dataManager.loadValue(jpql.toString(), Long.class);
         params.forEach(loader::parameter);

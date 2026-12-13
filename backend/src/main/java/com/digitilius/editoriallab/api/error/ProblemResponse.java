@@ -5,6 +5,8 @@ package com.digitilius.editoriallab.api.error;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import java.util.List;
+
 /**
  * RFC 9457 problem details with the contract {@code code} field.
  */
@@ -15,14 +17,20 @@ public record ProblemResponse(
         ErrorCode code,
         String detail,
         String type,
-        String instance
+        String instance,
+        List<ProblemFieldError> errors
 ) {
 
     public static ProblemResponse of(ErrorCode code, int status, String title) {
-        return new ProblemResponse(title, status, code, null, null, null);
+        return new ProblemResponse(title, status, code, null, null, null, null);
     }
 
     public static ProblemResponse of(ErrorCode code, int status, String title, String detail) {
-        return new ProblemResponse(title, status, code, detail, null, null);
+        return new ProblemResponse(title, status, code, detail, null, null, null);
+    }
+
+    public static ProblemResponse of(ErrorCode code, int status, String title, String detail,
+                                     List<ProblemFieldError> errors) {
+        return new ProblemResponse(title, status, code, detail, null, null, errors);
     }
 }
