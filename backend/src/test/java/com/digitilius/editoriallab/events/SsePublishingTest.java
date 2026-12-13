@@ -102,7 +102,7 @@ class SsePublishingTest {
                 office.getId(), "Patch", ArticleSource.WRITER, null, null, null));
         toRemove.add(article);
 
-        int before = sseJournal.findAfter(0, 10_000).size();
+        int before = sseJournal.findAfter(-1, 10_000).size();
         runAs(author, () -> articleService.patch(
                 article.getId(),
                 new ArticlePatchCommand(
@@ -119,7 +119,7 @@ class SsePublishingTest {
                 .one();
         assertThat(domainChanged).isEqualTo(1);
 
-        List<SseEvent> journal = sseJournal.findAfter(0, 10_000);
+        List<SseEvent> journal = sseJournal.findAfter(-1, 10_000);
         assertThat(journal).hasSize(before + 1);
         SseEvent latest = journal.getLast();
         assertThat(latest.type()).isEqualTo("article.changed");
@@ -137,7 +137,7 @@ class SsePublishingTest {
         Article article = runAs(author, () -> articleService.create(
                 office.getId(), "Rollback", ArticleSource.WRITER, null, null, null));
         toRemove.add(article);
-        int before = sseJournal.findAfter(0, 10_000).size();
+        int before = sseJournal.findAfter(-1, 10_000).size();
 
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
@@ -151,7 +151,7 @@ class SsePublishingTest {
             status.setRollbackOnly();
         });
 
-        assertThat(sseJournal.findAfter(0, 10_000)).hasSize(before);
+        assertThat(sseJournal.findAfter(-1, 10_000)).hasSize(before);
     }
 
     @Test
@@ -159,14 +159,14 @@ class SsePublishingTest {
         Article article = runAs(author, () -> articleService.create(
                 office.getId(), "Draft", ArticleSource.WRITER, null, null, null));
         toRemove.add(article);
-        int before = sseJournal.findAfter(0, 10_000).size();
+        int before = sseJournal.findAfter(-1, 10_000).size();
 
         runAs(author, () -> draftService.save(
                 article.getId(),
                 0,
                 PastePlainTextConverter.fromPlainText(objectMapper, "autosaved")));
 
-        assertThat(sseJournal.findAfter(0, 10_000)).hasSize(before);
+        assertThat(sseJournal.findAfter(-1, 10_000)).hasSize(before);
     }
 
     private JsonNode parsePayload(String json) {

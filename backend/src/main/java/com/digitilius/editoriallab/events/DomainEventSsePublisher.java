@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.jmixsse.SseEventPublisher;
 import com.digitilius.jmixsse.SseEventRequest;
+import io.jmix.core.DataManager;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +22,11 @@ import java.util.UUID;
 public class DomainEventSsePublisher {
 
     private final SseEventPublisher sseEventPublisher;
+    private final DataManager dataManager;
 
-    public DomainEventSsePublisher(SseEventPublisher sseEventPublisher) {
+    public DomainEventSsePublisher(SseEventPublisher sseEventPublisher, DataManager dataManager) {
         this.sseEventPublisher = sseEventPublisher;
+        this.dataManager = dataManager;
     }
 
     public void publishArticleChanged(@Nullable EditorialOffice office, @Nullable Article article) {
@@ -46,11 +49,20 @@ public class DomainEventSsePublisher {
     }
 
     @Nullable
-    private static UUID resolveOfficeId(@Nullable EditorialOffice office, Article article) {
+    private UUID resolveOfficeId(@Nullable EditorialOffice office, Article article) {
         if (office != null && office.getId() != null) {
             return office.getId();
         }
         EditorialOffice articleOffice = article.getOffice();
-        return articleOffice == null ? null : articleOffice.getId();
+        if (articleOffice != null && articleOffice.getId() != null) {
+            return articleOffice.getId();
+        }
+        return dataManager.load(Article.class)
+                .id(article.getId())
+                .fetchPlan(fp -> fp.add("office"))
+                .optional()
+                .map(Article::getOffice)
+                .map(EditorialOffice::getId)
+                .orElse(null);
     }
 }

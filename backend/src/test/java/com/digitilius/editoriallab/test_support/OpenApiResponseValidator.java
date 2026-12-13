@@ -109,6 +109,17 @@ public final class OpenApiResponseValidator {
         assertValid("delete", apiPath, response);
     }
 
+    /** Validates a JSON object against {@code components.schemas.SseEvent} (SSE {@code data:} payloads). */
+    public static void assertValidSseEvent(String json) {
+        JsonNode schemaNode = COMPONENTS.path("schemas").path("SseEvent");
+        assertThat(schemaNode.isMissingNode()).as("components.schemas.SseEvent in the derived contract").isFalse();
+        Schema schema = SCHEMA_CACHE.computeIfAbsent(SCHEMAS_PREFIX + "SseEvent", key -> compile(schemaNode));
+        List<Error> errors = schema.validate(json, InputFormat.JSON);
+        if (!errors.isEmpty()) {
+            fail("SSE data does not match SseEvent: %s", errors);
+        }
+    }
+
     /**
      * Compiles the media schema inside a copy of the whole contract, so that {@code $ref} pointers such as
      * {@code #/components/schemas/Article} resolve (including recursive schemas) without inlining.

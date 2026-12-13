@@ -38,7 +38,13 @@ public class ArticleAccessByUserService {
     @Transactional(readOnly = true)
     public boolean canUserAccessArticle(UUID userId, UUID articleId) {
         return systemAuthenticator.withSystem(() -> {
-            Article article = dataManager.load(Article.class).id(articleId).optional().orElse(null);
+            Article article = dataManager.load(Article.class)
+                    .id(articleId)
+                    .fetchPlan(fp -> fp.add("office")
+                            .add("author", membership -> membership.add("active").add("user"))
+                            .add("currentAssignee", membership -> membership.add("active").add("user")))
+                    .optional()
+                    .orElse(null);
             return canUserAccessArticle(userId, article);
         });
     }

@@ -31,22 +31,74 @@ public final class SseTestClient implements AutoCloseable {
         this.reader = Thread.ofVirtual().start(this::read);
     }
 
-  /** A parsed SSE frame; heartbeats and {@code :connected} have only {@code comment}. */
+    /** A parsed SSE frame; heartbeats and {@code :connected} have only {@code comment}. */
     public record Frame(@Nullable String id, @Nullable String event, @Nullable String data, @Nullable String comment) {
     }
 
     public static SseTestClient connect(int port, String path, @Nullable String token) throws Exception {
+        return connect(port, path, token, null);
+    }
+
+    public static SseTestClient connect(
+            int port, String path, @Nullable String token, @Nullable String lastEventId) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("Accept", "text/event-stream");
+                .header("Accept", "text/event-stream")
+                .header("Cache-Control", "no-cache");
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        if (lastEventId != null) {
+            request.header("Last-Event-ID", lastEventId);
+        }
+        HttpClient client = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
         return new SseTestClient(client.send(request.build(), HttpResponse.BodyHandlers.ofLines()));
     }
 
     public int status() {
         return response.statusCode();
+    }
+
+    /** Next frame of any kind, or {@code null} on timeout; end-of-stream yields {@code null}. */
+    public @Nullable Frame nextFrame(long timeoutMillis) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (true) {
+            Frame frame = frames.poll(Math.max(deadline - System.currentTimeMillis(), 0), TimeUnit.MILLISECONDS);
+            if (frame == null || frame == END) {
+                return null;
+            }
+            return frame;
+        }
+    }
+
+    /** Next event frame (comments are skipped), or {@code null} on timeout or end of stream. */
+    public @Nullable Frame nextEvent(long timeoutMillis) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (true) {
+            Frame frame = frames.poll(Math.max(deadline - System.currentTimeMillis(), 0), TimeUnit.MILLISECONDS);
+            if (frame == null || frame == END) {
+                return null;
+            }
+            if (frame.comment() == null) {
+                return frame;
+            }
+        }
+    }
+
+    /** Waits until the server closes the stream. */
+    public boolean awaitEnd(long timeoutMillis) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (true) {
+            Frame frame = frames.poll(Math.max(deadline - System.currentTimeMillis(), 0), TimeUnit.MILLISECONDS);
+            if (frame == null) {
+                return false;
+            }
+            if (frame == END) {
+                return true;
+            }
+        }
     }
 
     public @Nullable Frame nextComment(String text, long timeoutMillis) throws InterruptedException {
@@ -78,13 +130,14 @@ public final class SseTestClient implements AutoCloseable {
                     data = null;
                     comment = null;
                 } else if (line.startsWith(":")) {
-                    comment = line.substring(1);
+                    comment = line.substring(1).trim();
                 } else if (line.startsWith("id:")) {
-                    id = line.substring(3);
+                    id = line.substring(3).trim();
                 } else if (line.startsWith("event:")) {
-                    event = line.substring(6);
+                    event = line.substring(6).trim();
                 } else if (line.startsWith("data:")) {
-                    data = (data == null ? new StringBuilder() : data.append('\n')).append(line.substring(5));
+                    data = (data == null ? new StringBuilder() : data.append('\n'))
+                            .append(line.substring(5).stripLeading());
                 }
             }
         } catch (RuntimeException ignored) {
