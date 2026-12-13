@@ -4,6 +4,9 @@
 package com.digitilius.editoriallab.security.oauth2;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.SecurityConfigurer;
@@ -47,5 +50,23 @@ public class AuthorizationServerConfiguration {
     SecurityConfigurer<DefaultSecurityFilterChain, HttpSecurity> publicClientGrantSecurityConfigurer(
             RegisteredClientRepository registeredClientRepository) {
         return new PublicClientGrantSecurityConfigurer(registeredClientRepository);
+    }
+
+    /**
+     * Wraps the Jmix authorization store with refresh token reuse detection. A bean post processor is
+     * used because the Jmix add-on creates its OAuth2AuthorizationService bean itself.
+     */
+    @Bean
+    static BeanPostProcessor refreshTokenReuseDetectionPostProcessor(JdbcOperations jdbcOperations) {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                if (bean instanceof OAuth2AuthorizationService authorizationService
+                        && !(bean instanceof RefreshTokenReuseDetectingAuthorizationService)) {
+                    return new RefreshTokenReuseDetectingAuthorizationService(authorizationService, jdbcOperations);
+                }
+                return bean;
+            }
+        };
     }
 }

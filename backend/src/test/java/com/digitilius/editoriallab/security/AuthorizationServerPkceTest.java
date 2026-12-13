@@ -206,6 +206,50 @@ class AuthorizationServerPkceTest {
         assertThat(getPrincipal(refreshedAccessToken).statusCode()).isEqualTo(401);
     }
 
+    @Test
+    void replayingRotatedRefreshTokenRevokesTheAuthorization() throws Exception {
+        String verifier = randomVerifier();
+        String code = authorize(browser(), verifier);
+        JsonNode tokens = objectMapper.readTree(exchangeCode(code, verifier).body());
+        String refreshToken = tokens.path("refresh_token").asString();
+
+        JsonNode refreshed = objectMapper.readTree(refresh(refreshToken).body());
+        String newAccessToken = refreshed.path("access_token").asString();
+        String newRefreshToken = refreshed.path("refresh_token").asString();
+        assertThat(getPrincipal(newAccessToken).statusCode()).isEqualTo(200);
+
+        // Replaying the refresh token that the rotation replaced is rejected...
+        HttpResponse<String> replay = refresh(refreshToken);
+        assertThat(replay.statusCode()).isEqualTo(400);
+        assertThat(errorCode(replay)).isEqualTo("invalid_grant");
+
+        // ...and revokes the whole authorization: the tokens issued by the rotation stop working too.
+        HttpResponse<String> afterReplay = refresh(newRefreshToken);
+        assertThat(afterReplay.statusCode()).isEqualTo(400);
+        assertThat(errorCode(afterReplay)).isEqualTo("invalid_grant");
+        assertThat(getPrincipal(newAccessToken).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void rotationKeepsTheNewRefreshTokenUsable() throws Exception {
+        String verifier = randomVerifier();
+        String code = authorize(browser(), verifier);
+        String refreshToken = objectMapper.readTree(exchangeCode(code, verifier).body())
+                .path("refresh_token").asString();
+
+        String second = objectMapper.readTree(refresh(refreshToken).body()).path("refresh_token").asString();
+        HttpResponse<String> third = refresh(second);
+        assertThat(third.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readTree(third.body()).path("refresh_token").asString()).isNotEqualTo(second);
+    }
+
+    private HttpResponse<String> refresh(String refreshToken) throws Exception {
+        return postForm(HttpClient.newHttpClient(), "/oauth2/token",
+                Map.of("grant_type", "refresh_token",
+                        "client_id", CLIENT_ID,
+                        "refresh_token", refreshToken));
+    }
+
     private void assignRole(String roleCode, String roleType) {
         RoleAssignmentEntity assignment = dataManager.create(RoleAssignmentEntity.class);
         assignment.setUsername(username);

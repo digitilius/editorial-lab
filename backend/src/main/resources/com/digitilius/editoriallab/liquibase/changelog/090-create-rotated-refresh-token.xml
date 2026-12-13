@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/090-create-rotated-refresh-token.xml">
+
+    <!-- Refresh token reuse detection: SHA-256 hashes of refresh tokens replaced by rotation. -->
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+
+        <createTable tableName="EDITLAB_ROTATED_REFRESH_TOKEN">
+            <column name="TOKEN_HASH" type="varchar(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="AUTHORIZATION_ID" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EXPIRES_AT" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="EDITLAB_ROTATED_REFRESH_TOKEN" indexName="IDX_EDITLAB_ROTATED_REFRESH_TOKEN_AUTH">
+            <column name="AUTHORIZATION_ID"/>
+        </createIndex>
+
+    </changeSet>
+
+</databaseChangeLog>
