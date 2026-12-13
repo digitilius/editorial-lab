@@ -3,7 +3,6 @@
 
 package com.digitilius.editoriallab.api.controller;
 
-import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
 import com.digitilius.editoriallab.api.generated.api.TextApi;
 import com.digitilius.editoriallab.api.generated.model.CommitVersionRequest;
 import com.digitilius.editoriallab.api.generated.model.Draft;
@@ -15,6 +14,7 @@ import com.digitilius.editoriallab.api.generated.model.TextVersion;
 import com.digitilius.editoriallab.api.generated.model.TextVersionSummary;
 import com.digitilius.editoriallab.api.generated.model.VersionDiff;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
+import com.digitilius.editoriallab.api.service.ExportApiService;
 import com.digitilius.editoriallab.api.service.MediaApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
@@ -30,13 +30,16 @@ public class TextController implements TextApi {
     private final CurrentUserService currentUserService;
     private final ArticlesApiService articlesApiService;
     private final MediaApiService mediaApiService;
+    private final ExportApiService exportApiService;
 
     public TextController(CurrentUserService currentUserService,
                           ArticlesApiService articlesApiService,
-                          MediaApiService mediaApiService) {
+                          MediaApiService mediaApiService,
+                          ExportApiService exportApiService) {
         this.currentUserService = currentUserService;
         this.articlesApiService = articlesApiService;
         this.mediaApiService = mediaApiService;
+        this.exportApiService = exportApiService;
     }
 
     @Override
@@ -92,6 +95,6 @@ public class TextController implements TextApi {
 
     @Override
     public Export exportVersion(UUID id, ExportVersionRequest exportVersionRequest) {
-        throw new OperationNotImplementedException("exportVersion");
+        return exportApiService.export(id, exportVersionRequest);
     }
 }

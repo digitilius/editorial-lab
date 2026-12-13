@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.TextVersion;
 import io.jmix.security.model.RowLevelBiPredicate;
@@ -81,7 +82,28 @@ public interface OwnArticlesRole {
     @JpqlRowLevelPolicy(entityClass = Article.class, where = ARTICLE_READ_WHERE)
     void articleRead();
 
+    /** Export files follow the visibility of the article of their text version. */
+    String EXPORT_READ_WHERE =
+            "exists (select 1 from editlab_Article own_art "
+                    + "where own_art = {E}.textVersion.article "
+                    + "and (exists (select 1 from editlab_Membership own_editor_m "
+                    + "where own_editor_m.office = own_art.office "
+                    + "and own_editor_m.user.id = :current_user_id "
+                    + "and own_editor_m.active = true "
+                    + "and own_editor_m.role = 'editor') "
+                    + "or exists (select 1 from editlab_Membership own_author_m "
+                    + "where own_author_m = own_art.author "
+                    + "and own_author_m.user.id = :current_user_id "
+                    + "and own_author_m.active = true) "
+                    + "or exists (select 1 from editlab_Membership own_assignee_m "
+                    + "where own_assignee_m = own_art.currentAssignee "
+                    + "and own_assignee_m.user.id = :current_user_id "
+                    + "and own_assignee_m.active = true)))";
+
     @JpqlRowLevelPolicy(entityClass = TextVersion.class, where = TEXT_VERSION_READ_WHERE)
+
+    @JpqlRowLevelPolicy(entityClass = Export.class, where = EXPORT_READ_WHERE)
+    void exportRead();
     void textVersionRead();
 
     /** Images follow the visibility of their article, like text versions. */
