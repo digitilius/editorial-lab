@@ -108,7 +108,7 @@
 | docx абзац | `paragraph` |
 | списки (маркированный / нумерованный, вложенные) | `bulletList` / `orderedList` / `listItem` |
 | таблица (с объединениями) | `table` / `tableRow` / `tableCell` (`colspan`, `rowspan`); первая строка с признаком заголовка → `tableHeader` |
-| картинка + подпись (стиль «Caption» или абзац сразу после «Рис.») | `figure` (`image` → `Media` + `figcaption`) |
+| картинка + подпись (стиль «Caption», абзац сразу после «Рис.» или абзац курсивом сразу после картинки) | `figure` (`image` → `Media` + `figcaption`) |
 | ссылки, жирный, курсив, моноширинный, зачёркнутый, sub/sup | марки |
 | цитата (стиль Quote) | `blockquote` |
 | код (моноширинный блок / стиль Code) | `codeBlock` |

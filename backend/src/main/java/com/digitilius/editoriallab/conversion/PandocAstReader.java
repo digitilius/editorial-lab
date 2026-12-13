@@ -363,13 +363,57 @@ final class PandocAstReader {
             ObjectNode next = blocks.get(i + 1);
             if ("figure".equals(figure.get("type").asString()) && figure.get("content").size() == 1
                     && "paragraph".equals(next.get("type").asString())
-                    && CAPTION_START.matcher(paragraphText(next)).find()) {
+                    && (CAPTION_START.matcher(paragraphText(next)).find() || isWholeItalic(next))) {
                 ObjectNode figcaption = node("figcaption");
-                figcaption.set("content", next.get("content"));
+                figcaption.set("content", isWholeItalic(next) ? withoutItalic(next.get("content")) : next.get("content"));
                 ((ArrayNode) figure.get("content")).add(figcaption);
                 blocks.remove(i + 1);
             }
         }
+    }
+
+    /**
+     * A paragraph that is italic from start to end: the markdown export writes figure captions this way
+     * ({@code *caption*} under the image), so it is read back as the caption.
+     */
+    private static boolean isWholeItalic(ObjectNode paragraph) {
+        JsonNode content = paragraph.get("content");
+        if (content == null || content.isEmpty()) {
+            return false;
+        }
+        for (JsonNode node : content) {
+            if (!"text".equals(node.get("type").asString())) {
+                return false;
+            }
+            boolean italic = false;
+            for (JsonNode mark : node.path("marks")) {
+                italic |= "italic".equals(mark.get("type").asString());
+            }
+            if (!italic) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private JsonNode withoutItalic(JsonNode content) {
+        ArrayNode result = objectMapper.createArrayNode();
+        for (JsonNode node : content) {
+            ObjectNode copy = ((ObjectNode) node).deepCopy();
+            ArrayNode marks = objectMapper.createArrayNode();
+            for (JsonNode mark : node.path("marks")) {
+                if (!"italic".equals(mark.get("type").asString())) {
+                    marks.add(mark);
+                }
+            }
+            if (marks.isEmpty()) {
+                copy.remove("marks");
+            } else {
+                copy.set("marks", marks);
+            }
+            result.add(copy);
+        }
+        return result;
     }
 
     private List<ObjectNode> restrictToParagraphsAndLists(List<ObjectNode> blocks) {

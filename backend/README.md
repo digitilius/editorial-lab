@@ -40,3 +40,14 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Secret of the placeholder OAuth client, which has no roles |
 | `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key at startup) | HMAC key of signed file URLs (`/files/**`), at least 32 characters; set it outside local development, otherwise issued image and export links stop working after a restart |
 | `EDITORIAL_FILES_PUBLIC_BASE_URL` | empty (base URL of the request) | Absolute base URL of the core in signed file URLs, for example behind a reverse proxy |
+
+## Import and export
+
+The core converts documents with [Pandoc](https://pandoc.org/) (see "Build and test" for the version). Operations:
+
+- `POST /imports` converts a docx synchronously; `POST /articles` with `source: upload` and `importId` then creates the article. Images (png, jpeg, gif, webp, up to 10 MB) are kept as article media.
+- `POST /articles` with `textFormat: markdown` parses pasted markdown; without the field the text stays plain.
+- `POST /versions/{id}/exports` builds docx or markdown (a zip with `media/` when the text has images) and returns a signed download URL.
+- Images and export files are served at `/files/**` by HMAC-signed URLs without a Bearer token (15 minutes by default); set `EDITORIAL_FILES_SIGNING_SECRET` outside local development.
+
+The acceptance tests use the synthetic fixture in `src/test/resources/fixtures` (see its README); real documents are never committed. Design: [import-export.md](../docs/architecture/import-export.md) (Russian).
