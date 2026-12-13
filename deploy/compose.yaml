@@ -44,6 +44,9 @@ services:
     depends_on:
       app-db:
         condition: service_healthy
+      # Startup deploys the process definitions; the core also works while the engine is down.
+      engine:
+        condition: service_healthy
     environment:
       EDITORIAL_DB_URL: jdbc:postgresql://app-db:5432/editlab
       EDITORIAL_DB_USER: editlab
@@ -53,6 +56,9 @@ services:
       EDITORIAL_SEED_MASHA_PASSWORD: ${EDITORIAL_SEED_MASHA_PASSWORD:-masha-dev-password}
       EDITORIAL_FILE_STORAGE_DIR: /app/files
       EDITORIAL_FILES_SIGNING_SECRET: ${EDITORIAL_FILES_SIGNING_SECRET:-}
+      EDITORIAL_ENGINE_URL: http://engine:8080
+      EDITORIAL_ENGINE_USER: ${ENGINE_APP_USER:-app}
+      EDITORIAL_ENGINE_PASSWORD: ${ENGINE_APP_PASSWORD:?Set ENGINE_APP_PASSWORD in deploy/.env (copy .env.example)}
       SERVER_PORT: "8090"
     volumes:
       - app-files:/app/files

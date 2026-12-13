@@ -61,6 +61,6 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / обязателен | REST-учётная запись администратора движка |
 | `ENGINE_HISTORY_LEVEL` | `audit` | уровень истории Flowable |
 
-У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение пока не обращается к движку (клиент появится в шаге 1.7).
+У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение обращается к движку по `http://engine:8080` под учёткой `ENGINE_APP_USER`, при старте деплоит определения процессов и запускает процесс для каждого нового материала; оно стартует, когда движок здоров, но продолжает работать, если движок упал.
 
 Для сборки через Gradle на хосте тот же токен можно держать в `~/.gradle/gradle.properties` как `gpr.user` / `gpr.key` или в `GITHUB_ACTOR` / `GITHUB_TOKEN`; см. корневой [README.ru.md](../README.ru.md#сборка-и-тесты).

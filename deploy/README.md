@@ -61,6 +61,6 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
 | `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
 
-`ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application does not talk to the engine yet (the client arrives in step 1.7).
+`ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application reaches the engine at `http://engine:8080` with the `ENGINE_APP_USER` account, deploys the process definitions at startup and starts a process for each new article; it starts after the engine is healthy but keeps working if the engine goes down.
 
 For Gradle builds on the host, the same token can live in `~/.gradle/gradle.properties` as `gpr.user` / `gpr.key`, or in `GITHUB_ACTOR` / `GITHUB_TOKEN`; see the root [README.md](../README.md#build-and-tests).

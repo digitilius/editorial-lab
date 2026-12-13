@@ -104,6 +104,9 @@ dependencies {
     implementation 'jakarta.annotation:jakarta.annotation-api'
 
     testImplementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
+    // Engine integration tests run the published flowable-engine image; they are skipped without Docker.
+    testImplementation 'org.testcontainers:testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 }
 
 processResources {

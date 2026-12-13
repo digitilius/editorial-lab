@@ -40,6 +40,18 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Секрет клиента-заглушки OAuth без ролей |
 | `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ при старте) | HMAC-ключ подписанных ссылок на файлы (`/files/**`), не короче 32 символов; задайте его вне локальной разработки, иначе выданные ссылки на картинки и экспорт перестают работать после перезапуска |
 | `EDITORIAL_FILES_PUBLIC_BASE_URL` | пусто (адрес из запроса) | Абсолютный базовый адрес ядра в подписанных ссылках, например за обратным прокси |
+| `EDITORIAL_ENGINE_ENABLED` | `true` | Обращается ли ядро к flowable-engine; `false` — работа без процессов |
+| `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Базовый URL flowable-engine |
+| `EDITORIAL_ENGINE_USER` / `EDITORIAL_ENGINE_PASSWORD` | `app` / пусто | REST-учётка приложения в движке (`ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` движка) |
+
+## Движок процессов
+
+Цикл материала исполняется BPMN-процессом во [flowable-engine](https://github.com/digitilius/flowable-engine) (шаг 1.7). Ядро обращается к нему по REST с Basic-аутентификацией и короткими таймаутами:
+
+- При старте ядро деплоит `src/main/resources/processes/first-slice.bpmn` (копия `docs/process/first-slice.bpmn`; их равенство проверяет тест) в каждую редакцию; id редакции — тенант движка. В имени деплоймента хеш BPMN, поэтому перезапуск не деплоит его повторно. Редакция, созданная позже, деплоится при первом старте процесса.
+- Создание материала запускает процесс `mvpArticleCycle` после коммита транзакции: business key — id материала, переменные `articleId`, `authorId` (id членства автора) и `officeId`. Если движок недоступен, материал всё равно создаётся, без процесса; процесс запускается позже.
+
+Интеграционные тесты движка (`process/*IntegrationTest`) поднимают опубликованный образ `ghcr.io/digitilius/flowable-engine:0.1.0` через Testcontainers на случайных портах; без Docker они пропускаются.
 
 ## Импорт и экспорт
 

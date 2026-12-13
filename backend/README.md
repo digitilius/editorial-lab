@@ -40,6 +40,18 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Secret of the placeholder OAuth client, which has no roles |
 | `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key at startup) | HMAC key of signed file URLs (`/files/**`), at least 32 characters; set it outside local development, otherwise issued image and export links stop working after a restart |
 | `EDITORIAL_FILES_PUBLIC_BASE_URL` | empty (base URL of the request) | Absolute base URL of the core in signed file URLs, for example behind a reverse proxy |
+| `EDITORIAL_ENGINE_ENABLED` | `true` | Whether the core talks to flowable-engine; `false` runs it without processes |
+| `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Base URL of flowable-engine |
+| `EDITORIAL_ENGINE_USER` / `EDITORIAL_ENGINE_PASSWORD` | `app` / empty | REST account of the application in the engine (`ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` of the engine) |
+
+## Process engine
+
+The article cycle runs as a BPMN process in [flowable-engine](https://github.com/digitilius/flowable-engine) (step 1.7). The core talks to it over REST with Basic auth and short timeouts:
+
+- At startup the core deploys `src/main/resources/processes/first-slice.bpmn` (a copy of `docs/process/first-slice.bpmn`; a test keeps them equal) into every office; the office id is the engine tenant. The deployment name carries a hash of the BPMN, so a restart does not deploy it again. An office created later is deployed on its first process start.
+- Creating an article starts the process `mvpArticleCycle` after the transaction commits, with the article id as business key and the variables `articleId`, `authorId` (membership id of the author) and `officeId`. When the engine is down, the article is still created without a process; it is started later.
+
+The engine integration tests (`process/*IntegrationTest`) run the published image `ghcr.io/digitilius/flowable-engine:0.1.0` with Testcontainers on random ports; they are skipped when Docker is not available.
 
 ## Import and export
 

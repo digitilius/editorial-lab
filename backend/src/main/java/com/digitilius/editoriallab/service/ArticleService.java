@@ -16,6 +16,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
+import com.digitilius.editoriallab.process.ArticleProcessStarter;
 import io.jmix.core.DataManager;
 import io.jmix.core.Sort;
 import org.springframework.lang.Nullable;
@@ -45,6 +46,7 @@ public class ArticleService {
     private final ObjectMapper objectMapper;
     private final EventLog eventLog;
     private final MarkdownPasteConverter markdownPasteConverter;
+    private final ArticleProcessStarter articleProcessStarter;
 
     public ArticleService(DataManager dataManager,
                           CurrentUserService currentUserService,
@@ -52,7 +54,8 @@ public class ArticleService {
                           DocumentProcessor documentProcessor,
                           ObjectMapper objectMapper,
                           EventLog eventLog,
-                          MarkdownPasteConverter markdownPasteConverter) {
+                          MarkdownPasteConverter markdownPasteConverter,
+                          ArticleProcessStarter articleProcessStarter) {
         this.dataManager = dataManager;
         this.currentUserService = currentUserService;
         this.membershipService = membershipService;
@@ -60,6 +63,7 @@ public class ArticleService {
         this.objectMapper = objectMapper;
         this.eventLog = eventLog;
         this.markdownPasteConverter = markdownPasteConverter;
+        this.articleProcessStarter = articleProcessStarter;
     }
 
     /**
@@ -156,6 +160,8 @@ public class ArticleService {
                 null,
                 null,
                 eventPayload);
+        // The process starts after the commit; an engine failure never fails the creation.
+        articleProcessStarter.startAfterCommit(saved.getId());
         return saved;
     }
 
