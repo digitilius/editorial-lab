@@ -8,9 +8,9 @@ import java.util.Set;
 /**
  * Closed node and mark type lists from {@code document-schema.md}.
  */
-final class DocumentContract {
+public final class DocumentContract {
 
-    static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 1;
 
     static final String BLOCK_ID_PATTERN = "^b_[0-9a-z]{10}$";
 
