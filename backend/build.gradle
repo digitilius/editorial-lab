@@ -199,6 +199,12 @@ tasks.named('compileJava') {
     dependsOn 'openApiGenerate'
 }
 
+tasks.named('test') {
+    // Contract tests read the derived OpenAPI copy (see prepareOpenApiSpec).
+    dependsOn 'prepareOpenApiSpec'
+    systemProperty 'openapi.derived.spec', openApiDerivedFile.get().asFile.absolutePath
+}
+
 idea {
     module {
         excludeDirs.addAll(files '.jmix', 'node_modules', 'src/main/frontend/generated/', 'src/main/bundles')
