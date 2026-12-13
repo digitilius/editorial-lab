@@ -46,6 +46,26 @@ public final class ApiMapperSupport {
     }
 
     @Nullable
+    public static String serializeApiCheckTypes(
+            List<com.digitilius.editoriallab.api.generated.model.CheckType> checks) {
+        if (checks == null || checks.isEmpty()) {
+            return null;
+        }
+        return checks.stream()
+                .map(com.digitilius.editoriallab.api.generated.model.CheckType::getValue)
+                .collect(Collectors.joining(","));
+    }
+
+    public static void validateApiCheckTypes(
+            List<com.digitilius.editoriallab.api.generated.model.CheckType> checks) {
+        for (com.digitilius.editoriallab.api.generated.model.CheckType check : checks) {
+            if (CheckType.fromId(check.getValue()) == null) {
+                throw new IllegalArgumentException("Unknown check type: " + check.getValue());
+            }
+        }
+    }
+
+    @Nullable
     public static String serializeVariants(@Nullable List<String> variants) {
         if (variants == null || variants.isEmpty()) {
             return null;

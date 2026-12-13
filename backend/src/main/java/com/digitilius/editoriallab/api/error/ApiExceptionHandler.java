@@ -15,9 +15,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.util.List;
 
@@ -116,17 +120,57 @@ public class ApiExceptionHandler {
                 message));
     }
 
+    @ExceptionHandler(OperationNotImplementedException.class)
+    ResponseEntity<ProblemResponse> handleOperationNotImplemented(OperationNotImplementedException exception) {
+        // TODO(1.4.6): set code to ErrorCode.NOT_IMPLEMENTED when added to contract and openapi.yaml
+        String detail = "Operation \"" + exception.getOperationId() + "\" is not implemented";
+        return problem(HttpStatus.NOT_IMPLEMENTED, ProblemResponse.withoutCode(
+                HttpStatus.NOT_IMPLEMENTED.value(),
+                "Not Implemented",
+                detail));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ProblemResponse> handleMethodArgumentNotValid(MethodArgumentNotValidException exception) {
         String detail = exception.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .orElse("Request validation failed");
+        return validationProblem(detail);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ProblemResponse> handleHandlerMethodValidation(HandlerMethodValidationException exception) {
+        String detail = exception.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream())
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .findFirst()
+                .or(() -> exception.getCrossParameterValidationResults().stream()
+                        .map(MessageSourceResolvable::getDefaultMessage)
+                        .findFirst())
+                .orElse("Request validation failed");
+        return validationProblem(detail);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ProblemResponse> handleConstraintViolation(ConstraintViolationException exception) {
+        String detail = exception.getConstraintViolations().stream()
+                .findFirst()
+                .map(ApiExceptionHandler::formatConstraintViolation)
+                .orElse("Request validation failed");
+        return validationProblem(detail);
+    }
+
+    private static ResponseEntity<ProblemResponse> validationProblem(String detail) {
         return problem(HttpStatus.BAD_REQUEST, ProblemResponse.of(
                 ErrorCode.VALIDATION,
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 detail));
+    }
+
+    private static String formatConstraintViolation(ConstraintViolation<?> violation) {
+        return violation.getPropertyPath() + ": " + violation.getMessage();
     }
 
     private static ErrorCode toErrorCode(DocumentErrorCode code) {

@@ -216,6 +216,22 @@ class ApiV1IntegrationTest {
     }
 
     @Test
+    void unimplementedOfficeUsageReturns501ProblemJson() throws Exception {
+        String token = client.obtainAccessToken(editorUser.getUsername(), PASSWORD);
+
+        HttpResponse<String> response = client.get(
+                "/api/v1/offices/" + memberOffice.getId() + "/usage",
+                token);
+        assertThat(response.statusCode()).isEqualTo(501);
+        JsonNode problem = client.readProblem(response);
+        assertThat(problem.path("title").asString()).isEqualTo("Not Implemented");
+        assertThat(problem.path("detail").asString()).contains("getUsage");
+        assertThat(problem.path("code").isMissingNode() || problem.path("code").isNull()).isTrue();
+        assertThat(response.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(value -> assertThat(value).contains("application/problem+json"));
+    }
+
+    @Test
     void unauthenticatedRequestsReturnProblemJson() throws Exception {
         HttpResponse<String> response = client.get("/api/v1/me", null);
         assertThat(response.statusCode()).isEqualTo(401);

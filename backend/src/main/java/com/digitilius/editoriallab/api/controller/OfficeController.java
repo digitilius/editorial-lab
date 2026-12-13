@@ -1,0 +1,113 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.api.controller;
+
+import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
+import com.digitilius.editoriallab.api.generated.api.OfficeApi;
+import com.digitilius.editoriallab.api.generated.model.Dictionary;
+import com.digitilius.editoriallab.api.generated.model.DictionaryEntry;
+import com.digitilius.editoriallab.api.generated.model.EditorialMemory;
+import com.digitilius.editoriallab.api.generated.model.ModelConnection;
+import com.digitilius.editoriallab.api.generated.model.ModelConnectionPut;
+import com.digitilius.editoriallab.api.generated.model.OfficeSettings;
+import com.digitilius.editoriallab.api.generated.model.UsageSummary;
+import com.digitilius.editoriallab.api.service.DictionaryApiService;
+import com.digitilius.editoriallab.api.service.OfficeSettingsApiService;
+import com.digitilius.editoriallab.security.CurrentUserService;
+import org.springframework.lang.Nullable;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+public class OfficeController implements OfficeApi {
+
+    private final CurrentUserService currentUserService;
+    private final OfficeSettingsApiService officeSettingsApiService;
+    private final DictionaryApiService dictionaryApiService;
+
+    public OfficeController(CurrentUserService currentUserService,
+                            OfficeSettingsApiService officeSettingsApiService,
+                            DictionaryApiService dictionaryApiService) {
+        this.currentUserService = currentUserService;
+        this.officeSettingsApiService = officeSettingsApiService;
+        this.dictionaryApiService = dictionaryApiService;
+    }
+
+    @Override
+    public Dictionary createDictionary(UUID id, Dictionary dictionary) {
+        return dictionaryApiService.createDictionary(currentUserService.requireUserId(), id, dictionary);
+    }
+
+    @Override
+    public DictionaryEntry createEntry(UUID id, UUID d, DictionaryEntry dictionaryEntry) {
+        return dictionaryApiService.createEntry(currentUserService.requireUserId(), id, d, dictionaryEntry);
+    }
+
+    @Override
+    public void deleteDictionary(UUID id, UUID d) {
+        dictionaryApiService.deleteDictionary(currentUserService.requireUserId(), id, d);
+    }
+
+    @Override
+    public void deleteEntry(UUID id, UUID d, UUID e) {
+        dictionaryApiService.deleteEntry(currentUserService.requireUserId(), id, d, e);
+    }
+
+    @Override
+    public void deleteMemory(UUID id, UUID m) {
+        throw new OperationNotImplementedException("deleteMemory");
+    }
+
+    @Override
+    public ModelConnection getModelConnection(UUID id) {
+        throw new OperationNotImplementedException("getModelConnection");
+    }
+
+    @Override
+    public OfficeSettings getSettings(UUID id) {
+        return officeSettingsApiService.getSettings(currentUserService.requireUserId(), id);
+    }
+
+    @Override
+    public UsageSummary getUsage(UUID id, @Nullable String month) {
+        throw new OperationNotImplementedException("getUsage");
+    }
+
+    @Override
+    public List<Dictionary> listDictionaries(UUID id) {
+        return dictionaryApiService.listDictionaries(currentUserService.requireUserId(), id);
+    }
+
+    @Override
+    public List<DictionaryEntry> listEntries(UUID id, UUID d, @Nullable String q) {
+        return dictionaryApiService.listEntries(currentUserService.requireUserId(), id, d, q);
+    }
+
+    @Override
+    public List<EditorialMemory> listMemory(UUID id) {
+        throw new OperationNotImplementedException("listMemory");
+    }
+
+    @Override
+    public Dictionary patchDictionary(UUID id, UUID d, Dictionary dictionary) {
+        return dictionaryApiService.patchDictionary(currentUserService.requireUserId(), id, d, dictionary);
+    }
+
+    @Override
+    public DictionaryEntry patchEntry(UUID id, UUID d, UUID e, DictionaryEntry dictionaryEntry) {
+        return dictionaryApiService.patchEntry(currentUserService.requireUserId(), id, d, e, dictionaryEntry);
+    }
+
+    @Override
+    public ModelConnection putModelConnection(UUID id, ModelConnectionPut modelConnectionPut) {
+        throw new OperationNotImplementedException("putModelConnection");
+    }
+
+    @Override
+    public OfficeSettings putSettings(UUID id, OfficeSettings officeSettings) {
+        return officeSettingsApiService.putSettings(currentUserService.requireUserId(), id, officeSettings);
+    }
+}

@@ -3,12 +3,11 @@
 
 package com.digitilius.editoriallab.api.mapper;
 
-import com.digitilius.editoriallab.api.dto.MeDto;
-import com.digitilius.editoriallab.api.dto.MembershipDto;
-import com.digitilius.editoriallab.api.dto.OfficeRefDto;
+import com.digitilius.editoriallab.api.generated.model.Me;
+import com.digitilius.editoriallab.api.generated.model.Membership;
+import com.digitilius.editoriallab.api.generated.model.MembershipRole;
+import com.digitilius.editoriallab.api.generated.model.OfficeRef;
 import com.digitilius.editoriallab.entity.EditorialOffice;
-import com.digitilius.editoriallab.entity.Membership;
-import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.User;
 import org.springframework.stereotype.Component;
 
@@ -18,27 +17,33 @@ import java.util.UUID;
 @Component("editlab_MeMapper")
 public class MeMapper {
 
-    public MeDto toDto(User user, List<Membership> memberships) {
+    public Me toMe(User user, List<com.digitilius.editoriallab.entity.Membership> memberships) {
+        Me me = new Me();
+        me.setId(user.getId());
+        me.setUsername(user.getUsername());
+        me.setEmail(user.getEmail());
+        me.setFirstName(user.getFirstName());
+        me.setLastName(user.getLastName());
+        me.setMemberships(memberships.stream().map(this::toMembership).toList());
         UUID defaultOffice = user.getDefaultOffice() == null ? null : user.getDefaultOffice().getId();
-        return new MeDto(
-                user.getId(),
-                user.getUsername(),
-                user.getEmail(),
-                user.getFirstName(),
-                user.getLastName(),
-                memberships.stream().map(this::toMembershipDto).toList(),
-                defaultOffice);
+        me.setDefaultOffice(defaultOffice);
+        return me;
     }
 
-    private MembershipDto toMembershipDto(Membership membership) {
+    private Membership toMembership(com.digitilius.editoriallab.entity.Membership membership) {
         EditorialOffice office = membership.getOffice();
-        OfficeRefDto officeRef = new OfficeRefDto(office.getId(), office.getName(), office.getSlug());
-        MembershipRole role = membership.getRole();
-        String roleId = role == null ? null : role.getId();
-        return new MembershipDto(
-                membership.getId(),
-                officeRef,
-                roleId,
-                Boolean.TRUE.equals(membership.getActive()));
+        OfficeRef officeRef = new OfficeRef(office.getId(), office.getName());
+        officeRef.setSlug(office.getSlug());
+
+        Membership model = new Membership(membership.getId(), officeRef, toApiRole(membership.getRole()));
+        model.setActive(membership.getActive());
+        return model;
+    }
+
+    private static MembershipRole toApiRole(com.digitilius.editoriallab.entity.MembershipRole role) {
+        if (role == null || role.getId() == null) {
+            return null;
+        }
+        return MembershipRole.fromValue(role.getId());
     }
 }

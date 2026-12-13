@@ -33,4 +33,8 @@ public record ProblemResponse(
                                      List<ProblemFieldError> errors) {
         return new ProblemResponse(title, status, code, detail, null, null, errors);
     }
+
+    public static ProblemResponse withoutCode(int status, String title, String detail) {
+        return new ProblemResponse(title, status, null, detail, null, null, null);
+    }
 }

@@ -3,10 +3,10 @@
 
 package com.digitilius.editoriallab.api.service;
 
-import com.digitilius.editoriallab.api.dto.MeDto;
-import com.digitilius.editoriallab.api.dto.MePatchDto;
 import com.digitilius.editoriallab.api.error.ApiException;
 import com.digitilius.editoriallab.api.error.ErrorCode;
+import com.digitilius.editoriallab.api.generated.model.Me;
+import com.digitilius.editoriallab.api.generated.model.MePatch;
 import com.digitilius.editoriallab.api.mapper.MeMapper;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
@@ -42,41 +42,41 @@ public class MeApiService {
     }
 
     @Transactional(readOnly = true)
-    public MeDto getMe(UUID userId) {
+    public Me getMe(UUID userId) {
         User user = dataManager.load(User.class).id(userId).one();
         List<Membership> memberships = loadMemberships(userId);
-        return meMapper.toDto(user, memberships);
+        return meMapper.toMe(user, memberships);
     }
 
     @Transactional
-    public MeDto patchMe(UUID userId, MePatchDto patch) {
+    public Me patchMe(UUID userId, MePatch patch) {
         validatePatch(patch);
 
         User user = dataManager.load(User.class).id(userId).one();
 
-        if (patch.firstName() != null) {
-            user.setFirstName(patch.firstName());
+        if (patch.getFirstName() != null) {
+            user.setFirstName(patch.getFirstName());
         }
-        if (patch.lastName() != null) {
-            user.setLastName(patch.lastName());
+        if (patch.getLastName() != null) {
+            user.setLastName(patch.getLastName());
         }
-        if (patch.newPassword() != null) {
-            if (!passwordEncoder.matches(patch.currentPassword(), user.getPassword())) {
+        if (patch.getNewPassword() != null) {
+            if (!passwordEncoder.matches(patch.getCurrentPassword(), user.getPassword())) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, "Current password is incorrect");
             }
-            user.setPassword(passwordEncoder.encode(patch.newPassword()));
+            user.setPassword(passwordEncoder.encode(patch.getNewPassword()));
         }
-        if (patch.defaultOffice() != null) {
-            if (!membershipService.isActiveMember(userId, patch.defaultOffice())) {
+        if (patch.getDefaultOffice() != null) {
+            if (!membershipService.isActiveMember(userId, patch.getDefaultOffice())) {
                 throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.NO_MEMBERSHIP,
                         "Default office requires an active membership");
             }
-            EditorialOffice office = dataManager.load(EditorialOffice.class).id(patch.defaultOffice()).one();
+            EditorialOffice office = dataManager.load(EditorialOffice.class).id(patch.getDefaultOffice()).one();
             user.setDefaultOffice(office);
         }
 
         user = dataManager.save(user);
-        return meMapper.toDto(user, loadMemberships(userId));
+        return meMapper.toMe(user, loadMemberships(userId));
     }
 
     private List<Membership> loadMemberships(UUID userId) {
@@ -88,14 +88,14 @@ public class MeApiService {
                 .list();
     }
 
-    private void validatePatch(MePatchDto patch) {
-        boolean hasNewPassword = patch.newPassword() != null;
-        boolean hasCurrentPassword = patch.currentPassword() != null;
+    private void validatePatch(MePatch patch) {
+        boolean hasNewPassword = patch.getNewPassword() != null;
+        boolean hasCurrentPassword = patch.getCurrentPassword() != null;
         if (hasNewPassword != hasCurrentPassword) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION,
                     "currentPassword and newPassword must be provided together");
         }
-        if (hasNewPassword && patch.newPassword().length() < MIN_PASSWORD_LENGTH) {
+        if (hasNewPassword && patch.getNewPassword().length() < MIN_PASSWORD_LENGTH) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION,
                     "newPassword must be at least " + MIN_PASSWORD_LENGTH + " characters");
         }

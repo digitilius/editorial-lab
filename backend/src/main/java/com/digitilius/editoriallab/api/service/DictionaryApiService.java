@@ -3,16 +3,14 @@
 
 package com.digitilius.editoriallab.api.service;
 
-import com.digitilius.editoriallab.api.dto.DictionaryDto;
-import com.digitilius.editoriallab.api.dto.DictionaryEntryDto;
 import com.digitilius.editoriallab.api.error.ApiException;
 import com.digitilius.editoriallab.api.error.ErrorCode;
+import com.digitilius.editoriallab.api.generated.model.Dictionary;
+import com.digitilius.editoriallab.api.generated.model.DictionaryEntry;
+import com.digitilius.editoriallab.api.generated.model.DictionaryKind;
+import com.digitilius.editoriallab.api.generated.model.FindingSeverity;
 import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
-import com.digitilius.editoriallab.entity.Dictionary;
-import com.digitilius.editoriallab.entity.DictionaryEntry;
-import com.digitilius.editoriallab.entity.DictionaryKind;
 import com.digitilius.editoriallab.entity.EditorialOffice;
-import com.digitilius.editoriallab.entity.FindingSeverity;
 import io.jmix.core.DataManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
@@ -34,64 +32,61 @@ public class DictionaryApiService {
     }
 
     @Transactional(readOnly = true)
-    public List<DictionaryDto> listDictionaries(UUID userId, UUID officeId) {
+    public List<Dictionary> listDictionaries(UUID userId, UUID officeId) {
         officeAccessService.requireActiveMembership(userId, officeId);
-        return dataManager.load(Dictionary.class)
+        return dataManager.load(com.digitilius.editoriallab.entity.Dictionary.class)
                 .query("select d from editlab_Dictionary d where d.office.id = :officeId order by d.name")
                 .parameter("officeId", officeId)
                 .list()
                 .stream()
-                .map(this::toDictionaryDto)
+                .map(this::toDictionary)
                 .toList();
     }
 
     @Transactional
-    public DictionaryDto createDictionary(UUID userId, UUID officeId, DictionaryDto body) {
+    public Dictionary createDictionary(UUID userId, UUID officeId, Dictionary body) {
         officeAccessService.requireEditor(userId, officeId);
         validateDictionaryBody(body, true);
 
         EditorialOffice office = dataManager.load(EditorialOffice.class).id(officeId).one();
-        Dictionary dictionary = dataManager.create(Dictionary.class);
+        com.digitilius.editoriallab.entity.Dictionary dictionary =
+                dataManager.create(com.digitilius.editoriallab.entity.Dictionary.class);
         dictionary.setOffice(office);
-        dictionary.setKind(DictionaryKind.fromId(body.kind()));
-        dictionary.setName(body.name());
+        dictionary.setKind(toEntityKind(body.getKind()));
+        dictionary.setName(body.getName());
         dictionary.setIsDefault(false);
         dictionary = dataManager.save(dictionary);
-        return toDictionaryDto(dictionary);
+        return toDictionary(dictionary);
     }
 
     @Transactional
-    public DictionaryDto patchDictionary(UUID userId, UUID officeId, UUID dictionaryId, DictionaryDto body) {
+    public Dictionary patchDictionary(UUID userId, UUID officeId, UUID dictionaryId, Dictionary body) {
         officeAccessService.requireEditor(userId, officeId);
-        Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
-        if (body.kind() != null) {
-            DictionaryKind kind = DictionaryKind.fromId(body.kind());
-            if (kind == null) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, "Unknown dictionary kind");
-            }
-            dictionary.setKind(kind);
+        com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
+        if (body.getKind() != null) {
+            dictionary.setKind(toEntityKind(body.getKind()));
         }
-        if (body.name() != null) {
-            dictionary.setName(body.name());
+        if (body.getName() != null) {
+            dictionary.setName(body.getName());
         }
         dictionary = dataManager.save(dictionary);
-        return toDictionaryDto(dictionary);
+        return toDictionary(dictionary);
     }
 
     @Transactional
     public void deleteDictionary(UUID userId, UUID officeId, UUID dictionaryId) {
         officeAccessService.requireEditor(userId, officeId);
-        Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
         dataManager.remove(dictionary);
     }
 
     @Transactional(readOnly = true)
-    public List<DictionaryEntryDto> listEntries(UUID userId, UUID officeId, UUID dictionaryId,
-                                                @Nullable String query) {
+    public List<DictionaryEntry> listEntries(UUID userId, UUID officeId, UUID dictionaryId,
+                                             @Nullable String query) {
         officeAccessService.requireActiveMembership(userId, officeId);
         requireDictionaryInOffice(dictionaryId, officeId);
 
-        var loadContext = dataManager.load(DictionaryEntry.class)
+        var loadContext = dataManager.load(com.digitilius.editoriallab.entity.DictionaryEntry.class)
                 .query("select e from editlab_DictionaryEntry e "
                         + "where e.dictionary.id = :dictionaryId "
                         + (hasQuery(query) ? "and lower(e.term) like lower(:query) " : "")
@@ -100,55 +95,63 @@ public class DictionaryApiService {
         if (hasQuery(query)) {
             loadContext.parameter("query", "%" + query.trim() + "%");
         }
-        return loadContext.list().stream().map(this::toEntryDto).toList();
+        return loadContext.list().stream().map(this::toEntry).toList();
     }
 
     @Transactional
-    public DictionaryEntryDto createEntry(UUID userId, UUID officeId, UUID dictionaryId, DictionaryEntryDto body) {
+    public DictionaryEntry createEntry(UUID userId, UUID officeId, UUID dictionaryId, DictionaryEntry body) {
         officeAccessService.requireEditor(userId, officeId);
-        Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
         validateEntryBody(body, true);
 
-        DictionaryEntry entry = dataManager.create(DictionaryEntry.class);
+        com.digitilius.editoriallab.entity.DictionaryEntry entry =
+                dataManager.create(com.digitilius.editoriallab.entity.DictionaryEntry.class);
         entry.setDictionary(dictionary);
         entry.setOffice(dictionary.getOffice());
         applyEntryBody(entry, body);
         entry = dataManager.save(entry);
-        return toEntryDto(entry);
+        return toEntry(entry);
     }
 
     @Transactional
-    public DictionaryEntryDto patchEntry(UUID userId, UUID officeId, UUID dictionaryId, UUID entryId,
-                                         DictionaryEntryDto body) {
+    public DictionaryEntry patchEntry(UUID userId, UUID officeId, UUID dictionaryId, UUID entryId,
+                                      DictionaryEntry body) {
         officeAccessService.requireEditor(userId, officeId);
-        Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
-        DictionaryEntry entry = requireEntryInDictionary(entryId, dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.DictionaryEntry entry =
+                requireEntryInDictionary(entryId, dictionaryId, officeId);
         applyEntryBody(entry, body);
         entry.setOffice(dictionary.getOffice());
         entry = dataManager.save(entry);
-        return toEntryDto(entry);
+        return toEntry(entry);
     }
 
     @Transactional
     public void deleteEntry(UUID userId, UUID officeId, UUID dictionaryId, UUID entryId) {
         officeAccessService.requireEditor(userId, officeId);
         requireDictionaryInOffice(dictionaryId, officeId);
-        DictionaryEntry entry = requireEntryInDictionary(entryId, dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.DictionaryEntry entry =
+                requireEntryInDictionary(entryId, dictionaryId, officeId);
         dataManager.remove(entry);
     }
 
-    private Dictionary requireDictionaryInOffice(UUID dictionaryId, UUID officeId) {
-        Dictionary dictionary = dataManager.load(Dictionary.class).id(dictionaryId).optional()
-                .orElseThrow(() -> notFound("Dictionary not found"));
+    private com.digitilius.editoriallab.entity.Dictionary requireDictionaryInOffice(UUID dictionaryId,
+                                                                                     UUID officeId) {
+        com.digitilius.editoriallab.entity.Dictionary dictionary =
+                dataManager.load(com.digitilius.editoriallab.entity.Dictionary.class).id(dictionaryId).optional()
+                        .orElseThrow(() -> notFound("Dictionary not found"));
         if (dictionary.getOffice() == null || !officeId.equals(dictionary.getOffice().getId())) {
             throw notFound("Dictionary not found");
         }
         return dictionary;
     }
 
-    private DictionaryEntry requireEntryInDictionary(UUID entryId, UUID dictionaryId, UUID officeId) {
-        DictionaryEntry entry = dataManager.load(DictionaryEntry.class).id(entryId).optional()
-                .orElseThrow(() -> notFound("Dictionary entry not found"));
+    private com.digitilius.editoriallab.entity.DictionaryEntry requireEntryInDictionary(UUID entryId,
+                                                                                         UUID dictionaryId,
+                                                                                         UUID officeId) {
+        com.digitilius.editoriallab.entity.DictionaryEntry entry =
+                dataManager.load(com.digitilius.editoriallab.entity.DictionaryEntry.class).id(entryId).optional()
+                        .orElseThrow(() -> notFound("Dictionary entry not found"));
         if (entry.getDictionary() == null || !dictionaryId.equals(entry.getDictionary().getId())) {
             throw notFound("Dictionary entry not found");
         }
@@ -158,61 +161,76 @@ public class DictionaryApiService {
         return entry;
     }
 
-    private void validateDictionaryBody(DictionaryDto body, boolean create) {
-        if (body.kind() == null || DictionaryKind.fromId(body.kind()) == null) {
+    private void validateDictionaryBody(Dictionary body, boolean create) {
+        if (body.getKind() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, "kind is required");
         }
-        if (create && (body.name() == null || body.name().isBlank())) {
+        if (toEntityKind(body.getKind()) == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, "kind is required");
+        }
+        if (create && (body.getName() == null || body.getName().isBlank())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, "name is required");
         }
     }
 
-    private void validateEntryBody(DictionaryEntryDto body, boolean create) {
-        if (create && (body.term() == null || body.term().isBlank())) {
+    private void validateEntryBody(DictionaryEntry body, boolean create) {
+        if (create && (body.getTerm() == null || body.getTerm().isBlank())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, "term is required");
         }
     }
 
-    private void applyEntryBody(DictionaryEntry entry, DictionaryEntryDto body) {
-        if (body.term() != null) {
-            entry.setTerm(body.term());
+    private void applyEntryBody(com.digitilius.editoriallab.entity.DictionaryEntry entry, DictionaryEntry body) {
+        if (body.getTerm() != null) {
+            entry.setTerm(body.getTerm());
         }
-        if (body.variants() != null) {
-            entry.setVariants(ApiMapperSupport.serializeVariants(body.variants()));
+        if (body.getVariants() != null) {
+            entry.setVariants(ApiMapperSupport.serializeVariants(body.getVariants()));
         }
-        if (body.preferred() != null) {
-            entry.setPreferred(body.preferred());
+        if (body.getPreferred() != null) {
+            entry.setPreferred(body.getPreferred());
         }
-        if (body.rule() != null) {
-            entry.setRule(body.rule());
+        if (body.getRule() != null) {
+            entry.setRule(body.getRule());
         }
-        if (body.severity() != null) {
+        if (body.getSeverity() != null) {
             try {
-                FindingSeverity severity = ApiMapperSupport.severityFromApi(body.severity());
-                entry.setSeverity(severity);
+                entry.setSeverity(ApiMapperSupport.severityFromApi(body.getSeverity().getValue()));
             } catch (IllegalArgumentException exception) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, exception.getMessage());
             }
         }
     }
 
-    private DictionaryDto toDictionaryDto(Dictionary dictionary) {
-        DictionaryKind kind = dictionary.getKind();
-        return new DictionaryDto(
-                dictionary.getId(),
-                kind == null ? null : kind.getId(),
-                dictionary.getName(),
-                dictionary.getIsDefault());
+    private Dictionary toDictionary(com.digitilius.editoriallab.entity.Dictionary dictionary) {
+        Dictionary model = new Dictionary();
+        model.setId(dictionary.getId());
+        com.digitilius.editoriallab.entity.DictionaryKind kind = dictionary.getKind();
+        if (kind != null) {
+            model.setKind(DictionaryKind.fromValue(kind.getId()));
+        }
+        model.setName(dictionary.getName());
+        model.setIsDefault(dictionary.getIsDefault());
+        return model;
     }
 
-    private DictionaryEntryDto toEntryDto(DictionaryEntry entry) {
-        return new DictionaryEntryDto(
-                entry.getId(),
-                entry.getTerm(),
-                ApiMapperSupport.parseVariants(entry.getVariants()),
-                entry.getPreferred(),
-                entry.getRule(),
-                ApiMapperSupport.severityToApi(entry.getSeverity()));
+    private DictionaryEntry toEntry(com.digitilius.editoriallab.entity.DictionaryEntry entry) {
+        DictionaryEntry model = new DictionaryEntry(entry.getTerm());
+        model.setId(entry.getId());
+        model.setVariants(ApiMapperSupport.parseVariants(entry.getVariants()));
+        model.setPreferred(entry.getPreferred());
+        model.setRule(entry.getRule());
+        String severity = ApiMapperSupport.severityToApi(entry.getSeverity());
+        if (severity != null) {
+            model.setSeverity(FindingSeverity.fromValue(severity));
+        }
+        return model;
+    }
+
+    private static com.digitilius.editoriallab.entity.DictionaryKind toEntityKind(DictionaryKind kind) {
+        if (kind == null) {
+            return null;
+        }
+        return com.digitilius.editoriallab.entity.DictionaryKind.fromId(kind.getValue());
     }
 
     private static boolean hasQuery(@Nullable String query) {
