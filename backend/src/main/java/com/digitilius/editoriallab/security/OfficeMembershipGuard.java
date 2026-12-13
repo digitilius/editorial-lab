@@ -44,4 +44,15 @@ public class OfficeMembershipGuard {
         }
         return membershipService.isActiveMember(user.getId(), office.getId());
     }
+
+    /**
+     * Returns {@code true} if the given user record is the current user's own record.
+     */
+    public boolean isCurrentUser(@Nullable User user) {
+        if (user == null || user.getId() == null) {
+            return false;
+        }
+        UserDetails userDetails = currentAuthentication.getUser();
+        return userDetails instanceof User current && user.getId().equals(current.getId());
+    }
 }

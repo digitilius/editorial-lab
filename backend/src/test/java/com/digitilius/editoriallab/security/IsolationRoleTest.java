@@ -179,6 +179,25 @@ public class IsolationRoleTest {
                 .doesNotContain(dataB.dictionary().getId());
     }
 
+    @Test
+    void memberUpdatesOnlyOwnUserRecord() {
+        User ownCopy = loadUserAs(userOnlyA, userOnlyA);
+        ownCopy.setFirstName("Own");
+        User saved = systemAuthenticator.withUser(userOnlyA.getUsername(), () -> dataManager.save(ownCopy));
+        assertThat(saved.getFirstName()).isEqualTo("Own");
+        // Keep the current version for the cleanup, which removes the user.
+        users.replaceAll(user -> user.getId().equals(saved.getId()) ? saved : user);
+
+        User foreignCopy = loadUserAs(userOnlyA, userBoth);
+        foreignCopy.setFirstName("Foreign");
+        assertThatThrownBy(() -> systemAuthenticator.withUser(userOnlyA.getUsername(),
+                () -> dataManager.save(foreignCopy)))
+                .isInstanceOf(AccessDeniedException.class);
+
+        User stored = dataManager.load(User.class).id(userBoth.getId()).one();
+        assertThat(stored.getFirstName()).isNull();
+    }
+
     @AfterEach
     void tearDown() {
         roleAssignments.forEach(this::remove);
@@ -271,6 +290,11 @@ public class IsolationRoleTest {
         return loadAllAs(user.getUsername(), entityClass).stream()
                 .map(entity -> officeExtractor.apply(entity).getId())
                 .toList();
+    }
+
+    private User loadUserAs(User actor, User target) {
+        return systemAuthenticator.withUser(actor.getUsername(),
+                () -> dataManager.load(User.class).id(target.getId()).one());
     }
 
     private void remove(Object entity) {

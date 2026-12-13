@@ -9,6 +9,7 @@ import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.User;
 import io.jmix.security.model.RowLevelBiPredicate;
 import io.jmix.security.model.RowLevelPolicyAction;
 import io.jmix.security.role.annotation.JpqlRowLevelPolicy;
@@ -27,6 +28,9 @@ import org.springframework.context.ApplicationContext;
  * Write access (create, update, delete) cannot be expressed as a JPQL policy in Jmix 3, so it is
  * restricted by in-memory predicates that check the current user's active membership in the office
  * of the entity.
+ * <p>
+ * {@code User} is not office-bound, so it gets a separate self-only write rule: a user restricted by
+ * this role can update or delete only their own user record.
  */
 @RowLevelRole(name = "Isolation", code = IsolationRole.CODE)
 public interface IsolationRole {
@@ -123,5 +127,16 @@ public interface IsolationRole {
     default RowLevelBiPredicate<ArticleProfile, ApplicationContext> articleProfileWrite() {
         return (profile, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(profile.getOffice());
+    }
+
+    /**
+     * Lets a restricted user change only their own record, which is what {@code PATCH /me} needs.
+     * The {@code member} resource role grants UPDATE on {@code User}; this policy narrows it.
+     */
+    @PredicateRowLevelPolicy(entityClass = User.class,
+            actions = {RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<User, ApplicationContext> userSelfWrite() {
+        return (user, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .isCurrentUser(user);
     }
 }

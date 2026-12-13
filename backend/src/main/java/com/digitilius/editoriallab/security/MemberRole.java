@@ -19,9 +19,10 @@ import io.jmix.security.role.annotation.ResourceRole;
  * Member role for the API: read access to the offices the user belongs to, their dictionaries and
  * the user's own profile.
  * <p>
- * The office scoping itself is provided by the {@code isolation} row-level role. Profile scoping
- * (a member sees only their own user record) is left to the API layer because {@code User} is not
- * an office-bound entity.
+ * The office scoping itself is provided by the {@code isolation} row-level role. The same role
+ * narrows UPDATE on {@code User} to the user's own record, so {@code PATCH /me} works while other
+ * users cannot be changed. Reading user records is not restricted by the role and is scoped by the
+ * API layer.
  */
 @ResourceRole(name = "Member", code = MemberRole.CODE, scope = SecurityScope.API)
 public interface MemberRole {
