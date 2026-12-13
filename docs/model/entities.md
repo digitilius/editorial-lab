@@ -273,7 +273,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 ### Integer (порядок важен)
 | Enum | Значения (id) | MVP |
 |---|---|---|
-| ArticleState | ASSIGNMENT 10, DRAFT 20, REVIEW 30, MEANING_CLOSED 40, VERIFIED 50, AGREED 60, READY_TO_RELEASE 70, PUBLISHED 80, CORRECTED 90, REJECTED 100 | все, кроме VERIFIED, AGREED, CORRECTED |
+| ArticleState | ASSIGNMENT 10, DRAFT 20, REVIEW 30, MEANING_CLOSED 40, VERIFIED 50, AGREED 60, READY_TO_RELEASE 70, PUBLISHED 80, CORRECTED 90, REJECTED 100 | все, кроме VERIFIED, AGREED, CORRECTED; эти три в MVP в API не отдаются (в `openapi.yaml` их нет), попадание в API — явная ошибка, не отображение (решено 2026-12-13) |
 | CheckRunStatus | QUEUED 10, RUNNING 20, DONE 30, FAILED 40, OUTDATED 50 | да |
 | CheckJobStatus | PENDING 10, LOCKED 20, DONE 30, FAILED 40 | да |
 | FindingStatus | OPEN 10, IN_PROGRESS 20, ACCEPTED 30, REJECTED 40, WITHDRAWN 50, OUTDATED 60 | да |
