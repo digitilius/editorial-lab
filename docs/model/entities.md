@@ -208,7 +208,7 @@ user, article, kind, text, read.
 article, sourceKind (docx / paste), file, converter (pandoc / docx4j), status, warnings (jsonb), resultVersion.
 
 ### Экспорт (Export) [MVP]
-version, format (docx / md), file, createdBy.
+version, format (docx / md), file, createdBy. В коде (шаг 1.3): `version` → `textVersion`, `createdBy` → `createdByMembership`, чтобы не путать со штатными полями `version` (оптимистическая блокировка) и `createdBy` (аудит); у `Media`, `Import`, `Export` своя `office` для row-level изоляции. `Import.article` необязателен: импорт создаётся до материала.
 
 ## 8. Модели и деньги
 
@@ -308,6 +308,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 | ImportFormat | docx, paste | да |
 | Converter | pandoc, docx4j | да |
 | ExportFormat | docx, md | да |
+| MediaKind | image | да |
 | ConnectionKind | chat, embedding | да |
 | SourceDocumentKind | url, file, note, transcript | да |
 | PromptPurpose | check, writer, chat | да |

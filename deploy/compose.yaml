@@ -42,7 +42,10 @@ services:
       EDITORIAL_BOOTSTRAP_CLIENT_SECRET: ${EDITORIAL_BOOTSTRAP_CLIENT_SECRET:-dev-only-change-me}
       EDITORIAL_SEED_ANNA_PASSWORD: ${EDITORIAL_SEED_ANNA_PASSWORD:-anna-dev-password}
       EDITORIAL_SEED_MASHA_PASSWORD: ${EDITORIAL_SEED_MASHA_PASSWORD:-masha-dev-password}
+      EDITORIAL_FILE_STORAGE_DIR: /app/files
       SERVER_PORT: "8090"
+    volumes:
+      - app-files:/app/files
     ports:
       - "127.0.0.1:${EDITORIAL_APP_PORT:-8090}:8090"
     healthcheck:
@@ -96,4 +99,5 @@ services:
 
 volumes:
   app-pgdata:
+  app-files:
   engine-pgdata:

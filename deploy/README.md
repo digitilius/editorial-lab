@@ -22,7 +22,9 @@ curl http://127.0.0.1:8086/actuator/health   # the engine, the same answer
 
 Open <http://127.0.0.1:8090> and log in as `admin` / `admin` (a development-only seed user).
 
-Stop the stack with `docker compose down`; add `-v` to delete the data volumes (`app-pgdata`, `engine-pgdata`).
+Stop the stack with `docker compose down`; add `-v` to delete the data volumes (`app-pgdata`, `app-files`, `engine-pgdata`).
+
+Uploaded and generated files (import, media, export) are stored in the `app-files` Docker volume, mounted at `/app/files` in the application container.
 
 ## Services and ports
 
