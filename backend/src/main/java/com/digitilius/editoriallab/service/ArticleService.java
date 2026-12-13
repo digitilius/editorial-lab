@@ -1,0 +1,197 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.service;
+
+import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.document.DocumentProcessor;
+import com.digitilius.editoriallab.document.NormalizedDocument;
+import com.digitilius.editoriallab.document.PastePlainTextConverter;
+import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleSource;
+import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.MembershipRole;
+import io.jmix.core.DataManager;
+import io.jmix.core.Sort;
+import org.springframework.lang.Nullable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service("editlab_ArticleService")
+public class ArticleService {
+
+    private static final int MAX_PAGE_SIZE = 200;
+
+    private final DataManager dataManager;
+    private final CurrentUserService currentUserService;
+    private final MembershipService membershipService;
+    private final DocumentProcessor documentProcessor;
+    private final ObjectMapper objectMapper;
+
+    public ArticleService(DataManager dataManager,
+                          CurrentUserService currentUserService,
+                          MembershipService membershipService,
+                          DocumentProcessor documentProcessor,
+                          ObjectMapper objectMapper) {
+        this.dataManager = dataManager;
+        this.currentUserService = currentUserService;
+        this.membershipService = membershipService;
+        this.documentProcessor = documentProcessor;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Creates a draft article in the given office for the current user. Initial {@code workingDraftDirty}
+     * is {@code true} when the initial document has text (paste with content); empty paste and writer
+     * start with {@code false} because nothing is pending commit yet.
+     */
+    @Transactional
+    public Article create(UUID officeId,
+                          String title,
+                          ArticleSource source,
+                          @Nullable String requirementsText,
+                          @Nullable LocalDate deadline,
+                          @Nullable String text) {
+        UUID userId = currentUserService.requireUserId();
+        Membership membership = requireActiveMembership(userId, officeId);
+
+        if (source == ArticleSource.UPLOAD) {
+            throw new IllegalArgumentException(
+                    "Article source upload is not supported until step 1.6 (importId)");
+        }
+
+        EditorialOffice office = dataManager.load(EditorialOffice.class).id(officeId).one();
+        String rawDocumentJson = initialDocumentJson(source, text);
+        NormalizedDocument normalized = documentProcessor.normalize(rawDocumentJson);
+        boolean hasText = normalized.plainText() != null && !normalized.plainText().isEmpty();
+
+        Article article = dataManager.create(Article.class);
+        article.setOffice(office);
+        article.setTitle(title);
+        article.setState(ArticleState.DRAFT);
+        article.setAuthor(membership);
+        article.setCurrentAssignee(membership);
+        article.setRequirementsText(requirementsText);
+        article.setDeadline(deadline);
+        article.setSource(source);
+        article.setWorkingDraft(normalized.json());
+        article.setDraftRevision(0);
+        article.setWorkingDraftDirty(source == ArticleSource.PASTE && hasText);
+
+        return dataManager.save(article);
+    }
+
+    @Transactional
+    public Article patch(UUID articleId, ArticlePatchCommand command) {
+        Article article = dataManager.load(Article.class).id(articleId).optional()
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+        requirePatchAccess(article);
+
+        command.title().ifPresent(article::setTitle);
+        command.requirementsText().ifPresent(article::setRequirementsText);
+        if (command.clearDeadline()) {
+            article.setDeadline(null);
+        } else {
+            command.deadline().ifPresent(article::setDeadline);
+        }
+        return dataManager.save(article);
+    }
+
+    @Transactional(readOnly = true)
+    public ArticleListPage list(@Nullable UUID officeId,
+                                @Nullable ArticleState state,
+                                int page,
+                                int size) {
+        int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int firstResult = Math.max(page, 0) * pageSize;
+
+        StringBuilder jpql = new StringBuilder("select a from editlab_Article a where 1=1");
+        Map<String, Object> params = new HashMap<>();
+        if (officeId != null) {
+            jpql.append(" and a.office.id = :officeId");
+            params.put("officeId", officeId);
+        }
+        if (state != null) {
+            jpql.append(" and a.state = :state");
+            params.put("state", state.getId());
+        }
+
+        var loader = dataManager.load(Article.class)
+                .query(jpql.toString())
+                .sort(Sort.by(Sort.Direction.DESC, "createdDate"))
+                .firstResult(firstResult)
+                .maxResults(pageSize);
+        params.forEach(loader::parameter);
+
+        List<Article> items = loader.list();
+        long total = countArticles(officeId, state);
+        return new ArticleListPage(items, total);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Article> get(UUID articleId) {
+        return dataManager.load(Article.class).id(articleId).optional();
+    }
+
+    private long countArticles(@Nullable UUID officeId, @Nullable ArticleState state) {
+        StringBuilder jpql = new StringBuilder("select count(a) from editlab_Article a where 1=1");
+        Map<String, Object> params = new HashMap<>();
+        if (officeId != null) {
+            jpql.append(" and a.office.id = :officeId");
+            params.put("officeId", officeId);
+        }
+        if (state != null) {
+            jpql.append(" and a.state = :state");
+            params.put("state", state.getId());
+        }
+        var loader = dataManager.loadValue(jpql.toString(), Long.class);
+        params.forEach(loader::parameter);
+        Long count = loader.one();
+        return count == null ? 0L : count;
+    }
+
+    private Membership requireActiveMembership(UUID userId, UUID officeId) {
+        return dataManager.load(Membership.class)
+                .query("select m from editlab_Membership m "
+                        + "where m.user.id = :userId and m.office.id = :officeId and m.active = true")
+                .parameter("userId", userId)
+                .parameter("officeId", officeId)
+                .optional()
+                .orElseThrow(() -> new AccessDeniedException("User is not an active member of the office"));
+    }
+
+    private void requirePatchAccess(Article article) {
+        UUID userId = currentUserService.requireUserId();
+        UUID officeId = article.getOffice().getId();
+        MembershipRole role = membershipService.findRole(userId, officeId).orElse(null);
+        if (role == MembershipRole.EDITOR) {
+            return;
+        }
+        Membership author = article.getAuthor();
+        if (author != null && author.getUser() != null && userId.equals(author.getUser().getId())) {
+            return;
+        }
+        throw new AccessDeniedException("User is not allowed to update this article");
+    }
+
+    private String initialDocumentJson(ArticleSource source, @Nullable String text) {
+        return switch (source) {
+            case PASTE -> PastePlainTextConverter.fromPlainText(objectMapper, text == null ? "" : text);
+            case WRITER -> PastePlainTextConverter.emptyDocumentJson(objectMapper);
+            case UPLOAD -> throw new IllegalArgumentException(
+                    "Article source upload is not supported until step 1.6 (importId)");
+            default -> throw new IllegalArgumentException("Unsupported article source: " + source.getId());
+        };
+    }
+}

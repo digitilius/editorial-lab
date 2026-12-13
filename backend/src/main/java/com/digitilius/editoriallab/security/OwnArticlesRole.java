@@ -1,0 +1,95 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.security;
+
+import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.TextVersion;
+import io.jmix.security.model.RowLevelBiPredicate;
+import io.jmix.security.model.RowLevelPolicyAction;
+import io.jmix.security.role.annotation.JpqlRowLevelPolicy;
+import io.jmix.security.role.annotation.PredicateRowLevelPolicy;
+import io.jmix.security.role.annotation.RowLevelRole;
+import org.springframework.context.ApplicationContext;
+
+/**
+ * Row-level role that limits articles and related rows to office editors and the author or current
+ * assignee of each article. Combined with {@link IsolationRole} through AND by Jmix.
+ */
+@RowLevelRole(name = "Own articles", code = OwnArticlesRole.CODE)
+public interface OwnArticlesRole {
+
+    String CODE = "own-articles";
+
+    String EDITOR_EXISTS =
+            "exists (select 1 from editlab_Membership own_editor_m "
+                    + "where own_editor_m.office = {E}.office "
+                    + "and own_editor_m.user.id = :current_user_id "
+                    + "and own_editor_m.active = true "
+                    + "and own_editor_m.role = 'editor')";
+
+    String AUTHOR_EXISTS =
+            "exists (select 1 from editlab_Membership own_author_m "
+                    + "where own_author_m = {E}.author "
+                    + "and own_author_m.user.id = :current_user_id "
+                    + "and own_author_m.active = true)";
+
+    String ASSIGNEE_EXISTS =
+            "exists (select 1 from editlab_Membership own_assignee_m "
+                    + "where own_assignee_m = {E}.currentAssignee "
+                    + "and own_assignee_m.user.id = :current_user_id "
+                    + "and own_assignee_m.active = true)";
+
+    String ARTICLE_READ_WHERE = "(" + EDITOR_EXISTS + " or " + AUTHOR_EXISTS + " or " + ASSIGNEE_EXISTS + ")";
+
+    String TEXT_VERSION_READ_WHERE =
+            "exists (select 1 from editlab_Article own_art "
+                    + "where own_art = {E}.article "
+                    + "and (exists (select 1 from editlab_Membership own_editor_m "
+                    + "where own_editor_m.office = own_art.office "
+                    + "and own_editor_m.user.id = :current_user_id "
+                    + "and own_editor_m.active = true "
+                    + "and own_editor_m.role = 'editor') "
+                    + "or exists (select 1 from editlab_Membership own_author_m "
+                    + "where own_author_m = own_art.author "
+                    + "and own_author_m.user.id = :current_user_id "
+                    + "and own_author_m.active = true) "
+                    + "or exists (select 1 from editlab_Membership own_assignee_m "
+                    + "where own_assignee_m = own_art.currentAssignee "
+                    + "and own_assignee_m.user.id = :current_user_id "
+                    + "and own_assignee_m.active = true)))";
+
+    @JpqlRowLevelPolicy(entityClass = Article.class, where = ARTICLE_READ_WHERE)
+    void articleRead();
+
+    @JpqlRowLevelPolicy(entityClass = TextVersion.class, where = TEXT_VERSION_READ_WHERE)
+    void textVersionRead();
+
+    @PredicateRowLevelPolicy(entityClass = Article.class,
+            actions = {RowLevelPolicyAction.CREATE})
+    default RowLevelBiPredicate<Article, ApplicationContext> articleCreate() {
+        return (article, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
+                .canCreateArticle(article);
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Article.class,
+            actions = {RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Article, ApplicationContext> articleUpdateDelete() {
+        return (article, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
+                .canAccessArticle(article);
+    }
+
+    @PredicateRowLevelPolicy(entityClass = TextVersion.class,
+            actions = {RowLevelPolicyAction.CREATE})
+    default RowLevelBiPredicate<TextVersion, ApplicationContext> textVersionCreate() {
+        return (version, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
+                .canCreateTextVersion(version);
+    }
+
+    @PredicateRowLevelPolicy(entityClass = TextVersion.class,
+            actions = {RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<TextVersion, ApplicationContext> textVersionUpdateDelete() {
+        return (version, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
+                .canAccessTextVersion(version);
+    }
+}

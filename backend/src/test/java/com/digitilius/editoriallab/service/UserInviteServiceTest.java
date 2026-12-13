@@ -10,6 +10,7 @@ import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.UserMembershipInvite;
 import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
+import com.digitilius.editoriallab.security.OwnArticlesRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.UiMinimalRole;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
@@ -59,7 +60,8 @@ class UserInviteServiceTest {
                 .containsExactlyInAnyOrder(
                         MemberRole.CODE + ":" + RoleAssignmentRoleType.RESOURCE,
                         UiMinimalRole.CODE + ":" + RoleAssignmentRoleType.RESOURCE,
-                        IsolationRole.CODE + ":" + RoleAssignmentRoleType.ROW_LEVEL);
+                        IsolationRole.CODE + ":" + RoleAssignmentRoleType.ROW_LEVEL,
+                        OwnArticlesRole.CODE + ":" + RoleAssignmentRoleType.ROW_LEVEL);
     }
 
     @Test
@@ -71,7 +73,8 @@ class UserInviteServiceTest {
                         MemberRole.CODE + ":" + RoleAssignmentRoleType.RESOURCE,
                         EditorRole.CODE + ":" + RoleAssignmentRoleType.RESOURCE,
                         UiMinimalRole.CODE + ":" + RoleAssignmentRoleType.RESOURCE,
-                        IsolationRole.CODE + ":" + RoleAssignmentRoleType.ROW_LEVEL);
+                        IsolationRole.CODE + ":" + RoleAssignmentRoleType.ROW_LEVEL,
+                        OwnArticlesRole.CODE + ":" + RoleAssignmentRoleType.ROW_LEVEL);
     }
 
     @Test

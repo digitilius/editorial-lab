@@ -13,6 +13,7 @@ import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.security.AdminRole;
 import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
+import com.digitilius.editoriallab.security.OwnArticlesRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.UiMinimalRole;
 import io.jmix.core.DataManager;
@@ -72,6 +73,7 @@ public class FirstSliceSeedService {
                 List.of(
                         role(MemberRole.CODE, RoleAssignmentRoleType.RESOURCE),
                         role(IsolationRole.CODE, RoleAssignmentRoleType.ROW_LEVEL),
+                        role(OwnArticlesRole.CODE, RoleAssignmentRoleType.ROW_LEVEL),
                         role(UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE)
                 )
         );
@@ -85,6 +87,7 @@ public class FirstSliceSeedService {
                         role(MemberRole.CODE, RoleAssignmentRoleType.RESOURCE),
                         role(EditorRole.CODE, RoleAssignmentRoleType.RESOURCE),
                         role(IsolationRole.CODE, RoleAssignmentRoleType.ROW_LEVEL),
+                        role(OwnArticlesRole.CODE, RoleAssignmentRoleType.ROW_LEVEL),
                         role(UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE)
                 )
         );

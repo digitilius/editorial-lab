@@ -10,6 +10,7 @@ import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.security.AdminRole;
 import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
+import com.digitilius.editoriallab.security.OwnArticlesRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.UiMinimalRole;
 import com.digitilius.editoriallab.service.FirstSliceSeedService;
@@ -99,6 +100,8 @@ class FirstSliceSeedIntegrationTest {
                 .isEqualTo(1);
         assertThat(roleAssignmentCount(anna.getUsername(), IsolationRole.CODE, RoleAssignmentRoleType.ROW_LEVEL))
                 .isEqualTo(1);
+        assertThat(roleAssignmentCount(anna.getUsername(), OwnArticlesRole.CODE, RoleAssignmentRoleType.ROW_LEVEL))
+                .isEqualTo(1);
         assertThat(roleAssignmentCount(anna.getUsername(), UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE))
                 .isEqualTo(1);
 
@@ -107,6 +110,8 @@ class FirstSliceSeedIntegrationTest {
         assertThat(roleAssignmentCount(masha.getUsername(), EditorRole.CODE, RoleAssignmentRoleType.RESOURCE))
                 .isEqualTo(1);
         assertThat(roleAssignmentCount(masha.getUsername(), IsolationRole.CODE, RoleAssignmentRoleType.ROW_LEVEL))
+                .isEqualTo(1);
+        assertThat(roleAssignmentCount(masha.getUsername(), OwnArticlesRole.CODE, RoleAssignmentRoleType.ROW_LEVEL))
                 .isEqualTo(1);
         assertThat(roleAssignmentCount(masha.getUsername(), UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE))
                 .isEqualTo(1);

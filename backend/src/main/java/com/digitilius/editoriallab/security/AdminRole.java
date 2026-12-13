@@ -3,7 +3,12 @@
 
 package com.digitilius.editoriallab.security;
 
+import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
+import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.Import;
+import com.digitilius.editoriallab.entity.Media;
+import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
@@ -36,6 +41,11 @@ public interface AdminRole {
     @EntityPolicy(entityClass = Dictionary.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = DictionaryEntry.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = ArticleProfile.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Article.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = TextVersion.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Media.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Import.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Export.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.ALL})
     @EntityAttributePolicy(entityClass = EditorialOffice.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Membership.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
@@ -43,6 +53,11 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = Dictionary.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = DictionaryEntry.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = ArticleProfile.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Article.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = TextVersion.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Media.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Import.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Export.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = User.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @ViewPolicy(viewIds = {
             "editlab_User.list",

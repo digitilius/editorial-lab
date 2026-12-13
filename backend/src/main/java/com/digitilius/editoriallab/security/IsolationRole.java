@@ -3,7 +3,12 @@
 
 package com.digitilius.editoriallab.security;
 
+import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
+import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.Import;
+import com.digitilius.editoriallab.entity.Media;
+import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
@@ -77,6 +82,31 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void articleProfileRead();
 
+    @JpqlRowLevelPolicy(entityClass = Article.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void articleRead();
+
+    @JpqlRowLevelPolicy(entityClass = TextVersion.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void textVersionRead();
+
+    @JpqlRowLevelPolicy(entityClass = Media.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void mediaRead();
+
+    @JpqlRowLevelPolicy(entityClass = Import.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void importRead();
+
+    @JpqlRowLevelPolicy(entityClass = Export.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void exportRead();
+
     /**
      * An office has no members before it is stored, so a user restricted by this role cannot
      * create an office. Offices are created with the {@code admin} role.
@@ -127,6 +157,41 @@ public interface IsolationRole {
     default RowLevelBiPredicate<ArticleProfile, ApplicationContext> articleProfileWrite() {
         return (profile, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(profile.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Article.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Article, ApplicationContext> articleWrite() {
+        return (article, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(article.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = TextVersion.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<TextVersion, ApplicationContext> textVersionWrite() {
+        return (version, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(version.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Media.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Media, ApplicationContext> mediaWrite() {
+        return (media, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(media.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Import.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Import, ApplicationContext> importWrite() {
+        return (importEntity, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(importEntity.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Export.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Export, ApplicationContext> exportWrite() {
+        return (export, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(export.getOffice());
     }
 
     /**

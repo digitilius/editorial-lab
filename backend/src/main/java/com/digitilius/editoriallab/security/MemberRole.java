@@ -3,7 +3,9 @@
 
 package com.digitilius.editoriallab.security;
 
+import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
+import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
@@ -35,6 +37,9 @@ public interface MemberRole {
     @EntityPolicy(entityClass = Dictionary.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = DictionaryEntry.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = ArticleProfile.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = Article.class,
+            actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE})
+    @EntityPolicy(entityClass = TextVersion.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();
 }

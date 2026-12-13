@@ -9,6 +9,7 @@ import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.UserMembershipInvite;
 import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
+import com.digitilius.editoriallab.security.OwnArticlesRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.UiMinimalRole;
 import io.jmix.core.DataManager;
@@ -68,6 +69,7 @@ public class UserInviteService {
             assignments.add(roleAssignment(username, EditorRole.CODE, RoleAssignmentRoleType.RESOURCE));
         }
         assignments.add(roleAssignment(username, IsolationRole.CODE, RoleAssignmentRoleType.ROW_LEVEL));
+        assignments.add(roleAssignment(username, OwnArticlesRole.CODE, RoleAssignmentRoleType.ROW_LEVEL));
         assignments.add(roleAssignment(username, UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE));
         return assignments;
     }
