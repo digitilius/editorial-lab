@@ -1,0 +1,50 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.security;
+
+import com.digitilius.editoriallab.entity.ArticleProfile;
+import com.digitilius.editoriallab.entity.Dictionary;
+import com.digitilius.editoriallab.entity.DictionaryEntry;
+import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.User;
+import io.jmix.security.model.EntityAttributePolicyAction;
+import io.jmix.security.model.EntityPolicyAction;
+import io.jmix.security.model.SecurityScope;
+import io.jmix.security.role.annotation.EntityAttributePolicy;
+import io.jmix.security.role.annotation.EntityPolicy;
+import io.jmix.security.role.annotation.ResourceRole;
+import io.jmix.securityflowui.role.annotation.MenuPolicy;
+import io.jmix.securityflowui.role.annotation.ViewPolicy;
+
+/**
+ * Administrator role for the Jmix UI.
+ * <p>
+ * Gives full access to the step 1.2 entities and screens and is <em>not</em> combined with the
+ * {@code isolation} row-level role, so an administrator sees the data of all offices.
+ */
+@ResourceRole(name = "Admin", code = AdminRole.CODE, scope = SecurityScope.UI)
+public interface AdminRole {
+
+    String CODE = "admin";
+
+    @EntityPolicy(entityClass = EditorialOffice.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Membership.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = OfficeSettings.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Dictionary.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = DictionaryEntry.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = ArticleProfile.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.ALL})
+    @EntityAttributePolicy(entityClass = EditorialOffice.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Membership.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = OfficeSettings.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Dictionary.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = DictionaryEntry.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = ArticleProfile.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = User.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @ViewPolicy(viewIds = {"editlab_User.list", "editlab_User.detail"})
+    @MenuPolicy(menuIds = {"application", "editlab_User.list"})
+    void admin();
+}

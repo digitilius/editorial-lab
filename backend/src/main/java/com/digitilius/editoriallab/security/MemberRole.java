@@ -1,0 +1,39 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.security;
+
+import com.digitilius.editoriallab.entity.ArticleProfile;
+import com.digitilius.editoriallab.entity.Dictionary;
+import com.digitilius.editoriallab.entity.DictionaryEntry;
+import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.User;
+import io.jmix.security.model.EntityPolicyAction;
+import io.jmix.security.model.SecurityScope;
+import io.jmix.security.role.annotation.EntityPolicy;
+import io.jmix.security.role.annotation.ResourceRole;
+
+/**
+ * Member role for the API: read access to the offices the user belongs to, their dictionaries and
+ * the user's own profile.
+ * <p>
+ * The office scoping itself is provided by the {@code isolation} row-level role. Profile scoping
+ * (a member sees only their own user record) is left to the API layer because {@code User} is not
+ * an office-bound entity.
+ */
+@ResourceRole(name = "Member", code = MemberRole.CODE, scope = SecurityScope.API)
+public interface MemberRole {
+
+    String CODE = "member";
+
+    @EntityPolicy(entityClass = EditorialOffice.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = Membership.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = OfficeSettings.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = Dictionary.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = DictionaryEntry.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = ArticleProfile.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ})
+    void read();
+}

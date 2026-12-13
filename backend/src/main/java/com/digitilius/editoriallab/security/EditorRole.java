@@ -1,0 +1,33 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.security;
+
+import com.digitilius.editoriallab.entity.Dictionary;
+import com.digitilius.editoriallab.entity.DictionaryEntry;
+import com.digitilius.editoriallab.entity.OfficeSettings;
+import io.jmix.security.model.EntityPolicyAction;
+import io.jmix.security.model.SecurityScope;
+import io.jmix.security.role.annotation.EntityPolicy;
+import io.jmix.security.role.annotation.ResourceRole;
+
+/**
+ * Editor role for the API: everything a member can do plus modification of dictionaries,
+ * dictionary entries and office settings.
+ * <p>
+ * The role extends {@link MemberRole}, so the member read policies are part of this role. The
+ * {@code isolation} row-level role still limits writes to offices with an active membership.
+ */
+@ResourceRole(name = "Editor", code = EditorRole.CODE, scope = SecurityScope.API)
+public interface EditorRole extends MemberRole {
+
+    String CODE = "editor";
+
+    @EntityPolicy(entityClass = Dictionary.class,
+            actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    @EntityPolicy(entityClass = DictionaryEntry.class,
+            actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    @EntityPolicy(entityClass = OfficeSettings.class,
+            actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    void modifyDictionariesAndSettings();
+}
