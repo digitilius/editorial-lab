@@ -43,6 +43,7 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 | `EDITORIAL_ENGINE_ENABLED` | `true` | Обращается ли ядро к flowable-engine; `false` — работа без процессов |
 | `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Базовый URL flowable-engine |
 | `EDITORIAL_ENGINE_USER` / `EDITORIAL_ENGINE_PASSWORD` | `app` / пусто | REST-учётка приложения в движке (`ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` движка) |
+| `EDITORIAL_ENGINE_WEBHOOK_SECRET` | пусто (вебхуки отвергаются) | Общий с движком секрет подписи вебхуков (HMAC-SHA256) |
 
 ## Движок процессов
 
@@ -50,6 +51,7 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 
 - При старте ядро деплоит `src/main/resources/processes/first-slice.bpmn` (копия `docs/process/first-slice.bpmn`; их равенство проверяет тест) в каждую редакцию; id редакции — тенант движка. В имени деплоймента хеш BPMN, поэтому перезапуск не деплоит его повторно. Редакция, созданная позже, деплоится при первом старте процесса.
 - Создание материала запускает процесс `mvpArticleCycle` после коммита транзакции: business key — id материала, переменные `articleId`, `authorId` (id членства автора) и `officeId`. Если движок недоступен, материал всё равно создаётся, без процесса; процесс запускается позже.
+- События задач движка приходят на `POST /engine/webhooks` (вне `/api/v1`, без аутентификации пользователя). Запрос принимается только с `X-Webhook-Signature: sha256=<hex>` — HMAC-SHA256 от сырого тела с секретом `EDITORIAL_ENGINE_WEBHOOK_SECRET` (сравнение за постоянное время); иначе 401. Каждый `eventId` обрабатывается один раз. Тело говорит только, какой процесс смотреть: ядро читает текущие задачи по REST и обновляет рабочие действия (`WorkAction`), состояние материала (DRAFT, REVIEW, MEANING_CLOSED) и текущего исполнителя, затем публикует `action.created` / `article.changed` в SSE. Если движок недоступен, ответ 503, и движок повторяет доставку.
 
 Интеграционные тесты движка (`process/*IntegrationTest`) поднимают опубликованный образ `ghcr.io/digitilius/flowable-engine:0.1.0` через Testcontainers на случайных портах; без Docker они пропускаются.
 

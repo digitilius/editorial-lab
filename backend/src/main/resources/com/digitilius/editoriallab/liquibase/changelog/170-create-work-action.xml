@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/170-create-work-action.xml">
+
+    <!-- Step 1.7.2: projection of engine user tasks and the log of processed engine webhooks. -->
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_WORK_ACTION">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="ARTICLE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="MEMBERSHIP_ID" type="${uuid.type}"/>
+            <column name="ACTION_TYPE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TASK_ID" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TASK_DEFINITION_KEY" type="varchar(255)"/>
+            <column name="STATUS" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_AT" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CLOSED_AT" type="timestamp with time zone"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addUniqueConstraint tableName="EDITLAB_WORK_ACTION" columnNames="TASK_ID"
+                             constraintName="IDX_EDITLAB_WORK_ACTION_TASK_UNQ"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_WORK_ACTION" baseColumnNames="ARTICLE_ID"
+                                 referencedTableName="EDITLAB_ARTICLE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_WORK_ACTION_ARTICLE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_WORK_ACTION" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_WORK_ACTION_OFFICE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_WORK_ACTION" baseColumnNames="MEMBERSHIP_ID"
+                                 referencedTableName="EDITLAB_MEMBERSHIP" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_WORK_ACTION_MEMBERSHIP"/>
+        <createIndex indexName="IDX_EDITLAB_WORK_ACTION_ARTICLE" tableName="EDITLAB_WORK_ACTION">
+            <column name="ARTICLE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_WORK_ACTION_OFFICE" tableName="EDITLAB_WORK_ACTION">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_WORK_ACTION_MEMBERSHIP" tableName="EDITLAB_WORK_ACTION">
+            <column name="MEMBERSHIP_ID"/>
+        </createIndex>
+
+        <createTable tableName="EDITLAB_ENGINE_WEBHOOK_EVENT">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="EVENT_ID" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EVENT_TYPE" type="varchar(50)"/>
+            <column name="TASK_ID" type="varchar(64)"/>
+            <column name="PROCESS_INSTANCE_ID" type="varchar(64)"/>
+            <column name="TENANT_ID" type="varchar(64)"/>
+            <column name="RECEIVED_AT" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+        <addUniqueConstraint tableName="EDITLAB_ENGINE_WEBHOOK_EVENT" columnNames="EVENT_ID"
+                             constraintName="IDX_EDITLAB_ENGINE_WEBHOOK_EVENT_UNQ"/>
+    </changeSet>
+</databaseChangeLog>

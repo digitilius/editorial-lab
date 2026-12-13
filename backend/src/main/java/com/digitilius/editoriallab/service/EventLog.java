@@ -97,6 +97,8 @@ public class EventLog {
         Event saved = dataManager.save(event);
         if (type == EventType.ARTICLE_CHANGED) {
             domainEventSsePublisher.publishArticleChanged(office, article);
+        } else if (type == EventType.ACTION_CREATED && targetId != null) {
+            domainEventSsePublisher.publishActionCreated(office, article, targetId);
         }
         return saved;
     }

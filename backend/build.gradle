@@ -338,3 +338,10 @@ def spotlessPackageInfoCheck = tasks.register('spotlessPackageInfoCheck') {
 
 tasks.named('spotlessApply') { dependsOn(spotlessPackageInfoApply) }
 tasks.named('spotlessCheck') { dependsOn(spotlessPackageInfoCheck) }
+
+// Print skipped tests, so CI logs show whether the Docker-based engine tests ran.
+tasks.withType(Test).configureEach {
+    testLogging {
+        events 'skipped', 'failed'
+    }
+}

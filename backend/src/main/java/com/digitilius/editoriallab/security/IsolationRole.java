@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.TextVersion;
@@ -107,6 +108,11 @@ public interface IsolationRole {
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
     void exportRead();
+
+    @JpqlRowLevelPolicy(entityClass = WorkAction.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void workActionRead();
 
     @JpqlRowLevelPolicy(entityClass = Event.class,
             join = OFFICE_JOIN,

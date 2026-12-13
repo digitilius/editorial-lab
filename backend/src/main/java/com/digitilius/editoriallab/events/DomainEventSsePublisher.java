@@ -48,6 +48,26 @@ public class DomainEventSsePublisher {
                 .build());
     }
 
+    /** Publishes {@code action.created} for a new work action of an article. */
+    public void publishActionCreated(@Nullable EditorialOffice office, @Nullable Article article, UUID actionId) {
+        if (article == null || article.getId() == null) {
+            return;
+        }
+        UUID officeId = resolveOfficeId(office, article);
+        if (officeId == null) {
+            return;
+        }
+        Map<String, Object> payload = Map.of(
+                "type", EventType.ACTION_CREATED.getId(),
+                "articleId", article.getId().toString(),
+                "officeId", officeId.toString(),
+                "actionId", actionId.toString());
+        sseEventPublisher.publish(SseEventRequest.builder(EventType.ACTION_CREATED.getId())
+                .topic("office:" + officeId)
+                .payload(payload)
+                .build());
+    }
+
     @Nullable
     private UUID resolveOfficeId(@Nullable EditorialOffice office, Article article) {
         if (office != null && office.getId() != null) {

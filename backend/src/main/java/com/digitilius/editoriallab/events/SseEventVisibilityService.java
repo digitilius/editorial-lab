@@ -35,7 +35,7 @@ public class SseEventVisibilityService {
     }
 
     public boolean isVisible(SseEvent event, UUID userId) {
-        if (!"article.changed".equals(event.type())) {
+        if (!"article.changed".equals(event.type()) && !"action.created".equals(event.type())) {
             return false;
         }
         JsonNode payload;

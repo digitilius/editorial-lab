@@ -42,13 +42,15 @@ public class ArticleProcessStarter {
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
     private final TransactionTemplate requiresNew;
+    private final TaskProjection taskProjection;
 
     public ArticleProcessStarter(EngineClient engineClient,
                                  EngineProperties properties,
                                  ProcessDeployer processDeployer,
                                  DataManager dataManager,
                                  SystemAuthenticator systemAuthenticator,
-                                 PlatformTransactionManager transactionManager) {
+                                 PlatformTransactionManager transactionManager,
+                                 TaskProjection taskProjection) {
         this.engineClient = engineClient;
         this.properties = properties;
         this.processDeployer = processDeployer;
@@ -56,6 +58,7 @@ public class ArticleProcessStarter {
         this.systemAuthenticator = systemAuthenticator;
         this.requiresNew = new TransactionTemplate(transactionManager);
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.taskProjection = taskProjection;
     }
 
     /**
@@ -88,7 +91,10 @@ public class ArticleProcessStarter {
             return Optional.empty();
         }
         try {
-            return Optional.of(start(articleId));
+            String processInstanceId = start(articleId);
+            // The first work action appears right away instead of waiting for a webhook or polling.
+            taskProjection.reconcileArticle(articleId);
+            return Optional.of(processInstanceId);
         } catch (EngineException e) {
             log.warn("Process not started for article {}: {}", articleId, e.getMessage());
         } catch (RuntimeException e) {

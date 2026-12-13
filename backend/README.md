@@ -43,6 +43,7 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `EDITORIAL_ENGINE_ENABLED` | `true` | Whether the core talks to flowable-engine; `false` runs it without processes |
 | `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Base URL of flowable-engine |
 | `EDITORIAL_ENGINE_USER` / `EDITORIAL_ENGINE_PASSWORD` | `app` / empty | REST account of the application in the engine (`ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` of the engine) |
+| `EDITORIAL_ENGINE_WEBHOOK_SECRET` | empty (webhooks rejected) | Secret shared with the engine for webhook signatures (HMAC-SHA256) |
 
 ## Process engine
 
@@ -50,6 +51,7 @@ The article cycle runs as a BPMN process in [flowable-engine](https://github.com
 
 - At startup the core deploys `src/main/resources/processes/first-slice.bpmn` (a copy of `docs/process/first-slice.bpmn`; a test keeps them equal) into every office; the office id is the engine tenant. The deployment name carries a hash of the BPMN, so a restart does not deploy it again. An office created later is deployed on its first process start.
 - Creating an article starts the process `mvpArticleCycle` after the transaction commits, with the article id as business key and the variables `articleId`, `authorId` (membership id of the author) and `officeId`. When the engine is down, the article is still created without a process; it is started later.
+- Engine task events arrive at `POST /engine/webhooks` (outside `/api/v1`, no user authentication). A request is accepted only with `X-Webhook-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw body with `EDITORIAL_ENGINE_WEBHOOK_SECRET` (compared in constant time); otherwise 401. Each `eventId` is processed once. The body only says which process to look at: the core reads the current tasks over REST and updates the work actions (`WorkAction`), the article state (DRAFT, REVIEW, MEANING_CLOSED) and the current assignee, then publishes `action.created` / `article.changed` over SSE. When the engine cannot be read, the answer is 503 and the engine retries.
 
 The engine integration tests (`process/*IntegrationTest`) run the published image `ghcr.io/digitilius/flowable-engine:0.1.0` with Testcontainers on random ports; they are skipped when Docker is not available.
 

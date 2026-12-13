@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Removes {@link Event} rows that block test teardown of offices, articles, and memberships.
+ * Removes {@link Event} and {@link WorkAction} rows that block test teardown of offices, articles, and memberships.
  */
 public final class TestEventCleanup {
 
@@ -28,6 +29,15 @@ public final class TestEventCleanup {
     public static void deleteForOfficeIds(DataManager dataManager, Collection<UUID> officeIds) {
         if (officeIds.isEmpty()) {
             return;
+        }
+        List<WorkAction> actions = dataManager.load(WorkAction.class)
+                .query("select e from editlab_WorkAction e where e.office.id in :officeIds")
+                .parameter("officeIds", officeIds)
+                .list();
+        if (!actions.isEmpty()) {
+            dataManager.save(new SaveContext()
+                    .removing(actions)
+                    .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true));
         }
         List<Event> events = dataManager.load(Event.class)
                 .query("select e from editlab_Event e where e.office.id in :officeIds")

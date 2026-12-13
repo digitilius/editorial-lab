@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -41,6 +43,21 @@ public class EditorialLabSecurityConfiguration {
                         authorize.anyRequest().permitAll()
                 );
 
+        return http.build();
+    }
+
+    /**
+     * Engine webhooks ({@code POST /engine/webhooks}): no user authentication, no session and no CSRF token;
+     * the controller accepts only requests with a valid HMAC signature of the body (see
+     * {@code WebhookSignatureVerifier}).
+     */
+    @Bean
+    @Order(JmixSecurityFilterChainOrder.CUSTOM)
+    SecurityFilterChain engineWebhookFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/engine/webhooks")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll());
         return http.build();
     }
 }

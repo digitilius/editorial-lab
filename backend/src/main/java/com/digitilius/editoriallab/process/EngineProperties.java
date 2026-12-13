@@ -28,6 +28,12 @@ public class EngineProperties {
     /** Password of the REST account. Comes from the environment, never from the repository. */
     private String password = "";
 
+    /**
+     * Secret shared with the engine for webhook signatures (HMAC-SHA256). When empty, every webhook is
+     * rejected and the core relies on polling.
+     */
+    private String webhookSecret = "";
+
     /** TCP connect timeout of an engine call. */
     private Duration connectTimeout = Duration.ofSeconds(2);
 
@@ -64,6 +70,14 @@ public class EngineProperties {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getWebhookSecret() {
+        return webhookSecret;
+    }
+
+    public void setWebhookSecret(String webhookSecret) {
+        this.webhookSecret = webhookSecret;
     }
 
     public Duration getConnectTimeout() {

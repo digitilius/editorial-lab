@@ -21,6 +21,7 @@ public final class EngineContainers {
     public static final String ENGINE_IMAGE = "ghcr.io/digitilius/flowable-engine:0.1.0";
     public static final String APP_USER = "app";
     public static final String APP_PASSWORD = "app-" + UUID.randomUUID();
+    public static final String WEBHOOK_SECRET = "webhook-" + UUID.randomUUID();
 
     private static final String ADMIN_PASSWORD = "admin-" + UUID.randomUUID();
     private static final String DB_PASSWORD = "db-" + UUID.randomUUID();
@@ -37,6 +38,7 @@ public final class EngineContainers {
         registry.add("editorial.engine.url", () -> "http://" + started.getHost() + ":" + started.getMappedPort(8080));
         registry.add("editorial.engine.username", () -> APP_USER);
         registry.add("editorial.engine.password", () -> APP_PASSWORD);
+        registry.add("editorial.engine.webhook-secret", () -> WEBHOOK_SECRET);
     }
 
     public static synchronized GenericContainer<?> start() {
