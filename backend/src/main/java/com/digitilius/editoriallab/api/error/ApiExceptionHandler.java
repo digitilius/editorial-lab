@@ -85,9 +85,11 @@ public class ApiExceptionHandler {
         HttpStatus status = exception.getReason() == ProcessActionException.Reason.ENGINE_UNAVAILABLE
                 ? HttpStatus.SERVICE_UNAVAILABLE
                 : HttpStatus.CONFLICT;
-        ErrorCode code = exception.getReason() == ProcessActionException.Reason.NOT_ASSIGNEE
-                ? ErrorCode.NOT_ASSIGNEE
-                : ErrorCode.CONFLICT;
+        ErrorCode code = switch (exception.getReason()) {
+            case NOT_ASSIGNEE -> ErrorCode.NOT_ASSIGNEE;
+            case ENGINE_UNAVAILABLE -> ErrorCode.ENGINE_UNAVAILABLE;
+            case NOT_AVAILABLE, TAKEN -> ErrorCode.CONFLICT;
+        };
         return problem(status, ProblemResponse.of(
                 code,
                 status.value(),

@@ -320,6 +320,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /articles/{id}/draft:
     get:
       operationId: getDraft
@@ -1550,6 +1552,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: 503 — ENGINE_UNAVAILABLE (движок процессов недоступен, действие можно повторить)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unprocessable:
       description: 422 — TRANSITION_BLOCKED (blockers) / UNKNOWN_NODE / SCHEMA_VERSION / NO_APPROVED_PROMPT / BYOK_KEY_FAILED
       content:
@@ -1802,6 +1810,7 @@ components:
       - RATE_LIMITED
       - CONFLICT
       - NOT_IMPLEMENTED
+      - ENGINE_UNAVAILABLE
     Blocker:
       type: object
       properties:
