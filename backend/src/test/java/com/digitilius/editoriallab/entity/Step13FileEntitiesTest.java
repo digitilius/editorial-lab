@@ -5,7 +5,9 @@ package com.digitilius.editoriallab.entity;
 
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import io.jmix.core.DataManager;
+import io.jmix.core.SaveContext;
 import io.jmix.core.FileRef;
+import io.jmix.data.PersistenceHints;
 import io.jmix.core.FileStorage;
 import io.jmix.core.FileStorageLocator;
 import io.jmix.core.security.UserRepository;
@@ -170,8 +172,12 @@ public class Step13FileEntitiesTest {
     }
 
     private void removeFresh(Object entity) {
-        if (entity instanceof BasicEntity basic && basic.getId() != null) {
-            dataManager.load(entity.getClass()).id(basic.getId()).optional().ifPresent(dataManager::remove);
+        if (!(entity instanceof BasicEntity basic) || basic.getId() == null) {
+            return;
         }
+        dataManager.load(entity.getClass()).id(basic.getId()).optional().ifPresent(loaded ->
+                dataManager.save(new SaveContext()
+                        .removing(loaded)
+                        .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true)));
     }
 }
