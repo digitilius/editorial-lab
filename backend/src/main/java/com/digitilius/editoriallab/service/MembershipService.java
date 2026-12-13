@@ -66,13 +66,20 @@ public class MembershipService {
      */
     @Transactional(readOnly = true)
     public Optional<UUID> findMembershipId(UUID userId, UUID officeId) {
+        return findActiveMembership(userId, officeId).map(Membership::getId);
+    }
+
+    /**
+     * Returns the active membership of the user in the office, if any.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Membership> findActiveMembership(UUID userId, UUID officeId) {
         return dataManager.load(Membership.class)
                 .query("select m from editlab_Membership m "
                         + "where m.user.id = :userId and m.office.id = :officeId and m.active = true")
                 .parameter("userId", userId)
                 .parameter("officeId", officeId)
-                .optional()
-                .map(Membership::getId);
+                .optional();
     }
 
     /**

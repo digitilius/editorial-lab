@@ -10,6 +10,8 @@ import com.digitilius.editoriallab.api.generated.model.OfficeSettings;
 import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.EventType;
+import com.digitilius.editoriallab.service.EventLog;
 import io.jmix.core.DataManager;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
@@ -26,13 +28,16 @@ public class OfficeSettingsApiService {
     private final DataManager dataManager;
     private final OfficeAccessService officeAccessService;
     private final ObjectMapper objectMapper;
+    private final EventLog eventLog;
 
     public OfficeSettingsApiService(DataManager dataManager,
                                     OfficeAccessService officeAccessService,
-                                    ObjectMapper objectMapper) {
+                                    ObjectMapper objectMapper,
+                                    EventLog eventLog) {
         this.dataManager = dataManager;
         this.officeAccessService = officeAccessService;
         this.objectMapper = objectMapper;
+        this.eventLog = eventLog;
     }
 
     @Transactional(readOnly = true)
@@ -50,6 +55,14 @@ public class OfficeSettingsApiService {
         com.digitilius.editoriallab.entity.OfficeSettings settings = loadOrCreateSettings(officeId);
         applyPutBody(settings, officeId, body);
         settings = dataManager.save(settings);
+        eventLog.append(
+                EventType.SETTINGS_CHANGED,
+                settings.getOffice(),
+                null,
+                eventLog.resolveActor(officeId),
+                "OfficeSettings",
+                settings.getId(),
+                null);
         return toModel(settings);
     }
 

@@ -11,13 +11,17 @@ import com.digitilius.editoriallab.api.generated.model.DictionaryKind;
 import com.digitilius.editoriallab.api.generated.model.FindingSeverity;
 import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.EventType;
+import com.digitilius.editoriallab.service.EventLog;
 import io.jmix.core.DataManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service("editlab_DictionaryApiService")
@@ -25,10 +29,14 @@ public class DictionaryApiService {
 
     private final DataManager dataManager;
     private final OfficeAccessService officeAccessService;
+    private final EventLog eventLog;
 
-    public DictionaryApiService(DataManager dataManager, OfficeAccessService officeAccessService) {
+    public DictionaryApiService(DataManager dataManager,
+                                OfficeAccessService officeAccessService,
+                                EventLog eventLog) {
         this.dataManager = dataManager;
         this.officeAccessService = officeAccessService;
+        this.eventLog = eventLog;
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +64,7 @@ public class DictionaryApiService {
         dictionary.setName(body.getName());
         dictionary.setIsDefault(false);
         dictionary = dataManager.save(dictionary);
+        appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "created", null);
         return toDictionary(dictionary);
     }
 
@@ -70,6 +79,7 @@ public class DictionaryApiService {
             dictionary.setName(body.getName());
         }
         dictionary = dataManager.save(dictionary);
+        appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "updated", null);
         return toDictionary(dictionary);
     }
 
@@ -77,7 +87,10 @@ public class DictionaryApiService {
     public void deleteDictionary(UUID userId, UUID officeId, UUID dictionaryId) {
         officeAccessService.requireEditor(userId, officeId);
         com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
+        EditorialOffice office = dictionary.getOffice();
+        UUID id = dictionary.getId();
         dataManager.remove(dictionary);
+        appendDictionaryChangedEvent(office, id, "deleted", null);
     }
 
     @Transactional(readOnly = true)
@@ -110,6 +123,7 @@ public class DictionaryApiService {
         entry.setOffice(dictionary.getOffice());
         applyEntryBody(entry, body);
         entry = dataManager.save(entry);
+        appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "created", entry.getId());
         return toEntry(entry);
     }
 
@@ -123,16 +137,19 @@ public class DictionaryApiService {
         applyEntryBody(entry, body);
         entry.setOffice(dictionary.getOffice());
         entry = dataManager.save(entry);
+        appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "updated", entry.getId());
         return toEntry(entry);
     }
 
     @Transactional
     public void deleteEntry(UUID userId, UUID officeId, UUID dictionaryId, UUID entryId) {
         officeAccessService.requireEditor(userId, officeId);
-        requireDictionaryInOffice(dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
         com.digitilius.editoriallab.entity.DictionaryEntry entry =
                 requireEntryInDictionary(entryId, dictionaryId, officeId);
+        UUID removedEntryId = entry.getId();
         dataManager.remove(entry);
+        appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "deleted", removedEntryId);
     }
 
     private com.digitilius.editoriallab.entity.Dictionary requireDictionaryInOffice(UUID dictionaryId,
@@ -239,5 +256,24 @@ public class DictionaryApiService {
 
     private static ApiException notFound(String message) {
         return new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, message);
+    }
+
+    private void appendDictionaryChangedEvent(EditorialOffice office,
+                                              UUID dictionaryId,
+                                              String action,
+                                              @Nullable UUID entryId) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("action", action);
+        if (entryId != null) {
+            payload.put("entryId", entryId);
+        }
+        eventLog.append(
+                EventType.DICTIONARY_CHANGED,
+                office,
+                null,
+                eventLog.resolveActor(office.getId()),
+                "Dictionary",
+                dictionaryId,
+                payload);
     }
 }

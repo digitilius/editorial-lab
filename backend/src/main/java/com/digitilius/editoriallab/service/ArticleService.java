@@ -12,6 +12,7 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleSource;
 import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import io.jmix.core.DataManager;
@@ -23,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,17 +42,20 @@ public class ArticleService {
     private final MembershipService membershipService;
     private final DocumentProcessor documentProcessor;
     private final ObjectMapper objectMapper;
+    private final EventLog eventLog;
 
     public ArticleService(DataManager dataManager,
                           CurrentUserService currentUserService,
                           MembershipService membershipService,
                           DocumentProcessor documentProcessor,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          EventLog eventLog) {
         this.dataManager = dataManager;
         this.currentUserService = currentUserService;
         this.membershipService = membershipService;
         this.documentProcessor = documentProcessor;
         this.objectMapper = objectMapper;
+        this.eventLog = eventLog;
     }
 
     /**
@@ -65,7 +71,8 @@ public class ArticleService {
                           @Nullable LocalDate deadline,
                           @Nullable String text) {
         UUID userId = currentUserService.requireUserId();
-        Membership membership = requireActiveMembership(userId, officeId);
+        Membership membership = membershipService.findActiveMembership(userId, officeId)
+                .orElseThrow(NotOfficeMemberException::new);
 
         if (source == ArticleSource.UPLOAD) {
             throw new IllegalArgumentException(
@@ -90,7 +97,16 @@ public class ArticleService {
         article.setDraftRevision(0);
         article.setWorkingDraftDirty(source == ArticleSource.PASTE && hasText);
 
-        return dataManager.save(article);
+        Article saved = dataManager.save(article);
+        eventLog.append(
+                EventType.ARTICLE_CREATED,
+                office,
+                saved,
+                membership,
+                null,
+                null,
+                Map.of("source", source.getId()));
+        return saved;
     }
 
     @Transactional
@@ -99,14 +115,46 @@ public class ArticleService {
                 .orElseThrow(() -> new ArticleNotFoundException(articleId));
         requirePatchAccess(article);
 
-        command.title().ifPresent(article::setTitle);
-        command.requirementsText().ifPresent(article::setRequirementsText);
+        List<String> changedFields = new ArrayList<>();
+        command.title().ifPresent(title -> {
+            if (!Objects.equals(title, article.getTitle())) {
+                article.setTitle(title);
+                changedFields.add("title");
+            }
+        });
+        command.requirementsText().ifPresent(requirementsText -> {
+            if (!Objects.equals(requirementsText, article.getRequirementsText())) {
+                article.setRequirementsText(requirementsText);
+                changedFields.add("requirementsText");
+            }
+        });
         if (command.clearDeadline()) {
-            article.setDeadline(null);
+            if (article.getDeadline() != null) {
+                article.setDeadline(null);
+                changedFields.add("deadline");
+            }
         } else {
-            command.deadline().ifPresent(article::setDeadline);
+            command.deadline().ifPresent(deadline -> {
+                if (!Objects.equals(deadline, article.getDeadline())) {
+                    article.setDeadline(deadline);
+                    changedFields.add("deadline");
+                }
+            });
         }
-        return dataManager.save(article);
+        if (changedFields.isEmpty()) {
+            return article;
+        }
+        Article saved = dataManager.save(article);
+        EditorialOffice office = saved.getOffice();
+        eventLog.append(
+                EventType.ARTICLE_CHANGED,
+                office,
+                saved,
+                eventLog.resolveActor(office.getId()),
+                null,
+                null,
+                Map.of("fields", changedFields));
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -173,16 +221,6 @@ public class ArticleService {
         params.forEach(loader::parameter);
         Long count = loader.one();
         return count == null ? 0L : count;
-    }
-
-    private Membership requireActiveMembership(UUID userId, UUID officeId) {
-        return dataManager.load(Membership.class)
-                .query("select m from editlab_Membership m "
-                        + "where m.user.id = :userId and m.office.id = :officeId and m.active = true")
-                .parameter("userId", userId)
-                .parameter("officeId", officeId)
-                .optional()
-                .orElseThrow(NotOfficeMemberException::new);
     }
 
     private void requirePatchAccess(Article article) {

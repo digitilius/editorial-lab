@@ -4,6 +4,9 @@
 package com.digitilius.editoriallab.entity;
 
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
+
+import java.util.List;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.core.security.UserRepository;
@@ -127,6 +130,7 @@ public class Step13EntitiesTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.deleteForOffices(dataManager, List.of(office));
         if (article != null) {
             dataManager.load(Article.class).id(article.getId()).optional().ifPresent(reloaded -> {
                 if (reloaded.getCurrentVersion() != null) {

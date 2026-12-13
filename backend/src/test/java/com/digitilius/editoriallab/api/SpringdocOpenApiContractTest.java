@@ -14,6 +14,7 @@ import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import com.digitilius.editoriallab.test_support.PkceTestClient;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
@@ -75,6 +76,7 @@ class SpringdocOpenApiContractTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.prepareOfficeTeardown(dataManager, offices);
         offices.forEach(this::removeOfficeData);
         roleAssignments.forEach(this::removeIgnoringMembershipRule);
         memberships.forEach(this::removeIgnoringMembershipRule);
@@ -151,6 +153,15 @@ class SpringdocOpenApiContractTest {
     }
 
     private void removeIgnoringMembershipRule(Object entity) {
+        if (entity instanceof EditorialOffice) {
+            dataManager.load(EditorialOffice.class)
+                    .id(((EditorialOffice) entity).getId())
+                    .optional()
+                    .ifPresent(loaded -> dataManager.save(new SaveContext()
+                            .removing(loaded)
+                            .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true)));
+            return;
+        }
         try {
             dataManager.save(new SaveContext()
                     .removing(entity)

@@ -14,6 +14,7 @@ import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
 import io.jmix.core.security.AccessDeniedException;
 import io.jmix.core.security.SystemAuthenticator;
@@ -200,6 +201,7 @@ public class IsolationRoleTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.deleteForOffices(dataManager, offices);
         roleAssignments.forEach(this::remove);
         profiles.forEach(this::remove);
         entries.forEach(this::remove);

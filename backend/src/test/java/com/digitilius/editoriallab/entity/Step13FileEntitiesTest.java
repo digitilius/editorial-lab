@@ -4,6 +4,9 @@
 package com.digitilius.editoriallab.entity;
 
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
+
+import java.util.List;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.core.FileRef;
@@ -153,6 +156,7 @@ public class Step13FileEntitiesTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.deleteForOffices(dataManager, List.of(office));
         removeFresh(export);
         removeFresh(media);
         removeFresh(docxImport);

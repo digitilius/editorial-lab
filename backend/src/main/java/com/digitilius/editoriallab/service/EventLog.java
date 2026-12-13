@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import io.jmix.core.DataManager;
 import io.jmix.core.Messages;
 import io.jmix.core.TimeSource;
@@ -35,15 +36,32 @@ public class EventLog {
     private final TimeSource timeSource;
     private final ObjectMapper objectMapper;
     private final Messages messages;
+    private final CurrentUserService currentUserService;
+    private final MembershipService membershipService;
 
     public EventLog(DataManager dataManager,
                     TimeSource timeSource,
                     ObjectMapper objectMapper,
-                    Messages messages) {
+                    Messages messages,
+                    CurrentUserService currentUserService,
+                    MembershipService membershipService) {
         this.dataManager = dataManager;
         this.timeSource = timeSource;
         this.objectMapper = objectMapper;
         this.messages = messages;
+        this.currentUserService = currentUserService;
+        this.membershipService = membershipService;
+    }
+
+    /**
+     * Actor for domain events: the current user's active membership in the office, or {@code null} when
+     * there is no authenticated user (for example seed or system code).
+     */
+    @Nullable
+    public Membership resolveActor(UUID officeId) {
+        return currentUserService.findUserId()
+                .flatMap(userId -> membershipService.findActiveMembership(userId, officeId))
+                .orElse(null);
     }
 
     @Transactional

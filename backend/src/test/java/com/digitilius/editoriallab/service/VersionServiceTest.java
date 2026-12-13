@@ -19,6 +19,7 @@ import com.digitilius.editoriallab.security.IsolationRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.OwnArticlesRole;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.core.security.SystemAuthenticator;
@@ -273,6 +274,7 @@ class VersionServiceTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.prepareOfficeTeardownFromObjects(dataManager, toRemove);
         for (int i = toRemove.size() - 1; i >= 0; i--) {
             removeIgnoringLastEditorRule(toRemove.get(i));
         }

@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.document.DocumentProcessor;
 import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.AuthorKind;
+import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
@@ -44,15 +45,21 @@ public class VersionService {
     private final CurrentUserService currentUserService;
     private final DocumentProcessor documentProcessor;
     private final ObjectMapper objectMapper;
+    private final MembershipService membershipService;
+    private final EventLog eventLog;
 
     public VersionService(DataManager dataManager,
                           CurrentUserService currentUserService,
                           DocumentProcessor documentProcessor,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          MembershipService membershipService,
+                          EventLog eventLog) {
         this.dataManager = dataManager;
         this.currentUserService = currentUserService;
         this.documentProcessor = documentProcessor;
         this.objectMapper = objectMapper;
+        this.membershipService = membershipService;
+        this.eventLog = eventLog;
     }
 
     @Transactional
@@ -75,7 +82,8 @@ public class VersionService {
             throw new DraftConflictException(DraftConflictException.Reason.NOT_ASSIGNEE);
         }
 
-        Membership committedBy = requireActiveMembership(userId, article.getOffice().getId());
+        Membership committedBy = membershipService.findActiveMembership(userId, article.getOffice().getId())
+                .orElseThrow(com.digitilius.editoriallab.security.NotOfficeMemberException::new);
         validateHandover(reason, handoverFromMembershipId, handoverToMembershipId, article);
 
         String draftJson = article.getWorkingDraft();
@@ -111,6 +119,27 @@ public class VersionService {
 
         SaveContext saveContext = new SaveContext().saving(version, article);
         dataManager.save(saveContext);
+
+        Map<String, Object> versionPayload = Map.of(
+                "number", version.getNumber(),
+                "reason", reason.getId());
+        eventLog.append(
+                EventType.VERSION_COMMITTED,
+                article.getOffice(),
+                article,
+                committedBy,
+                "TextVersion",
+                version.getId(),
+                versionPayload);
+        eventLog.append(
+                EventType.ARTICLE_CHANGED,
+                article.getOffice(),
+                article,
+                committedBy,
+                null,
+                null,
+                Map.of("fields", List.of("currentVersion")));
+
         return version;
     }
 
@@ -278,17 +307,6 @@ public class VersionService {
     private int nextVersionNumber(Article article) {
         TextVersion current = article.getCurrentVersion();
         return current == null ? 1 : current.getNumber() + 1;
-    }
-
-    private Membership requireActiveMembership(UUID userId, UUID officeId) {
-        return dataManager.load(Membership.class)
-                .query("select m from editlab_Membership m "
-                        + "where m.user.id = :userId and m.office.id = :officeId and m.active = true")
-                .parameter("userId", userId)
-                .parameter("officeId", officeId)
-                .optional()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Committing user has no active membership in the article office"));
     }
 
     private static AuthorKind authorKindForUser(User user) {

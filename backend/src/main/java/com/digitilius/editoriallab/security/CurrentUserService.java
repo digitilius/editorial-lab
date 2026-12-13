@@ -10,6 +10,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service("editlab_CurrentUserService")
@@ -31,10 +32,15 @@ public class CurrentUserService {
 
     @Transactional(readOnly = true)
     public UUID requireUserId() {
+        return findUserId().orElseThrow(NotAuthenticatedException::new);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UUID> findUserId() {
         UserDetails userDetails = currentAuthentication.getUser();
         if (!(userDetails instanceof User user) || user.getId() == null) {
-            throw new NotAuthenticatedException();
+            return Optional.empty();
         }
-        return user.getId();
+        return Optional.of(user.getId());
     }
 }

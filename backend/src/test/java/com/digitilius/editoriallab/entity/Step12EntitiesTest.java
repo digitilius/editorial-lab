@@ -4,6 +4,9 @@
 package com.digitilius.editoriallab.entity;
 
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
+
+import java.util.List;
 import io.jmix.core.DataManager;
 import io.jmix.core.security.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -127,6 +130,7 @@ public class Step12EntitiesTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.deleteForOffices(dataManager, List.of(office));
         remove(articleProfile);
         remove(officeSettings);
         remove(dictionaryEntry);

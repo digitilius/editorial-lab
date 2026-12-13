@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.repository.ArticleRepository;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
 import io.jmix.core.validation.CustomValidationException;
 import io.jmix.core.security.UserRepository;
@@ -150,6 +151,7 @@ public class ArticleNumberServiceTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.prepareOfficeTeardown(dataManager, offices);
         articles.forEach(this::removeIfPresent);
         memberships.forEach(this::removeIfPresent);
         offices.forEach(this::removeIfPresent);

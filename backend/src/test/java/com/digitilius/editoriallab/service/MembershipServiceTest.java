@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.service;
 
+import com.digitilius.editoriallab.entity.BasicEntity;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
@@ -10,6 +11,7 @@ import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.UserKind;
 import com.digitilius.editoriallab.repository.MembershipRepository;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.core.validation.CustomValidationException;
@@ -175,6 +177,7 @@ public class MembershipServiceTest {
 
     @AfterEach
     void tearDown() {
+        TestEventCleanup.prepareOfficeTeardown(dataManager, offices);
         memberships.forEach(this::removeIgnoringRule);
         offices.forEach(this::removeIgnoringRule);
         users.forEach(this::removeIgnoringRule);
@@ -217,10 +220,23 @@ public class MembershipServiceTest {
      * The entity changed event is skipped, so the last-editor listener does not run.
      */
     private void removeIgnoringRule(Object entity) {
+        if (!(entity instanceof BasicEntity basic) || basic.getId() == null) {
+            return;
+        }
+        if (entity instanceof EditorialOffice) {
+            dataManager.load(EditorialOffice.class)
+                    .id(basic.getId())
+                    .optional()
+                    .ifPresent(loaded -> dataManager.save(new SaveContext()
+                            .removing(loaded)
+                            .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true)));
+            return;
+        }
         try {
-            dataManager.save(new SaveContext()
-                    .removing(entity)
-                    .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true));
+            dataManager.load(entity.getClass()).id(basic.getId()).optional().ifPresent(loaded ->
+                    dataManager.save(new SaveContext()
+                            .removing(loaded)
+                            .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true)));
         } catch (RuntimeException ignored) {
             // The entity may have already been removed by the test itself.
         }
