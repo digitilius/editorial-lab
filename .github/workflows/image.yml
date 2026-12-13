@@ -8,7 +8,7 @@ on:
     paths:
       - "backend/**"
       - "deploy/**"
-      - "docs/architecture/contracts/document.schema.json"
+      - "api/**"
       # The image copies LICENSE into /app/licenses/.
       - "LICENSE"
       - ".github/workflows/image.yml"
@@ -17,7 +17,7 @@ on:
     paths:
       - "backend/**"
       - "deploy/**"
-      - "docs/architecture/contracts/document.schema.json"
+      - "api/**"
       - "LICENSE"
       - ".github/workflows/image.yml"
 

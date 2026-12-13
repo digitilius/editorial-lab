@@ -64,7 +64,7 @@ dependencies {
 }
 
 processResources {
-    from('../docs/architecture/contracts/document.schema.json') {
+    from('../api/document.schema.json') {
         into 'com/digitilius/editoriallab/document'
     }
 }

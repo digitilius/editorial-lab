@@ -44,14 +44,12 @@ jobs:
           fi
 
   openapi:
-    # Placeholder: OpenAPI check of api/openapi.yaml once it exists.
+    # Lint of the OpenAPI contract; the springdoc-vs-contract check (oasdiff) is added in step 1.4.6.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: OpenAPI check
-        run: |
-          if [ -f api/openapi.yaml ]; then
-            echo "::warning::api/openapi.yaml exists, but the OpenAPI check is not configured in CI yet."
-          else
-            echo "api/openapi.yaml does not exist yet; nothing to do."
-          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Redocly lint
+        run: npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml

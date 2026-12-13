@@ -86,7 +86,7 @@ docker build -f deploy/Dockerfile -t editorial-lab-app .
 
 ## CI
 
-[CI на GitHub Actions](.github/workflows/ci.yml) запускается на каждом pull request и при push в `main`. Он собирает бэкенд командой `./gradlew build`, куда входят проверка заголовков лицензии Spotless и тесты. Образ приложения собирается в отдельном workflow [`image.yml`](.github/workflows/image.yml) из `deploy/Dockerfile` (без публикации), там же выводится размер образа. Этот workflow запускается, только если изменились файлы, влияющие на образ: `backend/`, `deploy/`, `LICENSE` или сам workflow. Правки одной лишь документации, например README или `docs/`, его не запускают. Job для фронтенда и проверки OpenAPI пока заготовки: они ждут появления `frontend/` и `api/openapi.yaml`.
+[CI на GitHub Actions](.github/workflows/ci.yml) запускается на каждом pull request и при push в `main`. Он собирает бэкенд командой `./gradlew build`, куда входят проверка заголовков лицензии Spotless и тесты, и проверяет `api/openapi.yaml` через Redocly. Образ приложения собирается в отдельном workflow [`image.yml`](.github/workflows/image.yml) из `deploy/Dockerfile` (без публикации), там же выводится размер образа. Этот workflow запускается, только если изменились файлы, влияющие на образ: `backend/`, `deploy/`, `api/`, `LICENSE` или сам workflow. Правки одной лишь документации, например README или `docs/`, его не запускают. Job для фронтенда пока заготовка — ждёт появления `frontend/`.
 
 ## Лицензия
 

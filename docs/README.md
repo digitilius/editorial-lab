@@ -9,7 +9,7 @@
 - [`naming.md`](naming.md), [`positioning.md`](positioning.md) — название и позиционирование;
 - [`mvp-scope.md`](mvp-scope.md) — скоуп MVP и «Первый срез»; [`implementation-plan.md`](implementation-plan.md) — план реализации (этапы продукта — [`dev-plan.md`](dev-plan.md));
 - [`architecture/modules.md`](architecture/modules.md) — модули, репозитории, решения по аддонам и движку; [`architecture/processes.md`](architecture/processes.md) — процесс и обвязка;
-- [`architecture/contracts/`](architecture/contracts/) — контракты; [`architecture/addons/`](architecture/addons/) — брифы отдельных репозиториев (`flowable-engine`, `jmix-sse`, `jmix-notify`);
+- [`api/`](../api/) — машиночитаемые контракты (`openapi.yaml`, `document.schema.json`); [`architecture/contracts/`](architecture/contracts/) — описание контрактов; [`architecture/addons/`](architecture/addons/) — брифы отдельных репозиториев (`flowable-engine`, `jmix-sse`, `jmix-notify`);
 - [`model/entities.md`](model/entities.md) — сущности и перечисления;
 - [`review-2026-12-08.md`](review-2026-12-08.md) — сквозная вычитка перед кодом и открытые вопросы;
 - [`questions.md`](questions.md) — открытые вопросы агентов реализации.

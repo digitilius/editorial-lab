@@ -10,7 +10,7 @@ COPY backend/gradlew backend/settings.gradle backend/build.gradle backend/gradle
 COPY backend/gradle gradle
 RUN ./gradlew --no-daemon --version
 COPY backend/src src
-COPY docs/architecture/contracts/document.schema.json /src/docs/architecture/contracts/document.schema.json
+COPY api/document.schema.json /src/api/document.schema.json
 RUN ./gradlew --no-daemon bootJar -x test -Pvaadin.productionMode=true
 
 # Runtime stage: JRE only, non-root user, no Node.js or build tools.

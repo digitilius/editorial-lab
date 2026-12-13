@@ -114,7 +114,7 @@ flowchart LR
 
 **Зависимости.** API 1, 2, 4, 9; позже 7 (чат) и 8 (панель действий). Типы клиента — из OpenAPI ядра.
 
-**Интерфейсы наружу.** Только потребитель API; типы — генерация из `contracts/openapi.yaml` (`openapi-typescript`), документ — из `contracts/document.schema.json`. Контракты: схема документа (`contracts/document-schema.md`), якорь (`contracts/anchor.md`).
+**Интерфейсы наружу.** Только потребитель API; типы — генерация из `api/openapi.yaml` (`openapi-typescript`), документ — из `api/document.schema.json`. Контракты: схема документа (`contracts/document-schema.md`), якорь (`contracts/anchor.md`).
 
 **Открытые вопросы.** UI-библиотека — Mantine (решено при вычитке 2026-12-08: нужна уже для шага 1.8; shadcn/ui — запасной вариант). Поля с находками и автоправки — главный технический риск, прототип до этапа 2 (`frontend.md`). Панель действий до готовности 8 — заглушка (кнопки «Зафиксировать», «Запустить проверки»); в первом срезе — действия `submit`, `return`, `close-meaning` (шаги 1.7–1.8 плана).
 
@@ -236,7 +236,7 @@ flowchart LR
 
 ## Что делать параллельно
 
-Контракты, которые фиксируем первыми (1–2 дня), чтобы разойтись (готовы 2026-11-03: схема документа — `contracts/document-schema.md`, формат якоря — `contracts/anchor.md`, блок проверки — `contracts/check-block.md`, LLM-шлюз — `contracts/llm-gateway.md`, OpenAPI — `contracts/openapi.yaml` + `contracts/document.schema.json`, описание — `contracts/openapi.md`; все 5 контрактов готовы): OpenAPI `/api/v1` для 1, 2, 4, 9; формат документа (ProseMirror JSON + ID блоков); формат якоря; SPI `CheckBlock`; `CallContext` шлюза.
+Контракты, которые фиксируем первыми (1–2 дня), чтобы разойтись (готовы 2026-11-03: схема документа — `contracts/document-schema.md`, формат якоря — `contracts/anchor.md`, блок проверки — `contracts/check-block.md`, LLM-шлюз — `contracts/llm-gateway.md`, OpenAPI — `api/openapi.yaml` + `api/document.schema.json`, описание — `contracts/openapi.md`; все 5 контрактов готовы): OpenAPI `/api/v1` для 1, 2, 4, 9; формат документа (ProseMirror JSON + ID блоков); формат якоря; SPI `CheckBlock`; `CallContext` шлюза.
 
 Дальше четыре независимые дорожки:
 1. **Бэкенд-основа:** 1 → 2 → 9 (+ экраны 10 для 1).
@@ -359,7 +359,7 @@ flowchart LR
 
 **Решено (Станислав, 2026-12-06), заменяет правило «интерфейсы определяются и меняются только в service-design»:**
 - Главная копия каждого контракта живёт в репозитории, который его реализует: `openapi.yaml` и `document.schema.json` — в `digitilius/editorial-lab`, публичный интерфейс каждого аддона — в репо этого аддона, формат вебхука от движка к хосту — в `flowable-engine`.
-- В `service-design` остаются ссылки на эти файлы и обоснование решений. _Устарело с 2026-12-08: дизайн целиком в `docs/` репозитория `editorial-lab`; при появлении `api/` файлы переносятся `git mv`, а не копируются._ Пока репозиториев нет, рабочие копии — текущие файлы в `architecture/contracts/`; в репозитории они переезжают, когда репозитории заведут.
+- В `service-design` остаются ссылки на эти файлы и обоснование решений. _Устарело с 2026-12-08: дизайн целиком в `docs/` репозитория `editorial-lab`; OpenAPI и схема документа — в `api/`, проза — в `architecture/contracts/`._
 - Контракты меняет только архитектор (Editorial Bot), отдельным PR и с записью решения. Боты-исполнители контракты не меняют.
 
 ## Первый срез (2026-12-07)

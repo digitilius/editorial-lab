@@ -8,7 +8,7 @@
 - Данные с сервера — TanStack Query; маршрутизация — React Router.
 - Компоненты — Mantine (решено при вычитке 2026-12-08, нужен для шага 1.8; shadcn/ui — запасной вариант).
 - Вход — OAuth2 через Jmix Authorization Server.
-- Типы клиента генерируются из `contracts/openapi.yaml` (`openapi-typescript`), клиент — `openapi-fetch` поверх TanStack Query; тип документа — из `contracts/document.schema.json` (решено 2026-11-03, `contracts/openapi.md`).
+- Типы клиента генерируются из `api/openapi.yaml` (`openapi-typescript`), клиент — `openapi-fetch` поверх TanStack Query; тип документа — из `api/document.schema.json` (решено 2026-11-03, `contracts/openapi.md`).
 - SSE — `@microsoft/fetch-event-source` с заголовком `Authorization`, повтор по `Last-Event-ID`.
 - Даты от API — ISO 8601 UTC, показываем в поясе пользователя.
 

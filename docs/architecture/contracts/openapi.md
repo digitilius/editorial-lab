@@ -1,10 +1,10 @@
 # Контракт 5. OpenAPI (2026-11-03)
 
-Главная копия `openapi.yaml` и `document.schema.json` живёт в репозитории `digitilius/editorial-lab`. Пока кода нет, рабочие копии — эти файлы в `docs/architecture/contracts/` (с 2026-12-08; прежде — `ase-book/service-design`). Когда появится `api/`, файлы переносятся туда (`git mv`), здесь остаются описание и ссылка; двух копий не держим (решения 2026-12-06 и 2026-12-08).
+Главная копия машиночитаемых контрактов — в каталоге [`api/`](../../../api/) репозитория `digitilius/editorial-lab`: [`openapi.yaml`](../../../api/openapi.yaml), [`document.schema.json`](../../../api/document.schema.json). Здесь — описание и ссылка; второй копии не держим (решения 2026-12-06 и 2026-12-08; перенос в `api/` — шаг 1.4.1).
 
 Статус: 2026-11-03, контракт принят (все 10 решений ниже). `info.version` остаётся `1.0.0-draft` до сквозного теста (см. «Версионирование»).
 
-Файлы: `openapi.yaml` (OpenAPI 3.1, все MVP-эндпоинты `../api.md`), `document.schema.json` (JSON Schema 2020-12 документа ProseMirror, `document-schema.md`). `openapi.yaml` ссылается на `document.schema.json` из `ProseMirrorDoc`.
+Файлы: [`api/openapi.yaml`](../../../api/openapi.yaml) (OpenAPI 3.1, все MVP-эндпоинты `../api.md`), [`api/document.schema.json`](../../../api/document.schema.json) (JSON Schema 2020-12 документа ProseMirror, `document-schema.md`). `openapi.yaml` ссылается на `document.schema.json` из `ProseMirrorDoc`.
 
 ## Что внутри
 - 38 путей: я, материалы и «Мои действия», импорт, панель действий, черновик и версии, медиа, экспорт, писатель (источники, план, чат, предложенные правки, черновик агента), прогоны и паспорт, находки и решения, обсуждения, настройки, справочники, память, BYOK, расход, лог событий, SSE `GET /events`.
@@ -14,7 +14,7 @@
 - SSE: `text/event-stream`; `event:` = тип (`run.finished`, `action.created`, `article.changed`, `chat.delta`, `chat.message`), `data:` = JSON `SseEvent` (схема в расширении `x-sse-data-schema`, т.к. `itemSchema` есть только в OpenAPI 3.2), `id:` + `Last-Event-ID`, heartbeat 25 с.
 
 ## Как пользоваться
-- Проверка: `npx @redocly/cli lint architecture/contracts/openapi.yaml` (2026-11-03: валидно, 1 предупреждение — `SseEvent` используется только из расширения `x-sse-data-schema`).
+- Проверка: `npx @redocly/cli lint api/openapi.yaml` (2026-11-03: валидно, 1 предупреждение — `SseEvent` используется только из расширения `x-sse-data-schema`).
 - Пример из `document-schema.md` проходит `document.schema.json` (jsonschema, Draft 2020-12).
 - Фронт: типы генерируются `openapi-typescript` → `src/api/schema.d.ts`, клиент — `openapi-fetch` поверх TanStack Query; генерация в CI, ручные правки типов запрещены. Тип документа — из `document.schema.json` (`json-schema-to-typescript`).
 - SSE на фронте — `@microsoft/fetch-event-source` (нужен заголовок `Authorization`; штатный `EventSource` его не шлёт).
