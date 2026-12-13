@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 
@@ -128,6 +129,7 @@ test {
 
 def openApiContractFile = file("${layout.projectDirectory.asFile}/../api/openapi.yaml")
 def openApiDerivedFile = layout.buildDirectory.file('openapi/openapi-derived.json')
+def openApiGeneratorFile = layout.buildDirectory.file('openapi/openapi-generator.json')
 def openApiGeneratedJava = layout.buildDirectory.dir('generated/openapi/src/main/java')
 
 sourceSets {
@@ -176,9 +178,30 @@ tasks.register('prepareOpenApiSpec') {
     }
 }
 
+tasks.register('prepareOpenApiGeneratorSpec') {
+    description = 'OpenAPI JSON for codegen without streamEvents (served by jmix-sse).'
+    dependsOn 'prepareOpenApiSpec'
+    inputs.file openApiDerivedFile
+    outputs.file openApiGeneratorFile
+    doLast {
+        def spec = new JsonSlurper().parse(openApiDerivedFile.get().asFile)
+        Map paths = (Map) spec.get('paths')
+        Map eventsPath = (Map) paths.get('/events')
+        if (eventsPath != null) {
+            eventsPath.remove('get')
+            if (eventsPath.isEmpty()) {
+                paths.remove('/events')
+            }
+        }
+        File generator = openApiGeneratorFile.get().asFile
+        generator.parentFile.mkdirs()
+        generator.text = JsonOutput.prettyPrint(JsonOutput.toJson(spec))
+    }
+}
+
 openApiGenerate {
     generatorName = 'spring'
-    inputSpec = openApiDerivedFile.get().asFile.absolutePath
+    inputSpec = openApiGeneratorFile.get().asFile.absolutePath
     outputDir = layout.buildDirectory.dir('generated/openapi').get().asFile.absolutePath
     apiPackage = 'com.digitilius.editoriallab.api.generated.api'
     modelPackage = 'com.digitilius.editoriallab.api.generated.model'
@@ -213,7 +236,7 @@ openApiGenerate {
 }
 
 tasks.named('openApiGenerate') {
-    dependsOn 'prepareOpenApiSpec'
+    dependsOn 'prepareOpenApiGeneratorSpec'
 }
 
 tasks.named('compileJava') {

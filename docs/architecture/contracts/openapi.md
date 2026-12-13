@@ -11,7 +11,7 @@
 - Безопасность: `oauth2` Authorization Code + PKCE (Jmix Authorization Server, `/oauth2/authorize`, `/oauth2/token`).
 - Ошибки: `application/problem+json` (RFC 9457) со стабильным `code` (`ErrorCode`) и `blockers` для 422 `TRANSITION_BLOCKED`.
 - DTO: `Article`, `Draft` (`revision` + `doc`), `TextVersion`, `Finding` (якоря 0..N по `anchor.md`), `CheckRun` (отчёт по блокам из `check-block.md`), `ChatMessage`, `SourceDocument`, `Outline`, `UsageRecord` (поля из `llm-gateway.md`, `costRub` = null), `Event`, `SseEvent`.
-- SSE: `text/event-stream`; `event:` = тип (`run.finished`, `action.created`, `article.changed`, `chat.delta`, `chat.message`), `data:` = JSON `SseEvent` (схема в расширении `x-sse-data-schema`, т.к. `itemSchema` есть только в OpenAPI 3.2), `id:` + `Last-Event-ID`, heartbeat 25 с.
+- SSE: `text/event-stream`; `event:` = тип (`run.finished`, `action.created`, `article.changed`, `chat.delta`, `chat.message`), `data:` = JSON `SseEvent` (схема в расширении `x-sse-data-schema`, т.к. `itemSchema` есть только в OpenAPI 3.2), `id:` + `Last-Event-ID`, heartbeat 25 с. Операция `streamEvents` (`GET /events`) обслуживается аддоном jmix-sse и исключена из производной копии контракта для генератора интерфейсов (контракт `openapi.yaml` не меняется).
 
 ## Как пользоваться
 - Проверка: `npx @redocly/cli lint api/openapi.yaml` (2026-11-03: валидно, 1 предупреждение — `SseEvent` используется только из расширения `x-sse-data-schema`).

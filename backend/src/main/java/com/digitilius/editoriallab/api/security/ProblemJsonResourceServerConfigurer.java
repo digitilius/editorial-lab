@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.api.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.security.config.annotation.SecurityConfigurer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.DefaultSecurityFilterChain;
@@ -31,6 +32,8 @@ public final class ProblemJsonResourceServerConfigurer
             ProblemAuthenticationEntryPoint entryPoint = new ProblemAuthenticationEntryPoint(objectMapper);
             http.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint));
             http.oauth2ResourceServer(oauth2 -> oauth2.authenticationEntryPoint(entryPoint));
+            http.authorizeHttpRequests(authorize -> authorize
+                    .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll());
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to configure API authentication entry point", exception);
         }

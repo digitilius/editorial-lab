@@ -3,7 +3,6 @@
 
 package com.digitilius.editoriallab.api.controller;
 
-import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
 import com.digitilius.editoriallab.api.generated.api.EventsApi;
 import com.digitilius.editoriallab.api.generated.model.EventPage;
 import com.digitilius.editoriallab.api.generated.model.EventType;
@@ -46,8 +45,4 @@ public class EventsController implements EventsApi {
         return eventsApiService.listOfficeEvents(userId, id, from, to, type, actor, article, page, size);
     }
 
-    @Override
-    public String streamEvents(@Nullable String lastEventID) {
-        throw new OperationNotImplementedException("streamEvents");
-    }
 }

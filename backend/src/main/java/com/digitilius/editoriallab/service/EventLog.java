@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.events.DomainEventSsePublisher;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import io.jmix.core.DataManager;
 import io.jmix.core.Messages;
@@ -38,19 +39,22 @@ public class EventLog {
     private final Messages messages;
     private final CurrentUserService currentUserService;
     private final MembershipService membershipService;
+    private final DomainEventSsePublisher domainEventSsePublisher;
 
     public EventLog(DataManager dataManager,
                     TimeSource timeSource,
                     ObjectMapper objectMapper,
                     Messages messages,
                     CurrentUserService currentUserService,
-                    MembershipService membershipService) {
+                    MembershipService membershipService,
+                    DomainEventSsePublisher domainEventSsePublisher) {
         this.dataManager = dataManager;
         this.timeSource = timeSource;
         this.objectMapper = objectMapper;
         this.messages = messages;
         this.currentUserService = currentUserService;
         this.membershipService = membershipService;
+        this.domainEventSsePublisher = domainEventSsePublisher;
     }
 
     /**
@@ -90,7 +94,11 @@ public class EventLog {
         event.setTargetType(targetType);
         event.setTargetId(targetId);
         event.setPayload(serializePayload(payload));
-        return dataManager.save(event);
+        Event saved = dataManager.save(event);
+        if (type == EventType.ARTICLE_CHANGED) {
+            domainEventSsePublisher.publishArticleChanged(office, article);
+        }
+        return saved;
     }
 
     private String buildSummary(EventType type, @Nullable Article article) {

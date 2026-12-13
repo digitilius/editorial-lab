@@ -144,8 +144,8 @@ public class ArticleService {
         if (changedFields.isEmpty()) {
             return article;
         }
+        EditorialOffice office = article.getOffice();
         Article saved = dataManager.save(article);
-        EditorialOffice office = saved.getOffice();
         eventLog.append(
                 EventType.ARTICLE_CHANGED,
                 office,
