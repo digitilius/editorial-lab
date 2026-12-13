@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/100-create-article.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+
+        <createTable tableName="EDITLAB_ARTICLE">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="bigint"/>
+            <column name="TITLE" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STATE" type="int" defaultValueNumeric="20">
+                <constraints nullable="false"/>
+            </column>
+            <column name="AUTHOR_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CURRENT_ASSIGNEE_ID" type="${uuid.type}"/>
+            <column name="PROFILE_ID" type="${uuid.type}"/>
+            <column name="REQUIREMENTS_TEXT" type="clob"/>
+            <column name="DEADLINE" type="date"/>
+            <column name="SOURCE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="WORKING_DRAFT" type="clob"/>
+            <column name="WORKING_DRAFT_DIRTY" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DRAFT_REVISION" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PROCESS_INSTANCE_ID" type="varchar(255)"/>
+            <column name="OUTLINE" type="clob"/>
+            <column name="PUBLISHED_AT" type="timestamp with time zone"/>
+            <column name="PUBLISHED_URL" type="varchar(2048)"/>
+            <column name="REJECT_REASON" type="clob"/>
+            <column name="REJECTED_BY_ID" type="${uuid.type}"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_OFFICE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE" baseColumnNames="AUTHOR_ID"
+                                 referencedTableName="EDITLAB_MEMBERSHIP" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_AUTHOR"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE" baseColumnNames="CURRENT_ASSIGNEE_ID"
+                                 referencedTableName="EDITLAB_MEMBERSHIP" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_CURRENT_ASSIGNEE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE" baseColumnNames="PROFILE_ID"
+                                 referencedTableName="EDITLAB_ARTICLE_PROFILE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_PROFILE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE" baseColumnNames="REJECTED_BY_ID"
+                                 referencedTableName="EDITLAB_MEMBERSHIP" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_REJECTED_BY"/>
+
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_OFFICE"
+                     tableName="EDITLAB_ARTICLE">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_AUTHOR"
+                     tableName="EDITLAB_ARTICLE">
+            <column name="AUTHOR_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_CURRENT_ASSIGNEE"
+                     tableName="EDITLAB_ARTICLE">
+            <column name="CURRENT_ASSIGNEE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_PROFILE"
+                     tableName="EDITLAB_ARTICLE">
+            <column name="PROFILE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_REJECTED_BY"
+                     tableName="EDITLAB_ARTICLE">
+            <column name="REJECTED_BY_ID"/>
+        </createIndex>
+
+    </changeSet>
+
+</databaseChangeLog>
