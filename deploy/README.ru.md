@@ -6,7 +6,16 @@
 
 ## Запуск
 
-Нужен Docker с Compose v2. Команды выполняйте из этого каталога:
+Нужен Docker с Compose v2. Команды выполняйте из этого каталога.
+
+Сборка образа приложения тянет `jmix-sse` из GitHub Packages; нужен токен со scope `read:packages`. Экспортируйте имя пользователя GitHub и токен в оболочке (не кладите их в `.env`, если не готовы случайно закоммитить секрет):
+
+```bash
+export GPR_USER=<имя пользователя GitHub>
+export GPR_TOKEN=<токен с read:packages>
+```
+
+Далее:
 
 ```bash
 cp .env.example .env              # один раз; .env не попадает в git
@@ -52,3 +61,5 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 | `ENGINE_HISTORY_LEVEL` | `audit` | уровень истории Flowable |
 
 У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение пока не обращается к движку (клиент появится в шаге 1.7).
+
+Для сборки через Gradle на хосте тот же токен можно держать в `~/.gradle/gradle.properties` как `gpr.user` / `gpr.key` или в `GITHUB_ACTOR` / `GITHUB_TOKEN`; см. корневой [README.ru.md](../README.ru.md#сборка-и-тесты).

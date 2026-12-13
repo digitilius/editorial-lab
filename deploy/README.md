@@ -6,7 +6,16 @@
 
 ## Run
 
-Docker with Compose v2 is required. Run the commands from this directory:
+Docker with Compose v2 is required. Run the commands from this directory.
+
+The application image build resolves `jmix-sse` from GitHub Packages and needs a token with `read:packages`. Export your GitHub user name and token in the shell (do not put them in `.env` unless you accept the risk of committing secrets by mistake):
+
+```bash
+export GPR_USER=<GitHub user name>
+export GPR_TOKEN=<token with read:packages>
+```
+
+Then:
 
 ```bash
 cp .env.example .env              # once; .env is not tracked by git
@@ -52,3 +61,5 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 | `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
 
 `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application does not talk to the engine yet (the client arrives in step 1.7).
+
+For Gradle builds on the host, the same token can live in `~/.gradle/gradle.properties` as `gpr.user` / `gpr.key`, or in `GITHUB_ACTOR` / `GITHUB_TOKEN`; see the root [README.md](../README.md#build-and-tests).

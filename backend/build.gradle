@@ -34,10 +34,29 @@ jmix {
 group = 'com.digitilius'
 version = '0.0.1-SNAPSHOT'
 
+def githubPackagesUser = System.getenv('GITHUB_ACTOR') ?: findProperty('gpr.user')
+def githubPackagesToken = System.getenv('GITHUB_TOKEN') ?: findProperty('gpr.key')
+if (!githubPackagesUser?.toString()?.trim() || !githubPackagesToken?.toString()?.trim()) {
+    throw new GradleException(
+            'GitHub Packages credentials are required to resolve com.digitilius:jmix-sse-starter. ' +
+                    'Set gpr.user and gpr.key in ~/.gradle/gradle.properties, ' +
+                    'or export GITHUB_ACTOR and GITHUB_TOKEN (token needs read:packages).')
+}
+
 repositories {
     mavenCentral()
     maven {
         url = 'https://nexus.jmix.io/repository/public'
+    }
+    maven {
+        url = 'https://maven.pkg.github.com/digitilius/jmix-sse'
+        credentials {
+            username = githubPackagesUser
+            password = githubPackagesToken
+        }
+        content {
+            includeGroup 'com.digitilius'
+        }
     }
 }
 
@@ -56,6 +75,8 @@ dependencies {
     implementation 'io.jmix.flowui:jmix-flowui-themes'
     implementation 'io.jmix.datatools:jmix-datatools-starter'
     implementation 'io.jmix.datatools:jmix-datatools-flowui-starter'
+
+    implementation 'com.digitilius:jmix-sse-starter:0.1.0'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'

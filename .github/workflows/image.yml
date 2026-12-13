@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   image:
@@ -42,6 +43,9 @@ jobs:
           tags: editorial-lab-app:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          secrets: |
+            gpr_user=${{ github.actor }}
+            gpr_key=${{ secrets.GITHUB_TOKEN }}
       - name: Report image size
         # Sum the sizes of regular files in the uncompressed layers. This matches the
         # size shown locally by 'docker image ls' / 'docker image inspect .Size' (overlay2).

@@ -8,10 +8,14 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src/backend
 COPY backend/gradlew backend/settings.gradle backend/build.gradle backend/gradle.properties ./
 COPY backend/gradle gradle
-RUN ./gradlew --no-daemon --version
+RUN --mount=type=secret,id=gpr_user,env=GITHUB_ACTOR \
+    --mount=type=secret,id=gpr_key,env=GITHUB_TOKEN \
+    ./gradlew --no-daemon --version
 COPY backend/src src
 COPY api /src/api
-RUN ./gradlew --no-daemon bootJar -x test -Pvaadin.productionMode=true
+RUN --mount=type=secret,id=gpr_user,env=GITHUB_ACTOR \
+    --mount=type=secret,id=gpr_key,env=GITHUB_TOKEN \
+    ./gradlew --no-daemon bootJar -x test -Pvaadin.productionMode=true
 
 # Runtime stage: JRE only, non-root user, no Node.js or build tools.
 FROM eclipse-temurin:21-jre

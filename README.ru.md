@@ -68,7 +68,14 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 ## Сборка и тесты
 
-Бэкенд собирается Gradle wrapper, нужна Java 21.
+Бэкенд собирается Gradle wrapper, нужна Java 21. Он тянет [`jmix-sse`](https://github.com/digitilius/jmix-sse) из GitHub Packages (`com.digitilius:jmix-sse-starter`). Даже для публичного пакета нужен токен со scope `read:packages`. Укажите имя пользователя GitHub и токен в `~/.gradle/gradle.properties`:
+
+```properties
+gpr.user=<имя пользователя GitHub>
+gpr.key=<токен с read:packages>
+```
+
+Либо экспортируйте `GITHUB_ACTOR` и `GITHUB_TOKEN`. Без учётных данных сборка останавливается с понятным сообщением, а не с HTTP 401.
 
 ```bash
 cd backend
@@ -78,11 +85,15 @@ cd backend
 
 Тесты идут на HSQLDB в памяти, сервер БД не нужен.
 
-Образ приложения собирается из корня репозитория:
+Образ приложения собирается из корня репозитория (для GitHub Packages — секреты BuildKit, не build args):
 
 ```bash
-docker build -f deploy/Dockerfile -t editorial-lab-app .
+export GPR_USER=<имя пользователя GitHub>
+export GPR_TOKEN=<токен с read:packages>
+DOCKER_BUILDKIT=1 docker build -f deploy/Dockerfile --secret id=gpr_user,env=GPR_USER --secret id=gpr_key,env=GPR_TOKEN -t editorial-lab-app .
 ```
+
+Для `docker compose up --build` экспортируйте те же `GPR_USER` и `GPR_TOKEN`; см. [deploy/README.ru.md](deploy/README.ru.md).
 
 ## CI
 

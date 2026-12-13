@@ -68,7 +68,14 @@ Every published port is bound to `127.0.0.1` only; the engine database is not pu
 
 ## Build and tests
 
-The backend is built with the Gradle wrapper; Java 21 is required.
+The backend is built with the Gradle wrapper; Java 21 is required. It depends on [`jmix-sse`](https://github.com/digitilius/jmix-sse) from GitHub Packages (`com.digitilius:jmix-sse-starter`). GitHub Packages needs a token with the `read:packages` scope even for public packages. Put your GitHub user name and token in `~/.gradle/gradle.properties`:
+
+```properties
+gpr.user=<GitHub user name>
+gpr.key=<token with read:packages>
+```
+
+Alternatively, export `GITHUB_ACTOR` and `GITHUB_TOKEN`. Without credentials the build stops with a short message instead of an HTTP 401.
 
 ```bash
 cd backend
@@ -78,11 +85,15 @@ cd backend
 
 Tests run on in-memory HSQLDB and need no database server.
 
-The application image is built from the repository root:
+The application image is built from the repository root (BuildKit secrets for the same GitHub Packages token, not build args):
 
 ```bash
-docker build -f deploy/Dockerfile -t editorial-lab-app .
+export GPR_USER=<GitHub user name>
+export GPR_TOKEN=<token with read:packages>
+DOCKER_BUILDKIT=1 docker build -f deploy/Dockerfile --secret id=gpr_user,env=GPR_USER --secret id=gpr_key,env=GPR_TOKEN -t editorial-lab-app .
 ```
+
+For `docker compose up --build`, export the same `GPR_USER` and `GPR_TOKEN`; see [deploy/README.md](deploy/README.md).
 
 ## CI
 

@@ -10,6 +10,12 @@
 # port is bound to 127.0.0.1 only. The engine's PostgreSQL is not published on the host at all.
 name: editorial-lab
 
+secrets:
+  gpr_user:
+    environment: GPR_USER
+  gpr_key:
+    environment: GPR_TOKEN
+
 services:
   app-db:
     image: postgres:16
@@ -32,6 +38,9 @@ services:
       # The Dockerfile expects the repository root as the build context.
       context: ..
       dockerfile: deploy/Dockerfile
+      secrets:
+        - gpr_user
+        - gpr_key
     depends_on:
       app-db:
         condition: service_healthy

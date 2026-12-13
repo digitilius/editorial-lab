@@ -12,6 +12,9 @@ jobs:
   backend:
     # Gradle build of the Jmix backend: compilation, spotlessCheck (license headers) and tests on in-memory HSQLDB.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     defaults:
       run:
         working-directory: backend
@@ -23,6 +26,8 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build --no-daemon
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload springdoc OpenAPI snapshot
         uses: actions/upload-artifact@v4
         with:
