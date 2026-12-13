@@ -1,11 +1,26 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import groovy.json.JsonOutput
+import org.yaml.snakeyaml.LoaderOptions
+import org.yaml.snakeyaml.Yaml
+
+buildscript {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.yaml:snakeyaml:2.4'
+    }
+}
+
 plugins {
     id 'io.jmix' version '3.1.1'
     id 'java'
     id 'org.jetbrains.gradle.plugin.idea-ext' version '1.4.1'
     id 'com.diffplug.spotless' version '8.12.0'
+    id 'org.openapi.generator' version '7.28.0'
 }
 
 apply plugin: 'org.springframework.boot'
@@ -61,6 +76,10 @@ dependencies {
 
     // Draft 2020-12 JSON Schema; 3.x line matches Spring Boot 4 / Jackson 3 (tools.jackson).
     implementation 'com.networknt:json-schema-validator:3.0.9'
+
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.openapitools:jackson-databind-nullable:0.2.13'
+    implementation 'jakarta.annotation:jakarta.annotation-api'
 }
 
 processResources {
@@ -84,9 +103,104 @@ test {
     useJUnitPlatform()
 }
 
+def openApiContractFile = file("${layout.projectDirectory.asFile}/../api/openapi.yaml")
+def openApiDerivedFile = layout.buildDirectory.file('openapi/openapi-derived.json')
+def openApiGeneratedJava = layout.buildDirectory.dir('generated/openapi/src/main/java')
+
+sourceSets {
+    main {
+        java {
+            srcDir openApiGeneratedJava
+        }
+    }
+}
+
+tasks.register('prepareOpenApiSpec') {
+    description = 'Builds a generator-ready OpenAPI JSON (anchors expanded, ProseMirrorDoc stubbed).'
+    inputs.file openApiContractFile
+    outputs.file openApiDerivedFile
+    doLast {
+        LoaderOptions loaderOptions = new LoaderOptions()
+        loaderOptions.setMaxAliasesForCollections(10_000)
+        Yaml yaml = new Yaml(loaderOptions)
+        Object spec
+        openApiContractFile.withInputStream { InputStream in ->
+            spec = yaml.load(in)
+        }
+        Map components = (Map) spec.get('components')
+        Map schemas = (Map) components.get('schemas')
+        schemas.put('ProseMirrorDoc', [
+                type                : 'object',
+                additionalProperties: true,
+                description         : 'ProseMirror document, validated by api/document.schema.json at runtime',
+        ])
+        // openapi-generator 7.28.0 references the inline multipart body of addSource as AddSourceRequest
+        // but does not emit the model; name it in the derived copy only (same shape as the contract).
+        schemas.put('AddSourceRequest', [
+                type      : 'object',
+                properties: [
+                        file : [
+                                type             : 'string',
+                                contentMediaType : 'application/octet-stream',
+                        ],
+                        title: [type: 'string'],
+                ],
+                required  : ['file'],
+        ])
+        File derived = openApiDerivedFile.get().asFile
+        derived.parentFile.mkdirs()
+        derived.text = JsonOutput.prettyPrint(JsonOutput.toJson(spec))
+    }
+}
+
+openApiGenerate {
+    generatorName = 'spring'
+    inputSpec = openApiDerivedFile.get().asFile.absolutePath
+    outputDir = layout.buildDirectory.dir('generated/openapi').get().asFile.absolutePath
+    apiPackage = 'com.digitilius.editoriallab.api.generated.api'
+    modelPackage = 'com.digitilius.editoriallab.api.generated.model'
+    invokerPackage = 'com.digitilius.editoriallab.api.generated'
+    generateApiTests = false
+    generateModelTests = false
+    generateApiDocumentation = false
+    generateModelDocumentation = false
+    openapiGeneratorIgnoreList.set([
+            '**/README.md',
+            '**/pom.xml',
+            '**/build.gradle',
+            '**/build.sbt',
+            '**/settings.gradle',
+            '**/gradle.properties',
+            '**/ApiUtil.java',
+            '**/OpenApiGeneratorApplication.java',
+            '**/.openapi-generator-ignore',
+            '**/.openapi-generator/**',
+    ])
+    configOptions = [
+            interfaceOnly        : 'true',
+            useSpringBoot4       : 'true',
+            skipDefaultInterface : 'true',
+            useResponseEntity    : 'false',
+            documentationProvider: 'none',
+            useTags              : 'true',
+            openApiNullable      : 'true',
+            useJackson3          : 'true',
+            configPackage        : 'com.digitilius.editoriallab.api.generated',
+    ]
+}
+
+tasks.named('openApiGenerate') {
+    dependsOn 'prepareOpenApiSpec'
+}
+
+tasks.named('compileJava') {
+    dependsOn 'openApiGenerate'
+}
+
 idea {
     module {
         excludeDirs.addAll(files '.jmix', 'node_modules', 'src/main/frontend/generated/', 'src/main/bundles')
+        generatedSourceDirs += openApiGeneratedJava.get().asFile
     }
 }
 
@@ -113,7 +227,7 @@ spotless {
     }
     format('gradle') {
         target '*.gradle'
-        licenseHeader licenseHeaderText, '(pluginManagement|plugins|rootProject|dependencyResolutionManagement)'
+        licenseHeader licenseHeaderText, '(import|buildscript|pluginManagement|plugins|rootProject|dependencyResolutionManagement)'
     }
 }
 
