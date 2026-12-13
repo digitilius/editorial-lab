@@ -13,6 +13,7 @@
 ```
 
 Тесты идут на HSQLDB в памяти, сервер БД не нужен.
+Тесты импорта и экспорта запускают настоящий [Pandoc](https://pandoc.org/): установите Pandoc 3.14 (эта версия закреплена в `deploy/Dockerfile` и CI), например `brew install pandoc` на macOS. Если его нет в `PATH`, задайте `EDITORIAL_PANDOC_EXECUTABLE`.
 
 ## Локальный запуск
 

@@ -16,6 +16,7 @@ import com.digitilius.editoriallab.api.service.ArticlesApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -62,7 +63,7 @@ public class ArticlesController implements ArticlesApi {
     }
 
     @Override
-    public ModelImport createImport(String file, UUID office) {
+    public ModelImport createImport(MultipartFile file, UUID office) {
         throw new OperationNotImplementedException("createImport");
     }
 

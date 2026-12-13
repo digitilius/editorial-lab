@@ -179,7 +179,7 @@ tasks.register('prepareOpenApiSpec') {
 }
 
 tasks.register('prepareOpenApiGeneratorSpec') {
-    description = 'OpenAPI JSON for codegen without streamEvents (served by jmix-sse).'
+    description = 'OpenAPI JSON for codegen: without streamEvents (served by jmix-sse), multipart files as binary.'
     dependsOn 'prepareOpenApiSpec'
     inputs.file openApiDerivedFile
     outputs.file openApiGeneratorFile
@@ -191,6 +191,19 @@ tasks.register('prepareOpenApiGeneratorSpec') {
             eventsPath.remove('get')
             if (eventsPath.isEmpty()) {
                 paths.remove('/events')
+            }
+        }
+        // Multipart file fields carry only contentMediaType (OpenAPI 3.1); the generator needs
+        // format: binary to type them as MultipartFile. Generator copy only; the contract is unchanged.
+        paths.values().each { Map pathItem ->
+            pathItem.values().findAll { it instanceof Map }.each { Map operation ->
+                Map properties = operation.get('requestBody')?.get('content')?.get('multipart/form-data')
+                        ?.get('schema')?.get('properties') as Map
+                properties?.values()?.each { Map property ->
+                    if (property.get('type') == 'string' && property.containsKey('contentMediaType')) {
+                        property.put('format', 'binary')
+                    }
+                }
             }
         }
         File generator = openApiGeneratorFile.get().asFile

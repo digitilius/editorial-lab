@@ -18,6 +18,7 @@ import com.digitilius.editoriallab.api.service.ArticlesApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -71,7 +72,7 @@ public class TextController implements TextApi {
     }
 
     @Override
-    public Media uploadMedia(String file, UUID article, @Nullable String alt) {
+    public Media uploadMedia(MultipartFile file, UUID article, @Nullable String alt) {
         throw new OperationNotImplementedException("uploadMedia");
     }
 

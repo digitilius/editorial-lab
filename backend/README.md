@@ -13,6 +13,7 @@ Step 1.1 skeleton: the Jmix admin UI, the Authorization Server add-on (placehold
 ```
 
 Tests run on in-memory HSQLDB and need no database server.
+Import and export tests run the real [Pandoc](https://pandoc.org/) executable: install Pandoc 3.14 (the version pinned in `deploy/Dockerfile` and CI), for example `brew install pandoc` on macOS. Set `EDITORIAL_PANDOC_EXECUTABLE` if it is not on `PATH`.
 
 ## Run locally
 

@@ -24,6 +24,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Install pandoc
+        # Same pinned release as deploy/Dockerfile; import/export tests run the real executable.
+        env:
+          PANDOC_VERSION: "3.14"
+          PANDOC_SHA256: dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915
+        run: |
+          curl -fsSL -o /tmp/pandoc.deb "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          echo "${PANDOC_SHA256}  /tmp/pandoc.deb" | sha256sum -c -
+          sudo dpkg -i /tmp/pandoc.deb
+          pandoc --version | head -n 1
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build --no-daemon
         env:
