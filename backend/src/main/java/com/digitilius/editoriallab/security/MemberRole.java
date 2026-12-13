@@ -10,6 +10,7 @@ import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.User;
@@ -55,6 +56,11 @@ public interface MemberRole {
     @EntityAttributePolicy(entityClass = Event.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = Event.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = Media.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
+    @EntityAttributePolicy(entityClass = Media.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = Media.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();

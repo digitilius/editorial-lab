@@ -15,6 +15,7 @@ import com.digitilius.editoriallab.api.generated.model.TextVersion;
 import com.digitilius.editoriallab.api.generated.model.TextVersionSummary;
 import com.digitilius.editoriallab.api.generated.model.VersionDiff;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
+import com.digitilius.editoriallab.api.service.MediaApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,11 +29,14 @@ public class TextController implements TextApi {
 
     private final CurrentUserService currentUserService;
     private final ArticlesApiService articlesApiService;
+    private final MediaApiService mediaApiService;
 
     public TextController(CurrentUserService currentUserService,
-                          ArticlesApiService articlesApiService) {
+                          ArticlesApiService articlesApiService,
+                          MediaApiService mediaApiService) {
         this.currentUserService = currentUserService;
         this.articlesApiService = articlesApiService;
+        this.mediaApiService = mediaApiService;
     }
 
     @Override
@@ -73,17 +77,17 @@ public class TextController implements TextApi {
 
     @Override
     public Media uploadMedia(MultipartFile file, UUID article, @Nullable String alt) {
-        throw new OperationNotImplementedException("uploadMedia");
+        return mediaApiService.upload(file, article, alt);
     }
 
     @Override
     public List<Media> listArticleMedia(UUID id) {
-        throw new OperationNotImplementedException("listArticleMedia");
+        return mediaApiService.list(id);
     }
 
     @Override
     public Media getMedia(UUID id) {
-        throw new OperationNotImplementedException("getMedia");
+        return mediaApiService.get(id);
     }
 
     @Override

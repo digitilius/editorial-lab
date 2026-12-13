@@ -38,3 +38,5 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `EDITORIAL_DB_PASSWORD` | `editlab` | Database password (development default) |
 | `SERVER_PORT` | `8090` | HTTP port |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Secret of the placeholder OAuth client, which has no roles |
+| `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key at startup) | HMAC key of signed file URLs (`/files/**`), at least 32 characters; set it outside local development, otherwise issued image and export links stop working after a restart |
+| `EDITORIAL_FILES_PUBLIC_BASE_URL` | empty (base URL of the request) | Absolute base URL of the core in signed file URLs, for example behind a reverse proxy |

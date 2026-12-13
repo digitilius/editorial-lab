@@ -55,6 +55,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 | `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 8090, 5438, 8086 | порты на хосте, см. выше |
 | `EDITORIAL_DB_PASSWORD` | `editlab` | пароль базы приложения |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | секрет временного OAuth-клиента |
+| `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ) | HMAC-ключ подписанных ссылок на картинки и экспорт, не короче 32 символов; без него ссылки ломаются при перезапуске |
 | `ENGINE_DB_PASSWORD` | `flowable` | пароль базы движка |
 | `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / обязателен | REST-учётная запись приложения |
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / обязателен | REST-учётная запись администратора движка |

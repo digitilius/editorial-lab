@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.service;
 
 import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.document.DocumentProcessor;
+import com.digitilius.editoriallab.document.MediaReferences;
 import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.Membership;
@@ -23,13 +24,16 @@ public class DraftService {
     private final DataManager dataManager;
     private final CurrentUserService currentUserService;
     private final DocumentProcessor documentProcessor;
+    private final MediaService mediaService;
 
     public DraftService(DataManager dataManager,
                         CurrentUserService currentUserService,
-                        DocumentProcessor documentProcessor) {
+                        DocumentProcessor documentProcessor,
+                        MediaService mediaService) {
         this.dataManager = dataManager;
         this.currentUserService = currentUserService;
         this.documentProcessor = documentProcessor;
+        this.mediaService = mediaService;
     }
 
     @Transactional(readOnly = true)
@@ -64,6 +68,7 @@ public class DraftService {
         }
 
         NormalizedDocument normalized = documentProcessor.normalize(documentJson);
+        mediaService.requireOwnedBy(articleId, MediaReferences.collect(normalized.document()));
         article.setWorkingDraft(normalized.json());
         article.setDraftRevision(storedRevision + 1);
         article.setWorkingDraftDirty(true);

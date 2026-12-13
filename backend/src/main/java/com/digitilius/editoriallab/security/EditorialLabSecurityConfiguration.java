@@ -23,7 +23,8 @@ import org.springframework.security.web.SecurityFilterChain;
 public class EditorialLabSecurityConfiguration {
 
     /**
-     * Public endpoints: the sample {@code /public/**} area and the actuator health probe
+     * Public endpoints: the sample {@code /public/**} area, signed file URLs ({@code /files/**}, protected by
+     * their HMAC signature, see {@code SignedFileController}) and the actuator health probe
      * ({@code /actuator/health}, used by container health checks).
      */
     @Bean
@@ -31,6 +32,7 @@ public class EditorialLabSecurityConfiguration {
     SecurityFilterChain publicFilterChain(HttpSecurity http) throws Exception {
         http.securityMatcher(
                         "/public/**",
+                        "/files/**",
                         "/actuator/health",
                         "/actuator/health/**",
                         "/v3/api-docs",

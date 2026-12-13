@@ -38,3 +38,5 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 | `EDITORIAL_DB_PASSWORD` | `editlab` | Пароль БД (значение для разработки) |
 | `SERVER_PORT` | `8090` | HTTP-порт |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Секрет клиента-заглушки OAuth без ролей |
+| `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ при старте) | HMAC-ключ подписанных ссылок на файлы (`/files/**`), не короче 32 символов; задайте его вне локальной разработки, иначе выданные ссылки на картинки и экспорт перестают работать после перезапуска |
+| `EDITORIAL_FILES_PUBLIC_BASE_URL` | пусто (адрес из запроса) | Абсолютный базовый адрес ядра в подписанных ссылках, например за обратным прокси |

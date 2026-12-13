@@ -52,6 +52,7 @@ services:
       EDITORIAL_SEED_ANNA_PASSWORD: ${EDITORIAL_SEED_ANNA_PASSWORD:-anna-dev-password}
       EDITORIAL_SEED_MASHA_PASSWORD: ${EDITORIAL_SEED_MASHA_PASSWORD:-masha-dev-password}
       EDITORIAL_FILE_STORAGE_DIR: /app/files
+      EDITORIAL_FILES_SIGNING_SECRET: ${EDITORIAL_FILES_SIGNING_SECRET:-}
       SERVER_PORT: "8090"
     volumes:
       - app-files:/app/files

@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.TextVersion;
 import io.jmix.security.model.RowLevelBiPredicate;
 import io.jmix.security.model.RowLevelPolicyAction;
@@ -82,6 +83,10 @@ public interface OwnArticlesRole {
 
     @JpqlRowLevelPolicy(entityClass = TextVersion.class, where = TEXT_VERSION_READ_WHERE)
     void textVersionRead();
+
+    /** Images follow the visibility of their article, like text versions. */
+    @JpqlRowLevelPolicy(entityClass = Media.class, where = TEXT_VERSION_READ_WHERE)
+    void mediaRead();
 
     @JpqlRowLevelPolicy(entityClass = Event.class, where = EVENT_READ_WHERE)
     void eventRead();

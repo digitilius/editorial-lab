@@ -55,6 +55,7 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 | `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 8090, 5438, 8086 | host ports, see above |
 | `EDITORIAL_DB_PASSWORD` | `editlab` | application database password |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | secret of the placeholder OAuth client |
+| `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key) | HMAC key of signed image and export URLs, at least 32 characters; without it links break on restart |
 | `ENGINE_DB_PASSWORD` | `flowable` | engine database password |
 | `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / required | REST account of the application |
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
