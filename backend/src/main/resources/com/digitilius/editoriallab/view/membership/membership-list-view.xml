@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://MembershipListView.title"
+      focusComponent="membershipsDataGrid">
+    <data>
+        <collection id="membershipsDc"
+                    class="com.digitilius.editoriallab.entity.Membership">
+            <fetchPlan extends="_base">
+                <property name="user" fetchPlan="_base"/>
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="membershipsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select m from editlab_Membership m
+                        order by m.office.name, m.user.username
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="membershipsDl">
+            <properties include="office,user,role,active"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="membershipsDataGrid.createAction"/>
+                <button id="editButton" action="membershipsDataGrid.editAction"/>
+                <button id="removeButton" action="membershipsDataGrid.removeAction"/>
+                <button id="createUserMembershipButton" text="msg://createUserMembershipButton.text"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="membershipsDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="membershipsDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="membershipsDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="user"/>
+                <column property="office"/>
+                <column property="role"/>
+                <column property="active"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

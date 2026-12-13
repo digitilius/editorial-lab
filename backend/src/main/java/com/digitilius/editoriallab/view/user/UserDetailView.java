@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.view.user;
 
+import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.view.main.MainView;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -12,6 +13,8 @@ import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.EntityStates;
 import io.jmix.flowui.Notifications;
+import com.vaadin.flow.component.tabs.Tab;
+import io.jmix.flowui.component.tabsheet.JmixTabSheet;
 import io.jmix.flowui.component.textfield.TypedTextField;
 import io.jmix.flowui.view.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +40,10 @@ public class UserDetailView extends StandardDetailView<User> {
     private ComboBox<String> timeZoneField;
     @ViewComponent
     private MessageBundle messageBundle;
+    @ViewComponent
+    private JmixTabSheet tabs;
+    @ViewComponent("membershipsTab")
+    private Tab membershipsTab;
     @Autowired
     private Notifications notifications;
 
@@ -63,6 +70,7 @@ public class UserDetailView extends StandardDetailView<User> {
     public void onReady(final ReadyEvent event) {
         if (entityStates.isNew(getEditedEntity())) {
             usernameField.focus();
+            membershipsTab.setEnabled(false);
         }
     }
 
@@ -81,6 +89,11 @@ public class UserDetailView extends StandardDetailView<User> {
 
             newEntity = true;
         }
+    }
+
+    @Install(to = "membershipsDataGrid.createAction", subject = "initializer")
+    private void membershipsDataGridCreateInitializer(Membership membership) {
+        membership.setUser(getEditedEntity());
     }
 
     @Subscribe

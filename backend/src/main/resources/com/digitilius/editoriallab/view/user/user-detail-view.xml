@@ -8,32 +8,87 @@
             <fetchPlan extends="_base"/>
             <loader/>
         </instance>
+        <collection id="membershipsDc"
+                    class="com.digitilius.editoriallab.entity.Membership">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="membershipsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select m from editlab_Membership m
+                        where m.user = :container_userDc
+                        order by m.office.name
+                    ]]>
+                </query>
+            </loader>
+        </collection>
     </data>
     <actions>
         <action id="saveCloseAction" type="detail_saveClose"/>
         <action id="closeAction" type="detail_close"/>
+        <action id="resetPasswordAction" type="sec_resetPassword"/>
+        <action id="showRoleAssignmentsAction" type="sec_showRoleAssignments"/>
     </actions>
     <facets>
         <dataLoadCoordinator auto="true"/>
     </facets>
     <layout>
-        <formLayout id="form" dataContainer="userDc">
-            <textField id="usernameField" property="username" readOnly="true"/>
-            <passwordField id="passwordField"
-                           label="msg://com.digitilius.editoriallab.entity/User.password"
-                           required="true"
-                           visible="false"/>
-            <passwordField id="confirmPasswordField"
-                           label="msg://confirmPassword"
-                           required="true"
-                           visible="false"/>
-            <textField id="firstNameField" property="firstName"/>
-            <textField id="lastNameField" property="lastName"/>
-            <textField id="emailField" property="email"/>
-            <comboBox id="timeZoneField" property="timeZoneId" clearButtonVisible="true"/>
-            <checkbox id="activeField" property="active"/>
-        </formLayout>
+        <tabSheet id="tabs" width="100%">
+            <tab id="generalTab" label="msg://generalTab.label">
+                <formLayout id="form" dataContainer="userDc">
+                    <textField id="usernameField" property="username" readOnly="true"/>
+                    <passwordField id="passwordField"
+                                   label="msg://com.digitilius.editoriallab.entity/User.password"
+                                   required="true"
+                                   visible="false"/>
+                    <passwordField id="confirmPasswordField"
+                                   label="msg://confirmPassword"
+                                   required="true"
+                                   visible="false"/>
+                    <textField id="firstNameField" property="firstName"/>
+                    <textField id="lastNameField" property="lastName"/>
+                    <textField id="emailField" property="email"/>
+                    <comboBox id="timeZoneField" property="timeZoneId" clearButtonVisible="true"/>
+                    <checkbox id="activeField" property="active"/>
+                </formLayout>
+            </tab>
+            <tab id="membershipsTab" label="msg://membershipsTab.label">
+                <vbox width="100%" padding="false" spacing="false">
+                    <hbox id="membershipButtonsPanel" classNames="buttons-panel">
+                        <button id="createMembershipButton" action="membershipsDataGrid.createAction"/>
+                        <button id="editMembershipButton" action="membershipsDataGrid.editAction"/>
+                        <button id="removeMembershipButton" action="membershipsDataGrid.removeAction"/>
+                    </hbox>
+                    <dataGrid id="membershipsDataGrid"
+                              width="100%"
+                              minHeight="16em"
+                              dataContainer="membershipsDc">
+                        <actions>
+                            <action id="createAction" type="list_create">
+                                <properties>
+                                    <property name="openMode" value="DIALOG"/>
+                                </properties>
+                            </action>
+                            <action id="editAction" type="list_edit">
+                                <properties>
+                                    <property name="openMode" value="DIALOG"/>
+                                </properties>
+                            </action>
+                            <action id="removeAction" type="list_remove"/>
+                        </actions>
+                        <columns>
+                            <column property="office"/>
+                            <column property="role"/>
+                            <column property="active"/>
+                        </columns>
+                    </dataGrid>
+                </vbox>
+            </tab>
+        </tabSheet>
         <hbox id="detailActions">
+            <button id="resetPasswordButton" action="resetPasswordAction"/>
+            <button id="showRoleAssignmentsButton" action="showRoleAssignmentsAction"/>
             <button id="saveAndCloseButton" action="saveCloseAction"/>
             <button id="closeButton" action="closeAction"/>
         </hbox>

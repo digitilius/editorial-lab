@@ -2,7 +2,12 @@
 <menu-config xmlns="http://jmix.io/schema/flowui/menu">
 
     <menu id="application" title="msg://com.digitilius.editoriallab/menu.application.title" opened="true">
-        <item view="editlab_User.list" title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
+        <item view="editlab_EditorialOffice.list"
+              title="msg://com.digitilius.editoriallab.view.editorialoffice/EditorialOfficeListView.title"/>
+        <item view="editlab_User.list"
+              title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
+        <item view="editlab_Membership.list"
+              title="msg://com.digitilius.editoriallab.view.membership/MembershipListView.title"/>
     </menu>
 
 </menu-config>

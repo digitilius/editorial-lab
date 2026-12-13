@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://EditorialOfficeListView.title"
+      focusComponent="officesDataGrid">
+    <data>
+        <collection id="officesDc"
+                    class="com.digitilius.editoriallab.entity.EditorialOffice">
+            <fetchPlan extends="_base"/>
+            <loader id="officesDl" readOnly="true">
+                <query>
+                    <![CDATA[select e from editlab_EditorialOffice e order by e.name]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="officesDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="officesDataGrid.createAction"/>
+                <button id="editButton" action="officesDataGrid.editAction"/>
+                <button id="removeButton" action="officesDataGrid.removeAction"/>
+                <button id="suspendButton" action="officesDataGrid.suspendAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="officesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="officesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="officesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+                <action id="suspendAction" text="msg://suspendAction.text"/>
+            </actions>
+            <columns resizable="true">
+                <column property="name"/>
+                <column property="slug"/>
+                <column property="status"/>
+                <column key="membershipCount" header="msg://membershipCount.column"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://EditorialOfficeDetailView.title"
+      focusComponent="officeForm">
+    <data>
+        <instance id="officeDc"
+                  class="com.digitilius.editoriallab.entity.EditorialOffice">
+            <fetchPlan extends="_base"/>
+            <loader id="officeDl"/>
+        </instance>
+        <collection id="membershipsDc"
+                    class="com.digitilius.editoriallab.entity.Membership">
+            <fetchPlan extends="_base">
+                <property name="user" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="membershipsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select m from editlab_Membership m
+                        where m.office = :container_officeDc
+                        order by m.user.username
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+        <instance id="settingsDc"
+                  class="com.digitilius.editoriallab.entity.OfficeSettings">
+            <fetchPlan extends="_base">
+                <property name="styleguide" fetchPlan="_base"/>
+                <property name="glossary" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="settingsDl"/>
+        </instance>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+        <action id="suspendAction" text="msg://suspendAction.text"/>
+    </actions>
+    <layout>
+        <formLayout id="officeForm" dataContainer="officeDc">
+            <textField id="nameField" property="name"/>
+            <textField id="slugField" property="slug"/>
+            <comboBox id="statusField" property="status"/>
+        </formLayout>
+        <tabSheet id="tabs" width="100%">
+            <tab id="membershipsTab" label="msg://membershipsTab.label">
+                <vbox width="100%" padding="false" spacing="false">
+                    <hbox id="membershipButtonsPanel" classNames="buttons-panel">
+                        <button id="createMembershipButton" action="membershipsDataGrid.createAction"/>
+                        <button id="editMembershipButton" action="membershipsDataGrid.editAction"/>
+                        <button id="removeMembershipButton" action="membershipsDataGrid.removeAction"/>
+                    </hbox>
+                    <dataGrid id="membershipsDataGrid"
+                              width="100%"
+                              minHeight="16em"
+                              dataContainer="membershipsDc">
+                        <actions>
+                            <action id="createAction" type="list_create">
+                                <properties>
+                                    <property name="openMode" value="DIALOG"/>
+                                </properties>
+                            </action>
+                            <action id="editAction" type="list_edit">
+                                <properties>
+                                    <property name="openMode" value="DIALOG"/>
+                                </properties>
+                            </action>
+                            <action id="removeAction" type="list_remove"/>
+                        </actions>
+                        <columns>
+                            <column property="user"/>
+                            <column property="role"/>
+                            <column property="active"/>
+                        </columns>
+                    </dataGrid>
+                </vbox>
+            </tab>
+            <tab id="settingsTab" label="msg://settingsTab.label">
+                <formLayout id="settingsForm" dataContainer="settingsDc">
+                    <textArea id="typographyRulesField" property="typographyRules" height="8em"/>
+                    <textArea id="enabledChecksField" property="enabledChecks" height="4em"/>
+                    <entityComboBox id="styleguideField" property="styleguide">
+                        <itemsQuery class="com.digitilius.editoriallab.entity.Dictionary"
+                                    searchStringFormat="(?i)%${inputString}%"
+                                    escapeValueForLike="true">
+                            <query>
+                                <![CDATA[
+                                    select d from editlab_Dictionary d
+                                    where d.office = :container_officeDc
+                                      and d.kind = 'styleguide'
+                                      and lower(d.name) like lower(:searchString)
+                                    order by d.name
+                                ]]>
+                            </query>
+                        </itemsQuery>
+                    </entityComboBox>
+                    <entityComboBox id="glossaryField" property="glossary">
+                        <itemsQuery class="com.digitilius.editoriallab.entity.Dictionary"
+                                    searchStringFormat="(?i)%${inputString}%"
+                                    escapeValueForLike="true">
+                            <query>
+                                <![CDATA[
+                                    select d from editlab_Dictionary d
+                                    where d.office = :container_officeDc
+                                      and d.kind = 'glossary'
+                                      and lower(d.name) like lower(:searchString)
+                                    order by d.name
+                                ]]>
+                            </query>
+                        </itemsQuery>
+                    </entityComboBox>
+                    <checkbox id="llmTraceEnabledField" property="llmTraceEnabled"/>
+                </formLayout>
+            </tab>
+        </tabSheet>
+        <hbox id="detailActions">
+            <button id="suspendButton" action="suspendAction"/>
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

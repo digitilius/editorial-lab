@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://UserMembershipInviteDetailView.title"
+      focusComponent="form">
+    <facets>
+        <messageBundle id="messageBundle"/>
+    </facets>
+    <data>
+        <instance id="inviteDc"
+                  class="com.digitilius.editoriallab.entity.UserMembershipInvite"/>
+    </data>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="form" dataContainer="inviteDc">
+            <textField id="usernameField" property="username"/>
+            <passwordField id="passwordField" label="msg://com.digitilius.editoriallab.entity/User.password"
+                           required="true"/>
+            <passwordField id="confirmPasswordField" label="msg://confirmPassword" required="true"/>
+            <textField id="firstNameField" property="firstName"/>
+            <textField id="lastNameField" property="lastName"/>
+            <textField id="emailField" property="email"/>
+            <entityPicker id="officeField" property="office">
+                <actions>
+                    <action id="entityLookupAction" type="entity_lookup"/>
+                    <action id="entityClearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <comboBox id="roleField" property="role"/>
+            <checkbox id="activeField" property="active"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

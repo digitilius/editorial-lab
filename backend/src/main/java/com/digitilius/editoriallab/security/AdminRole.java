@@ -44,7 +44,20 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = DictionaryEntry.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = ArticleProfile.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = User.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
-    @ViewPolicy(viewIds = {"editlab_User.list", "editlab_User.detail"})
-    @MenuPolicy(menuIds = {"application", "editlab_User.list"})
+    @ViewPolicy(viewIds = {
+            "editlab_User.list",
+            "editlab_User.detail",
+            "editlab_EditorialOffice.list",
+            "editlab_EditorialOffice.detail",
+            "editlab_Membership.list",
+            "editlab_Membership.detail",
+            "editlab_UserMembershipInvite.detail"
+    })
+    @MenuPolicy(menuIds = {
+            "application",
+            "editlab_User.list",
+            "editlab_EditorialOffice.list",
+            "editlab_Membership.list"
+    })
     void admin();
 }
