@@ -9,8 +9,7 @@ import org.springframework.lang.Nullable;
 public enum MembershipRole implements EnumClass<String> {
 
     EDITOR("editor"),
-    AUTHOR("author"),
-    AGENT("agent");
+    AUTHOR("author");
 
     private final String id;
 

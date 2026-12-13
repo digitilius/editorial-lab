@@ -34,6 +34,6 @@ public interface MemberRole {
     @EntityPolicy(entityClass = Dictionary.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = DictionaryEntry.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = ArticleProfile.class, actions = {EntityPolicyAction.READ})
-    @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();
 }

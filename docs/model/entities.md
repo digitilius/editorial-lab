@@ -23,7 +23,7 @@
 | password | string(255) | как в сгенерированном Jmix User; имя поля Jmix, хранит хеш пароля (в доках прежде `passwordHash`) |
 | active | bool | |
 | defaultOffice | → Редакция | редакция, открываемая по умолчанию после входа / в UI (решено Станиславом, 2026-12-12; прежде `currentOffice`). Текущая редакция на пользователе не хранится: она передаётся в каждом запросе путём `/offices/{id}/…`, доступ проверяется через `Membership` |
-| kind | enum: human / agent | **решено Станиславом 2026-12-08:** признак типа пользователя, человек или агент (в русском тексте — «человек / агент»). Агент — участник редакции: у него есть пользователь и членство с ролью `agent`. В первый срез не входит, нужно до следующего среза. Обязательно, по умолчанию `human` (решено Станиславом, 2026-12-12). |
+| kind | enum: human / agent | **решено Станиславом 2026-12-08, уточнено 2026-12-13:** признак типа исполнителя, человек или агент (в русском тексте — «человек / агент»). Агент — отдельный вид `User`, не роль в `Membership`; в редакции у агента обычное членство с ролью `editor` или `author`. В первый срез не входит, нужно до следующего среза. Обязательно, по умолчанию `human` (решено Станиславом, 2026-12-12). |
 Связи: 1–N Членство, 1–N Уведомление. Глобальная (без `office`).
 
 ### Членство (Membership) [MVP]
@@ -31,7 +31,7 @@
 |---|---|---|
 | user | → Пользователь | |
 | office | → Редакция | |
-| role | enum: editor / author (admin — позже); `agent` — **решено 2026-12-08** (см. MembershipRole) | |
+| role | enum: editor / author (admin — позже) | |
 | active | bool | |
 | unique (user, office) | | |
 Связи: от него — роли на материале, действия, брифы, решения по находкам. Оргмодель: пулы и навыки — [позже].
@@ -181,7 +181,7 @@ office, fingerprint, checkType, scope (office / article), decision (doNotShow), 
 ## 6. Процесс и работа
 
 ### Действие в списке (WorkAction) [MVP]
-article, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство с ролью `agent`, поэтому `WorkAction.membership` работает без изменений и для его user task.
+article, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task.
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
 article, decidedBy, decidedAt, version, comment.
@@ -292,7 +292,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 | Enum | Значения (id) | MVP |
 |---|---|---|
 | UserKind | HUMAN "human", AGENT "agent" (читаемые id, как в коде; решено Станиславом, 2026-12-12) | признак `User.kind` |
-| MembershipRole | EDITOR "editor", AUTHOR "author", AGENT "agent" (читаемые id, как в коде; решено Станиславом, 2026-12-12); admin — позже | да: editor, author; `agent` — в модели до следующего среза (решено 2026-12-08) |
+| MembershipRole | EDITOR "editor", AUTHOR "author" (читаемые id, как в коде; решено Станиславом, 2026-12-12–13); admin — позже | да: editor, author |
 | ArticleRole | factchecker, lawyer, releaser, speaker | позже (2026-11-03) |
 | DictionaryKind | styleguide, glossary, stopwords | да |
 | ArticleSource | upload, paste, writer, brief, order | upload, paste, writer (2026-11-03) |

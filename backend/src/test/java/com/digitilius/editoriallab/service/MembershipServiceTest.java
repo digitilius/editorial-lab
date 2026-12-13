@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.User;
+import com.digitilius.editoriallab.entity.UserKind;
 import com.digitilius.editoriallab.repository.MembershipRepository;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import io.jmix.core.DataManager;
@@ -160,13 +161,16 @@ public class MembershipServiceTest {
         EditorialOffice office = createOffice();
         createMembership(createUser(), office, MembershipRole.EDITOR, true);
         Membership inactiveEditor = createMembership(createUser(), office, MembershipRole.EDITOR, false);
-        Membership agent = createMembership(createUser(), office, MembershipRole.AGENT, true);
+        User agentUser = createUser();
+        agentUser.setKind(UserKind.AGENT);
+        dataManager.save(agentUser);
+        Membership agentMembership = createMembership(agentUser, office, MembershipRole.EDITOR, true);
 
         dataManager.remove(inactiveEditor);
-        dataManager.remove(agent);
+        dataManager.remove(agentMembership);
 
         assertThat(findMembership(inactiveEditor)).isEmpty();
-        assertThat(findMembership(agent)).isEmpty();
+        assertThat(findMembership(agentMembership)).isEmpty();
     }
 
     @AfterEach

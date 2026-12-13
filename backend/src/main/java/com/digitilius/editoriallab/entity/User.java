@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.jmix.core.HasTimeZone;
 import io.jmix.core.annotation.Secret;
 import io.jmix.core.entity.annotation.SystemLevel;
@@ -68,6 +69,7 @@ public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
     @Transient
     private Collection<? extends GrantedAuthority> authorities;
 
+    @JsonIgnore
     public EditorialOffice getDefaultOffice() {
         return defaultOffice;
     }
