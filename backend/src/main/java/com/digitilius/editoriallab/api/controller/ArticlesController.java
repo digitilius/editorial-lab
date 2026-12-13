@@ -3,34 +3,26 @@
 
 package com.digitilius.editoriallab.api.controller;
 
-import com.digitilius.editoriallab.api.dto.ArticleCreateDto;
-import com.digitilius.editoriallab.api.dto.ArticleDto;
-import com.digitilius.editoriallab.api.dto.ArticlePageDto;
-import com.digitilius.editoriallab.api.dto.CommitVersionDto;
-import com.digitilius.editoriallab.api.dto.DraftDto;
-import com.digitilius.editoriallab.api.dto.DraftPutDto;
-import com.digitilius.editoriallab.api.dto.TextVersionSummaryDto;
+import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
+import com.digitilius.editoriallab.api.generated.api.ArticlesApi;
+import com.digitilius.editoriallab.api.generated.model.Article;
+import com.digitilius.editoriallab.api.generated.model.ArticleCreate;
+import com.digitilius.editoriallab.api.generated.model.ArticlePage;
+import com.digitilius.editoriallab.api.generated.model.ArticlePatch;
+import com.digitilius.editoriallab.api.generated.model.ArticleState;
+import com.digitilius.editoriallab.api.generated.model.ModelImport;
+import com.digitilius.editoriallab.api.generated.model.WorkAction;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
-import tools.jackson.databind.JsonNode;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/articles")
-public class ArticlesController {
+public class ArticlesController implements ArticlesApi {
 
     private final CurrentUserService currentUserService;
     private final ArticlesApiService articlesApiService;
@@ -41,58 +33,48 @@ public class ArticlesController {
         this.articlesApiService = articlesApiService;
     }
 
-    @GetMapping
-    public ArticlePageDto listArticles(@RequestParam(required = false) UUID office,
-                                       @RequestParam(required = false) String state,
-                                       @RequestParam(required = false) String q,
-                                       @RequestParam(required = false) Integer page,
-                                       @RequestParam(required = false) Integer size) {
+    @Override
+    public ArticlePage listArticles(@Nullable UUID office,
+                                    @Nullable ArticleState state,
+                                    @Nullable String q,
+                                    Integer page,
+                                    Integer size) {
         UUID userId = currentUserService.requireUserId();
         return articlesApiService.listArticles(userId, office, state, q, page, size);
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public ArticleDto createArticle(@RequestBody ArticleCreateDto body) {
+    @Override
+    public Article createArticle(ArticleCreate articleCreate) {
         UUID userId = currentUserService.requireUserId();
-        return articlesApiService.createArticle(userId, body);
+        return articlesApiService.createArticle(userId, articleCreate);
     }
 
-    @GetMapping("/{id}")
-    public ArticleDto getArticle(@PathVariable UUID id) {
+    @Override
+    public Article getArticle(UUID id) {
         UUID userId = currentUserService.requireUserId();
         return articlesApiService.getArticle(userId, id);
     }
 
-    @PatchMapping("/{id}")
-    public ArticleDto patchArticle(@PathVariable UUID id, @RequestBody JsonNode body) {
+    @Override
+    public Article patchArticle(UUID id, ArticlePatch articlePatch) {
         UUID userId = currentUserService.requireUserId();
-        return articlesApiService.patchArticle(userId, id, body);
+        return articlesApiService.patchArticle(userId, id, articlePatch);
     }
 
-    @GetMapping("/{id}/draft")
-    public DraftDto getDraft(@PathVariable UUID id) {
-        UUID userId = currentUserService.requireUserId();
-        return articlesApiService.getDraft(userId, id);
+    @Override
+    public ModelImport createImport(String file, UUID office) {
+        throw new OperationNotImplementedException("createImport");
     }
 
-    @PutMapping("/{id}/draft")
-    public DraftDto putDraft(@PathVariable UUID id, @RequestBody DraftPutDto body) {
-        UUID userId = currentUserService.requireUserId();
-        return articlesApiService.putDraft(userId, id, body);
+    @Override
+    public ModelImport getImport(UUID id) {
+        throw new OperationNotImplementedException("getImport");
     }
 
-    @PostMapping("/{id}/versions")
-    @ResponseStatus(HttpStatus.CREATED)
-    public TextVersionSummaryDto commitVersion(@PathVariable UUID id,
-                                              @RequestBody(required = false) CommitVersionDto body) {
-        UUID userId = currentUserService.requireUserId();
-        return articlesApiService.commitVersion(userId, id, body);
-    }
-
-    @GetMapping("/{id}/versions")
-    public List<TextVersionSummaryDto> listVersions(@PathVariable UUID id) {
-        UUID userId = currentUserService.requireUserId();
-        return articlesApiService.listVersions(userId, id);
+    @Override
+    public List<WorkAction> listActions(@Nullable UUID office,
+                                        @Nullable ArticleState state,
+                                        @Nullable LocalDate deadlineBefore) {
+        throw new OperationNotImplementedException("listActions");
     }
 }

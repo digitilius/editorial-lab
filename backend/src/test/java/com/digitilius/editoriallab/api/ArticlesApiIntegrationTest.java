@@ -213,6 +213,68 @@ class ArticlesApiIntegrationTest {
     }
 
     @Test
+    void patchDeadlineNullClearsAndOmittedLeavesUnchanged() throws Exception {
+        String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
+
+        String createBody = """
+                {
+                  "office": "%s",
+                  "title": "Deadline patch test",
+                  "source": "paste",
+                  "text": "body",
+                  "deadline": "2030-06-15"
+                }
+                """.formatted(memberOffice.getId());
+        HttpResponse<String> createResponse = client.postJson("/api/v1/articles", token, createBody);
+        assertThat(createResponse.statusCode()).isEqualTo(201);
+        UUID articleId = UUID.fromString(objectMapper.readTree(createResponse.body()).path("id").asString());
+        articleIds.add(articleId);
+
+        HttpResponse<String> clearDeadline = client.patchJson(
+                "/api/v1/articles/" + articleId,
+                token,
+                "{\"deadline\":null}");
+        assertThat(clearDeadline.statusCode()).isEqualTo(200);
+        JsonNode clearedArticle = objectMapper.readTree(clearDeadline.body());
+        assertThat(clearedArticle.path("deadline").isMissingNode()
+                || clearedArticle.path("deadline").isNull()).isTrue();
+
+        com.digitilius.editoriallab.entity.Article reloaded =
+                dataManager.load(Article.class).id(articleId).one();
+        assertThat(reloaded.getDeadline()).isNull();
+
+        HttpResponse<String> setDeadline = client.patchJson(
+                "/api/v1/articles/" + articleId,
+                token,
+                "{\"deadline\":\"2031-01-20\"}");
+        assertThat(setDeadline.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readTree(setDeadline.body()).path("deadline").asString()).isEqualTo("2031-01-20");
+
+        HttpResponse<String> titleOnly = client.patchJson(
+                "/api/v1/articles/" + articleId,
+                token,
+                "{\"title\":\"Deadline unchanged\"}");
+        assertThat(titleOnly.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readTree(titleOnly.body()).path("deadline").asString()).isEqualTo("2031-01-20");
+        assertThat(dataManager.load(Article.class).id(articleId).one().getDeadline().toString())
+                .isEqualTo("2031-01-20");
+    }
+
+    @Test
+    void unimplementedListActionsReturns501ProblemJson() throws Exception {
+        String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
+
+        HttpResponse<String> response = client.get("/api/v1/actions", token);
+        assertThat(response.statusCode()).isEqualTo(501);
+        JsonNode problem = client.readProblem(response);
+        assertThat(problem.path("title").asString()).isEqualTo("Not Implemented");
+        assertThat(problem.path("detail").asString()).contains("listActions");
+        assertThat(problem.path("code").isMissingNode() || problem.path("code").isNull()).isTrue();
+        assertThat(response.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(value -> assertThat(value).contains("application/problem+json"));
+    }
+
+    @Test
     void identicalCommittedContentYieldsSameHash() throws Exception {
         String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
         UUID articleId = createArticleViaApi(token, "Hash test", "writer", null);

@@ -3,23 +3,21 @@
 
 package com.digitilius.editoriallab.api.service;
 
-import com.digitilius.editoriallab.api.dto.ArticleCreateDto;
-import com.digitilius.editoriallab.api.dto.ArticleDto;
-import com.digitilius.editoriallab.api.dto.ArticlePageDto;
-import com.digitilius.editoriallab.api.dto.CommitVersionDto;
-import com.digitilius.editoriallab.api.dto.DraftDto;
-import com.digitilius.editoriallab.api.dto.DraftPutDto;
-import com.digitilius.editoriallab.api.dto.TextVersionDto;
-import com.digitilius.editoriallab.api.dto.TextVersionSummaryDto;
-import com.digitilius.editoriallab.api.dto.VersionDiffDto;
 import com.digitilius.editoriallab.api.error.ApiException;
 import com.digitilius.editoriallab.api.error.ErrorCode;
+import com.digitilius.editoriallab.api.generated.model.Article;
+import com.digitilius.editoriallab.api.generated.model.ArticleCreate;
+import com.digitilius.editoriallab.api.generated.model.ArticlePage;
+import com.digitilius.editoriallab.api.generated.model.ArticlePatch;
+import com.digitilius.editoriallab.api.generated.model.ArticleState;
+import com.digitilius.editoriallab.api.generated.model.CommitVersionRequest;
+import com.digitilius.editoriallab.api.generated.model.Draft;
+import com.digitilius.editoriallab.api.generated.model.DraftPut;
+import com.digitilius.editoriallab.api.generated.model.TextVersion;
+import com.digitilius.editoriallab.api.generated.model.TextVersionSummary;
+import com.digitilius.editoriallab.api.generated.model.VersionDiff;
 import com.digitilius.editoriallab.api.mapper.ArticleApiMapper;
-import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleSource;
-import com.digitilius.editoriallab.entity.ArticleState;
-import com.digitilius.editoriallab.entity.TextVersion;
-import com.digitilius.editoriallab.entity.VersionReason;
 import com.digitilius.editoriallab.service.ArticleListPage;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticlePatchCommand;
@@ -29,15 +27,16 @@ import com.digitilius.editoriallab.service.DraftState;
 import com.digitilius.editoriallab.service.MembershipService;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import com.digitilius.editoriallab.service.VersionService;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,16 +68,16 @@ public class ArticlesApiService {
     }
 
     @Transactional(readOnly = true)
-    public ArticlePageDto listArticles(UUID userId,
-                                       @Nullable UUID officeId,
-                                       @Nullable String state,
-                                       @Nullable String query,
-                                       @Nullable Integer page,
-                                       @Nullable Integer size) {
+    public ArticlePage listArticles(UUID userId,
+                                    @Nullable UUID officeId,
+                                    @Nullable ArticleState state,
+                                    @Nullable String query,
+                                    @Nullable Integer page,
+                                    @Nullable Integer size) {
         if (officeId != null) {
             requireOfficeMembership(userId, officeId);
         }
-        ArticleState articleState = parseState(state);
+        com.digitilius.editoriallab.entity.ArticleState articleState = ArticleApiMapper.stateFromApi(state);
         int resolvedPage = page == null ? DEFAULT_PAGE : page;
         int resolvedSize = size == null ? DEFAULT_SIZE : size;
         if (resolvedPage < 0) {
@@ -89,75 +88,80 @@ public class ArticlesApiService {
         }
 
         ArticleListPage result = articleService.list(officeId, articleState, query, resolvedPage, resolvedSize);
-        return new ArticlePageDto(
+        ArticlePage pageModel = new ArticlePage(
                 result.items().stream().map(articleApiMapper::toArticleRef).toList(),
-                result.total(),
-                resolvedPage,
-                Math.min(Math.max(resolvedSize, 1), 200));
+                Math.toIntExact(result.total()));
+        pageModel.setPage(resolvedPage);
+        pageModel.setSize(Math.min(Math.max(resolvedSize, 1), 200));
+        return pageModel;
     }
 
     @Transactional
-    public ArticleDto createArticle(UUID userId, ArticleCreateDto body) {
+    public Article createArticle(UUID userId, ArticleCreate body) {
         validateCreate(body);
-        if ("upload".equals(body.source()) || body.importId() != null) {
+        if (body.getSource() == ArticleCreate.SourceEnum.UPLOAD || body.getImportId() != null) {
             throw new ApiException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
                     ErrorCode.VALIDATION,
                     "File upload and importId are not supported until step 1.6; use source paste or writer");
         }
-        ArticleSource source = ArticleApiMapper.sourceFromApi(body.source());
-        Article article = articleService.create(
-                body.office(),
-                body.title().trim(),
+        ArticleSource source = ArticleApiMapper.sourceFromApi(body.getSource().getValue());
+        com.digitilius.editoriallab.entity.Article article = articleService.create(
+                body.getOffice(),
+                body.getTitle().trim(),
                 source,
-                body.requirementsText(),
-                body.deadline(),
-                body.text());
-        return articleApiMapper.toArticleDto(article, userId);
+                body.getRequirementsText(),
+                body.getDeadline(),
+                body.getText());
+        return articleApiMapper.toArticle(article, userId);
     }
 
     @Transactional(readOnly = true)
-    public ArticleDto getArticle(UUID userId, UUID articleId) {
-        Article article = articleService.get(articleId)
+    public Article getArticle(UUID userId, UUID articleId) {
+        com.digitilius.editoriallab.entity.Article article = articleService.get(articleId)
                 .orElseThrow(() -> new ArticleNotFoundException(articleId));
-        return articleApiMapper.toArticleDto(article, userId);
+        return articleApiMapper.toArticle(article, userId);
     }
 
     @Transactional
-    public ArticleDto patchArticle(UUID userId, UUID articleId, JsonNode body) {
+    public Article patchArticle(UUID userId, UUID articleId, ArticlePatch body) {
         ArticlePatchCommand command = parsePatch(body);
-        Article article = articleService.patch(articleId, command);
-        return articleApiMapper.toArticleDto(article, userId);
+        com.digitilius.editoriallab.entity.Article article = articleService.patch(articleId, command);
+        return articleApiMapper.toArticle(article, userId);
     }
 
     @Transactional(readOnly = true)
-    public DraftDto getDraft(UUID userId, UUID articleId) {
+    public Draft getDraft(UUID userId, UUID articleId) {
         ensureArticleVisible(articleId);
         DraftState state = draftService.get(articleId)
                 .orElseThrow(() -> new ArticleNotFoundException(articleId));
-        return articleApiMapper.toDraftDto(articleId, state);
+        return articleApiMapper.toDraft(articleId, state);
     }
 
     @Transactional
-    public DraftDto putDraft(UUID userId, UUID articleId, DraftPutDto body) {
+    public Draft putDraft(UUID userId, UUID articleId, DraftPut body) {
         validateDraftPut(body);
         ensureArticleVisible(articleId);
-        String documentJson = documentJson(body.doc());
-        DraftState state = draftService.save(articleId, body.revision(), documentJson);
-        return articleApiMapper.toDraftDto(articleId, state);
+        String documentJson = documentJson(body.getDoc());
+        DraftState state = draftService.save(articleId, body.getRevision(), documentJson);
+        return articleApiMapper.toDraft(articleId, state);
     }
 
     @Transactional
-    public TextVersionSummaryDto commitVersion(UUID userId, UUID articleId, @Nullable CommitVersionDto body) {
+    public TextVersionSummary commitVersion(UUID userId, UUID articleId, CommitVersionRequest body) {
         ensureArticleVisible(articleId);
-        String comment = body == null ? null : body.comment();
-        TextVersion version = versionService.commit(
-                articleId, VersionReason.MANUAL, null, null, comment);
+        String comment = body == null ? null : body.getComment();
+        com.digitilius.editoriallab.entity.TextVersion version = versionService.commit(
+                articleId,
+                com.digitilius.editoriallab.entity.VersionReason.MANUAL,
+                null,
+                null,
+                comment);
         return articleApiMapper.toVersionSummary(version);
     }
 
     @Transactional(readOnly = true)
-    public List<TextVersionSummaryDto> listVersions(UUID userId, UUID articleId) {
+    public List<TextVersionSummary> listVersions(UUID userId, UUID articleId) {
         ensureArticleVisible(articleId);
         return versionService.list(articleId).stream()
                 .map(articleApiMapper::toVersionSummary)
@@ -165,14 +169,14 @@ public class ArticlesApiService {
     }
 
     @Transactional(readOnly = true)
-    public TextVersionDto getVersion(UUID userId, UUID versionId) {
-        TextVersion version = versionService.get(versionId)
+    public TextVersion getVersion(UUID userId, UUID versionId) {
+        com.digitilius.editoriallab.entity.TextVersion version = versionService.get(versionId)
                 .orElseThrow(() -> new VersionNotFoundException(versionId));
-        return articleApiMapper.toVersionDto(version);
+        return articleApiMapper.toVersion(version);
     }
 
     @Transactional(readOnly = true)
-    public VersionDiffDto diffVersions(UUID userId, UUID fromId, UUID toId) {
+    public VersionDiff diffVersions(UUID userId, UUID fromId, UUID toId) {
         return articleApiMapper.toVersionDiff(versionService.diff(fromId, toId));
     }
 
@@ -187,69 +191,58 @@ public class ArticlesApiService {
         }
     }
 
-    @Nullable
-    private ArticleState parseState(@Nullable String state) {
-        if (state == null || state.isBlank()) {
-            return null;
-        }
-        try {
-            return ArticleApiMapper.stateFromApi(state);
-        } catch (IllegalArgumentException exception) {
-            throw validation(exception.getMessage());
-        }
-    }
-
-    private static void validateCreate(ArticleCreateDto body) {
+    private static void validateCreate(ArticleCreate body) {
         if (body == null) {
             throw validation("Request body is required");
         }
-        if (body.office() == null) {
+        if (body.getOffice() == null) {
             throw validation("office is required");
         }
-        if (body.title() == null || body.title().isBlank()) {
+        if (body.getTitle() == null || body.getTitle().isBlank()) {
             throw validation("title is required");
         }
-        if (body.source() == null || body.source().isBlank()) {
+        if (body.getSource() == null) {
             throw validation("source is required");
         }
     }
 
-    private static void validateDraftPut(DraftPutDto body) {
-        if (body == null || body.doc() == null) {
+    private static void validateDraftPut(DraftPut body) {
+        if (body == null || body.getDoc() == null) {
             throw validation("doc is required");
         }
     }
 
-    private ArticlePatchCommand parsePatch(JsonNode body) {
-        if (body == null || !body.isObject()) {
-            throw validation("Request body must be a JSON object");
+    private ArticlePatchCommand parsePatch(ArticlePatch patch) {
+        if (patch == null) {
+            throw validation("Request body is required");
         }
         Optional<String> title = Optional.empty();
-        if (body.has("title")) {
-            JsonNode node = body.get("title");
-            if (!node.isNull() && node.asText().isBlank()) {
+        if (patch.getTitle() != null) {
+            if (patch.getTitle().isBlank()) {
                 throw validation("title must not be blank");
             }
-            title = Optional.ofNullable(node.isNull() ? null : node.asText());
+            title = Optional.of(patch.getTitle());
         }
         Optional<String> requirements = Optional.empty();
-        if (body.has("requirementsText")) {
-            JsonNode node = body.get("requirementsText");
-            requirements = Optional.of(node.isNull() ? null : node.asText());
+        JsonNullable<String> requirementsText = patch.getRequirementsText();
+        if (requirementsText != null && requirementsText.isPresent()) {
+            requirements = Optional.ofNullable(requirementsText.get());
         }
-        boolean clearDeadline = body.has("deadline") && body.get("deadline").isNull();
+        boolean clearDeadline = false;
         Optional<LocalDate> deadline = Optional.empty();
-        if (body.has("deadline") && !body.get("deadline").isNull()) {
-            try {
-                deadline = Optional.of(LocalDate.parse(body.get("deadline").asText()));
-            } catch (RuntimeException exception) {
-                throw validation("deadline must be an ISO date");
+        JsonNullable<LocalDate> deadlineNullable = patch.getDeadline();
+        if (deadlineNullable != null && deadlineNullable.isPresent()) {
+            LocalDate value = deadlineNullable.get();
+            if (value == null) {
+                clearDeadline = true;
+            } else {
+                deadline = Optional.of(value);
             }
         }
         return new ArticlePatchCommand(title, requirements, deadline, clearDeadline);
     }
 
-    private String documentJson(JsonNode doc) {
+    private String documentJson(Map<String, Object> doc) {
         try {
             return objectMapper.writeValueAsString(doc);
         } catch (Exception exception) {
