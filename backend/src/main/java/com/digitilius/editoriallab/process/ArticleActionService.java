@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
+import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.VersionReason;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.WorkActionStatus;
@@ -129,9 +130,14 @@ public class ArticleActionService {
             case CLOSE_MEANING, RETURN -> {
                 requireTask(task, FirstSliceProcess.TASK_REVIEW, action);
                 membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
-                claimIfFree(task, callerId);
+                if (claimIfFree(task, callerId)) {
+                    recordHandoverToEditor(article, caller, comment);
+                }
                 complete(task, Map.of(FirstSliceProcess.VAR_REVIEW_DECISION,
                         CLOSE_MEANING.equals(action) ? "closeMeaning" : "return"));
+                if (RETURN.equals(action)) {
+                    recordHandoverToAuthor(article, caller, comment);
+                }
             }
             default -> throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
                     "Action " + action + " is not available in this process");
@@ -142,12 +148,16 @@ public class ArticleActionService {
 
     private void commitHandedOverText(Article article, @Nullable String comment) {
         Article fresh = loadArticle(article.getId());
-        if (fresh.getCurrentVersion() == null || Boolean.TRUE.equals(fresh.getWorkingDraftDirty())) {
+        // A plain version of the submitted text, only when the draft changed since the last version.
+        if (Boolean.TRUE.equals(fresh.getWorkingDraftDirty())) {
             versionService.commit(article.getId(), VersionReason.MANUAL, null, null, comment);
         }
     }
 
-    private void claimIfFree(EngineTask task, String callerId) {
+    /**
+     * @return true when this call took the task from the pool, so the editor became its recipient
+     */
+    private boolean claimIfFree(EngineTask task, String callerId) {
         if (task.assignee() == null) {
             try {
                 engine(() -> {
@@ -158,10 +168,46 @@ public class ArticleActionService {
                 throw new ProcessActionException(ProcessActionException.Reason.TAKEN,
                         "Another editor has already taken this review");
             }
+            return true;
         } else if (!task.assignee().equals(callerId)) {
             throw new ProcessActionException(ProcessActionException.Reason.TAKEN,
                     "Another editor has already taken this review");
         }
+        return false;
+    }
+
+    /** Handover version "author to editor" once the editor who takes the review is known. */
+    private void recordHandoverToEditor(Article article, Membership editor, @Nullable String comment) {
+        Article fresh = loadArticle(article.getId());
+        UUID authorId = fresh.getAuthor().getId();
+        if (fresh.getCurrentVersion() == null) {
+            // Submit records no version when the draft was never changed; the handover is then the first one.
+            versionService.commitHandover(article.getId(), authorId, editor.getId(), comment);
+            return;
+        }
+        // Only the check runs as system; the version is committed as the editor.
+        boolean recorded = systemAuthenticator.withSystem(() -> hasHandoverTo(article.getId(), editor.getId()));
+        if (!recorded) {
+            versionService.commitHandover(article.getId(), authorId, editor.getId(), comment);
+        }
+    }
+
+    /** Handover version "editor to author" when the review returns the text to the author. */
+    private void recordHandoverToAuthor(Article article, Membership editor, @Nullable String comment) {
+        Article fresh = loadArticle(article.getId());
+        versionService.commitHandover(article.getId(), editor.getId(), fresh.getAuthor().getId(), comment);
+    }
+
+    private boolean hasHandoverTo(UUID articleId, UUID toMembershipId) {
+        return !dataManager.load(TextVersion.class)
+                .query("select v from editlab_TextVersion v where v.article.id = :articleId and v.reason = :reason "
+                        + "and v.handoverTo.id = :to")
+                .parameter("articleId", articleId)
+                .parameter("reason", VersionReason.HANDOVER.getId())
+                .parameter("to", toMembershipId)
+                .maxResults(1)
+                .list()
+                .isEmpty();
     }
 
     private void complete(EngineTask task, Map<String, String> variables) {

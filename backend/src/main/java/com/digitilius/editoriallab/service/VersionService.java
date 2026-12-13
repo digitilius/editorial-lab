@@ -69,7 +69,31 @@ public class VersionService {
                               @Nullable UUID handoverToMembershipId,
                               @Nullable String comment) {
         UUID userId = currentUserService.requireUserId();
+        return commitAs(articleId, userId, reason, handoverFromMembershipId, handoverToMembershipId, comment);
+    }
 
+    /**
+     * Records the handover of an article from one membership to another as a version with reason
+     * {@code HANDOVER}, on behalf of the receiving member. Unlike {@link #commit}, the receiver does not
+     * have to be the current assignee: the article is handed over while it waits in a pool, or back to
+     * the author after a review. The caller has already checked that the current user may do this; the
+     * current user is recorded as the one who committed the version.
+     */
+    @Transactional
+    public TextVersion commitHandover(UUID articleId,
+                                      UUID handoverFromMembershipId,
+                                      UUID handoverToMembershipId,
+                                      @Nullable String comment) {
+        return commitAs(articleId, currentUserService.requireUserId(), VersionReason.HANDOVER,
+                handoverFromMembershipId, handoverToMembershipId, comment);
+    }
+
+    private TextVersion commitAs(UUID articleId,
+                                 UUID userId,
+                                 VersionReason reason,
+                                 @Nullable UUID handoverFromMembershipId,
+                                 @Nullable UUID handoverToMembershipId,
+                                 @Nullable String comment) {
         Article article = dataManager.load(Article.class)
                 .id(articleId)
                 .lockMode(LockModeType.PESSIMISTIC_WRITE)
@@ -77,8 +101,8 @@ public class VersionService {
                 .orElseThrow(() -> new ArticleNotFoundException(articleId));
 
         Membership assignee = article.getCurrentAssignee();
-        if (assignee == null || assignee.getUser() == null
-                || !Objects.equals(userId, assignee.getUser().getId())) {
+        if (reason != VersionReason.HANDOVER && (assignee == null || assignee.getUser() == null
+                || !Objects.equals(userId, assignee.getUser().getId()))) {
             throw new DraftConflictException(DraftConflictException.Reason.NOT_ASSIGNEE);
         }
 
