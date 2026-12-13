@@ -7,6 +7,8 @@ import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
 import com.digitilius.editoriallab.api.generated.api.EventsApi;
 import com.digitilius.editoriallab.api.generated.model.EventPage;
 import com.digitilius.editoriallab.api.generated.model.EventType;
+import com.digitilius.editoriallab.api.service.EventsApiService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -14,11 +16,21 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @RestController
-public class NotImplementedEventsController implements EventsApi {
+public class EventsController implements EventsApi {
+
+    private final CurrentUserService currentUserService;
+    private final EventsApiService eventsApiService;
+
+    public EventsController(CurrentUserService currentUserService,
+                            EventsApiService eventsApiService) {
+        this.currentUserService = currentUserService;
+        this.eventsApiService = eventsApiService;
+    }
 
     @Override
     public EventPage listArticleEvents(UUID id, Integer page, Integer size) {
-        throw new OperationNotImplementedException("listArticleEvents");
+        UUID userId = currentUserService.requireUserId();
+        return eventsApiService.listArticleEvents(userId, id, page, size);
     }
 
     @Override
@@ -30,7 +42,8 @@ public class NotImplementedEventsController implements EventsApi {
                                       @Nullable UUID article,
                                       Integer page,
                                       Integer size) {
-        throw new OperationNotImplementedException("listOfficeEvents");
+        UUID userId = currentUserService.requireUserId();
+        return eventsApiService.listOfficeEvents(userId, id, from, to, type, actor, article, page, size);
     }
 
     @Override

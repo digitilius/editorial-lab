@@ -276,6 +276,22 @@ class ContractResponseValidationTest {
         assertThat(unauthenticated.statusCode()).isEqualTo(401);
         OpenApiResponseValidator.assertValidGet("/me", unauthenticated);
 
+        String articleEventsPath = articlePath + "/events";
+        HttpResponse<String> articleEvents = client.get("/api/v1" + articleEventsPath, authorToken);
+        assertThat(articleEvents.statusCode()).isEqualTo(200);
+        OpenApiResponseValidator.assertValidGet(articleEventsPath, articleEvents);
+
+        String officeEventsPath = "/offices/" + office.getId() + "/events";
+        HttpResponse<String> officeEvents = client.get("/api/v1" + officeEventsPath, editorToken);
+        assertThat(officeEvents.statusCode()).isEqualTo(200);
+        OpenApiResponseValidator.assertValidGet(officeEventsPath, officeEvents);
+
+        HttpResponse<String> eventsBadRange = client.get(
+                "/api/v1" + officeEventsPath + "?from=2030-02-01T00:00:00Z&to=2030-01-01T00:00:00Z",
+                editorToken);
+        assertThat(eventsBadRange.statusCode()).isEqualTo(400);
+        OpenApiResponseValidator.assertValidGet(officeEventsPath, eventsBadRange);
+
         String usagePath = "/offices/" + office.getId() + "/usage";
         HttpResponse<String> notImplemented = client.get("/api/v1" + usagePath, editorToken);
         assertThat(notImplemented.statusCode()).isEqualTo(501);

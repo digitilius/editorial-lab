@@ -240,7 +240,7 @@ public class ArticleApiMapper {
     }
 
     @Nullable
-    private MemberRef toMemberRef(@Nullable Membership membership) {
+    public MemberRef toMemberRef(@Nullable Membership membership) {
         if (membership == null) {
             return null;
         }
