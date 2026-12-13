@@ -6,6 +6,8 @@ package com.digitilius.editoriallab.api.error;
 import com.digitilius.editoriallab.document.DocumentErrorCode;
 import com.digitilius.editoriallab.document.DocumentValidationDetail;
 import com.digitilius.editoriallab.document.DocumentValidationException;
+import com.digitilius.editoriallab.security.NotAuthenticatedException;
+import com.digitilius.editoriallab.security.NotOfficeMemberException;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.DraftConflictException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
@@ -86,14 +88,29 @@ public class ApiExceptionHandler {
                 exception.getMessage()));
     }
 
+    @ExceptionHandler(NotAuthenticatedException.class)
+    ResponseEntity<ProblemResponse> handleNotAuthenticated(NotAuthenticatedException exception) {
+        return problem(HttpStatus.UNAUTHORIZED, ProblemResponse.of(
+                ErrorCode.UNAUTHENTICATED,
+                HttpStatus.UNAUTHORIZED.value(),
+                HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(NotOfficeMemberException.class)
+    ResponseEntity<ProblemResponse> handleNotOfficeMember(NotOfficeMemberException exception) {
+        return problem(HttpStatus.FORBIDDEN, ProblemResponse.of(
+                ErrorCode.NO_MEMBERSHIP,
+                HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
     @ExceptionHandler({AccessDeniedException.class, io.jmix.core.security.AccessDeniedException.class})
     ResponseEntity<ProblemResponse> handleAccessDenied(RuntimeException exception) {
         String message = exception.getMessage();
-        ErrorCode code = message != null && message.toLowerCase().contains("not an active member")
-                ? ErrorCode.NO_MEMBERSHIP
-                : ErrorCode.ROLE_REQUIRED;
         return problem(HttpStatus.FORBIDDEN, ProblemResponse.of(
-                code,
+                ErrorCode.ROLE_REQUIRED,
                 HttpStatus.FORBIDDEN.value(),
                 HttpStatus.FORBIDDEN.getReasonPhrase(),
                 message));

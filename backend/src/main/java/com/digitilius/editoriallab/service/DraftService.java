@@ -3,7 +3,7 @@
 
 package com.digitilius.editoriallab.service;
 
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.document.DocumentProcessor;
 import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.entity.Article;

@@ -1,14 +1,11 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package com.digitilius.editoriallab.api.service;
+package com.digitilius.editoriallab.security;
 
-import com.digitilius.editoriallab.api.error.ApiException;
-import com.digitilius.editoriallab.api.error.ErrorCode;
 import com.digitilius.editoriallab.entity.User;
 import io.jmix.core.DataManager;
 import io.jmix.core.security.CurrentAuthentication;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +33,7 @@ public class CurrentUserService {
     public UUID requireUserId() {
         UserDetails userDetails = currentAuthentication.getUser();
         if (!(userDetails instanceof User user) || user.getId() == null) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHENTICATED, "Not authenticated");
+            throw new NotAuthenticatedException();
         }
         return user.getId();
     }

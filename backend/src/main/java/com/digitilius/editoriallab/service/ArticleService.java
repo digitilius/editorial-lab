@@ -3,7 +3,8 @@
 
 package com.digitilius.editoriallab.service;
 
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
+import com.digitilius.editoriallab.security.NotOfficeMemberException;
 import com.digitilius.editoriallab.document.DocumentProcessor;
 import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.document.PastePlainTextConverter;
@@ -181,7 +182,7 @@ public class ArticleService {
                 .parameter("userId", userId)
                 .parameter("officeId", officeId)
                 .optional()
-                .orElseThrow(() -> new AccessDeniedException("User is not an active member of the office"));
+                .orElseThrow(NotOfficeMemberException::new);
     }
 
     private void requirePatchAccess(Article article) {

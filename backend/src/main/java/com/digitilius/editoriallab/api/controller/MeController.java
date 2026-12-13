@@ -5,7 +5,7 @@ package com.digitilius.editoriallab.api.controller;
 
 import com.digitilius.editoriallab.api.dto.MeDto;
 import com.digitilius.editoriallab.api.dto.MePatchDto;
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.api.service.MeApiService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;

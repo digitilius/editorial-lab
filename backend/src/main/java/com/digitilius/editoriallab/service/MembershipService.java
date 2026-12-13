@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.service;
 
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.security.NotOfficeMemberException;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import io.jmix.core.DataManager;
@@ -68,13 +69,14 @@ public class MembershipService {
      * roles they need. See {@code docs/questions.md}.
      *
      * @return the role of the user in the office
-     * @throws AccessDeniedException if the user is not an active member or the role is not allowed
+     * @throws NotOfficeMemberException if the user is not an active member of the office
+     * @throws AccessDeniedException if the role is not allowed for this action
      */
     // TODO(question-1): replace the explicit allowed roles with a designed action-to-role mapping.
     @Transactional(readOnly = true)
     public MembershipRole requireRole(UUID userId, UUID officeId, MembershipRole... allowedRoles) {
         MembershipRole role = findRole(userId, officeId)
-                .orElseThrow(() -> new AccessDeniedException("User is not an active member of the office"));
+                .orElseThrow(NotOfficeMemberException::new);
         for (MembershipRole allowedRole : allowedRoles) {
             if (allowedRole == role) {
                 return role;

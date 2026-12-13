@@ -4,7 +4,7 @@
 package com.digitilius.editoriallab.api.controller;
 
 import com.digitilius.editoriallab.api.dto.OfficeSettingsDto;
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.api.service.OfficeSettingsApiService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

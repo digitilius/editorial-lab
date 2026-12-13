@@ -6,7 +6,7 @@ package com.digitilius.editoriallab.api.controller;
 import com.digitilius.editoriallab.api.dto.TextVersionDto;
 import com.digitilius.editoriallab.api.dto.VersionDiffDto;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;

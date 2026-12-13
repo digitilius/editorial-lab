@@ -5,7 +5,7 @@ package com.digitilius.editoriallab.api.controller;
 
 import com.digitilius.editoriallab.api.dto.DictionaryDto;
 import com.digitilius.editoriallab.api.dto.DictionaryEntryDto;
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.api.service.DictionaryApiService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;

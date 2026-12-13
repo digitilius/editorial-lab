@@ -11,7 +11,7 @@ import com.digitilius.editoriallab.api.dto.DraftDto;
 import com.digitilius.editoriallab.api.dto.DraftPutDto;
 import com.digitilius.editoriallab.api.dto.TextVersionSummaryDto;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
-import com.digitilius.editoriallab.api.service.CurrentUserService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;

@@ -160,11 +160,18 @@ public class ArticleApiMapper {
             case DRAFT -> "draft";
             case REVIEW -> "review";
             case MEANING_CLOSED -> "meaningClosed";
-            case VERIFIED, AGREED -> "meaningClosed";
-            case READY_TO_RELEASE, CORRECTED -> "readyToRelease";
+            case READY_TO_RELEASE -> "readyToRelease";
             case PUBLISHED -> "published";
             case REJECTED -> "rejected";
+            case VERIFIED -> throw outOfMvpContract(state);
+            case AGREED -> throw outOfMvpContract(state);
+            case CORRECTED -> throw outOfMvpContract(state);
         };
+    }
+
+    private static IllegalStateException outOfMvpContract(ArticleState state) {
+        return new IllegalStateException(
+                "Article state %s is outside the MVP API contract".formatted(state.name()));
     }
 
     private static String toApiSource(@Nullable ArticleSource source) {
