@@ -74,6 +74,7 @@ public class Step13EntitiesTest {
         TextVersion loadedV1 = dataManager.load(TextVersion.class).id(version1.getId()).one();
         TextVersion loadedV2 = dataManager.load(TextVersion.class).id(version2.getId()).one();
 
+        assertThat(loaded.getNumber()).isEqualTo(1L);
         assertThat(loaded.getState()).isEqualTo(ArticleState.DRAFT);
         assertThat(loaded.getSource()).isEqualTo(ArticleSource.PASTE);
         assertThat(loaded.getDraftRevision()).isZero();

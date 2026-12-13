@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 
 @JmixEntity
 @Table(name = "EDITLAB_ARTICLE", indexes = {
+        @Index(name = "IDX_UNQ_EDITLAB_ARTICLE_OFFICE_NUMBER", columnList = "OFFICE_ID, NUMBER", unique = true),
         @Index(name = "IDX_EDITLAB_ARTICLE_OFFICE", columnList = "OFFICE_ID"),
         @Index(name = "IDX_EDITLAB_ARTICLE_AUTHOR", columnList = "AUTHOR_ID"),
         @Index(name = "IDX_EDITLAB_ARTICLE_CURRENT_ASSIGNEE", columnList = "CURRENT_ASSIGNEE_ID"),
@@ -35,7 +36,7 @@ public class Article extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private EditorialOffice office;
 
-    @Column(name = "NUMBER")
+    @Column(name = "NUMBER", nullable = false)
     private Long number;
 
     @InstanceName
