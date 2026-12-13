@@ -17,5 +17,6 @@ public enum ErrorCode {
     STALE_REVISION,
     UNKNOWN_NODE,
     SCHEMA_VERSION,
-    CONFLICT
+    CONFLICT,
+    NOT_IMPLEMENTED
 }

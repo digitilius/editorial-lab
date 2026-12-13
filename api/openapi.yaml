@@ -7,7 +7,7 @@ info:
     identifier: AGPL-3.0-only
   version: 1.0.0-draft
   description: 'Контракт 5 из 5 (2026-11-03). Источник: architecture/api.md и контракты document-schema, anchor, check-block, llm-gateway. Все пути — /api/v1. DTO, не сущности. Ошибки — application/problem+json
-    (RFC 9457).'
+    (RFC 9457). Операции, которые ещё не реализованы, отвечают 501 NOT_IMPLEMENTED.'
 servers:
 - url: /api/v1
 security:
@@ -1521,6 +1521,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    NotImplemented:
+      description: '501 — NOT_IMPLEMENTED: операция ещё не реализована'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
     ArticleState:
       type: string
@@ -1754,6 +1760,7 @@ components:
       - BYOK_KEY_FAILED
       - RATE_LIMITED
       - CONFLICT
+      - NOT_IMPLEMENTED
     Blocker:
       type: object
       properties:

@@ -269,7 +269,7 @@ class ArticlesApiIntegrationTest {
         JsonNode problem = client.readProblem(response);
         assertThat(problem.path("title").asString()).isEqualTo("Not Implemented");
         assertThat(problem.path("detail").asString()).contains("listActions");
-        assertThat(problem.path("code").isMissingNode() || problem.path("code").isNull()).isTrue();
+        assertThat(problem.path("code").asString()).isEqualTo("NOT_IMPLEMENTED");
         assertThat(response.headers().firstValue("Content-Type"))
                 .hasValueSatisfying(value -> assertThat(value).contains("application/problem+json"));
     }

@@ -122,11 +122,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(OperationNotImplementedException.class)
     ResponseEntity<ProblemResponse> handleOperationNotImplemented(OperationNotImplementedException exception) {
-        // TODO(1.4.6): set code to ErrorCode.NOT_IMPLEMENTED when added to contract and openapi.yaml
         String detail = "Operation \"" + exception.getOperationId() + "\" is not implemented";
-        return problem(HttpStatus.NOT_IMPLEMENTED, ProblemResponse.withoutCode(
+        return problem(HttpStatus.NOT_IMPLEMENTED, ProblemResponse.of(
+                ErrorCode.NOT_IMPLEMENTED,
                 HttpStatus.NOT_IMPLEMENTED.value(),
-                "Not Implemented",
+                HttpStatus.NOT_IMPLEMENTED.getReasonPhrase(),
                 detail));
     }
 

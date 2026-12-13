@@ -29,7 +29,12 @@ public class EditorialLabSecurityConfiguration {
     @Bean
     @Order(JmixSecurityFilterChainOrder.CUSTOM)
     SecurityFilterChain publicFilterChain(HttpSecurity http) throws Exception {
-        http.securityMatcher("/public/**", "/actuator/health", "/actuator/health/**")
+        http.securityMatcher(
+                        "/public/**",
+                        "/actuator/health",
+                        "/actuator/health/**",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**")
                 .authorizeHttpRequests(authorize ->
                         authorize.anyRequest().permitAll()
                 );

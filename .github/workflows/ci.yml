@@ -23,6 +23,11 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build --no-daemon
+      - name: Upload springdoc OpenAPI snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: springdoc-openapi
+          path: backend/build/openapi/springdoc.json
       - name: Test report on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -44,7 +49,7 @@ jobs:
           fi
 
   openapi:
-    # Lint of the OpenAPI contract; the springdoc-vs-contract check (oasdiff) is added in step 1.4.6.
+    needs: backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,3 +58,21 @@ jobs:
           node-version: "22"
       - name: Redocly lint
         run: npx --yes @redocly/cli@2.91.0 lint api/openapi.yaml
+      - name: Download springdoc OpenAPI snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: springdoc-openapi
+          path: backend-artifact
+      - name: Install oasdiff
+        run: |
+          OASDIFF_VERSION=v1.43.0
+          curl -fsSL "https://github.com/oasdiff/oasdiff/releases/download/${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION#v}_linux_amd64.tar.gz" \
+            | tar -xz -C /tmp
+          sudo mv /tmp/oasdiff /usr/local/bin/oasdiff
+          oasdiff --version
+      - name: Compare contract with springdoc output (report only)
+        # Report-only until the springdoc-vs-contract differences are resolved (step 1.4.6, #58):
+        # the first run found about 255 ERR-level findings, mostly springdoc artefacts.
+        run: |
+          oasdiff breaking api/openapi.yaml backend-artifact/springdoc.json --strip-prefix-revision /api/v1 | tee oasdiff-report.txt
+          echo "oasdiff ERR/WARN findings: $(grep -cE '^(error|warning)' oasdiff-report.txt || true)" >> "$GITHUB_STEP_SUMMARY"

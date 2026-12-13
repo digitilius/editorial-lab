@@ -15,6 +15,7 @@
 
 ## Как пользоваться
 - Проверка: `npx @redocly/cli lint api/openapi.yaml` (2026-11-03: валидно, 1 предупреждение — `SseEvent` используется только из расширения `x-sse-data-schema`).
+- 501: нереализованные операции отвечают `application/problem+json` с `code` = `NOT_IMPLEMENTED` (переиспользуемый ответ `components.responses.NotImplemented`, шаг 1.4.6).
 - Пример из `document-schema.md` проходит `document.schema.json` (jsonschema, Draft 2020-12).
 - Фронт: типы генерируются `openapi-typescript` → `src/api/schema.d.ts`, клиент — `openapi-fetch` поверх TanStack Query; генерация в CI, ручные правки типов запрещены. Тип документа — из `document.schema.json` (`json-schema-to-typescript`).
 - SSE на фронте — `@microsoft/fetch-event-source` (нужен заголовок `Authorization`; штатный `EventSource` его не шлёт).

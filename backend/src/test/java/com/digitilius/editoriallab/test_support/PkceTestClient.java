@@ -83,6 +83,14 @@ public final class PkceTestClient {
         return send(HttpClient.newHttpClient(), authorizedJsonRequest(path, accessToken, "POST", jsonBody));
     }
 
+    public HttpResponse<String> delete(String path, String accessToken) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path)).DELETE();
+        if (accessToken != null) {
+            builder.header("Authorization", "Bearer " + accessToken);
+        }
+        return send(HttpClient.newHttpClient(), builder.build());
+    }
+
     public JsonNode readProblem(HttpResponse<String> response) throws Exception {
         return objectMapper.readTree(response.body());
     }
