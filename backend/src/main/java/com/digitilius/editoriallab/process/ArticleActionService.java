@@ -1,0 +1,252 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.process;
+
+import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.MembershipRole;
+import com.digitilius.editoriallab.entity.VersionReason;
+import com.digitilius.editoriallab.entity.WorkAction;
+import com.digitilius.editoriallab.entity.WorkActionStatus;
+import com.digitilius.editoriallab.entity.WorkActionType;
+import com.digitilius.editoriallab.security.NotOfficeMemberException;
+import com.digitilius.editoriallab.service.ArticleNotFoundException;
+import com.digitilius.editoriallab.service.ArticleService;
+import com.digitilius.editoriallab.service.MembershipService;
+import com.digitilius.editoriallab.service.VersionService;
+import io.jmix.core.DataManager;
+import io.jmix.core.FetchPlan;
+import io.jmix.core.security.SystemAuthenticator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The action panel of an article and its actions in the first slice: {@code submit} by the author
+ * ({@code tDraft}), {@code close-meaning} and {@code return} by an editor ({@code tReview}).
+ *
+ * <p>An editor takes the review task from the pool implicitly with the first action (claim); when
+ * another editor already holds it, the action is refused with {@link ProcessActionException.Reason#TAKEN}.
+ * After a successful complete the projection runs synchronously, so the returned panel, the article
+ * state and the work actions already show the result; webhooks and polling only catch up.
+ */
+@Service
+public class ArticleActionService {
+
+    public static final String SUBMIT = "submit";
+    public static final String CLOSE_MEANING = "close-meaning";
+    public static final String RETURN = "return";
+
+    private static final Logger log = LoggerFactory.getLogger(ArticleActionService.class);
+
+    /** A button of the panel. */
+    public record Button(String action, String label, boolean enabled, boolean requiresReason) {
+    }
+
+    /** The panel of an article for one member. */
+    public record Panel(Article article, @Nullable WorkAction openAction, List<Button> buttons) {
+    }
+
+    private final ArticleService articleService;
+    private final MembershipService membershipService;
+    private final VersionService versionService;
+    private final EngineClient engineClient;
+    private final TaskProjection taskProjection;
+    private final DataManager dataManager;
+    private final SystemAuthenticator systemAuthenticator;
+
+    public ArticleActionService(ArticleService articleService,
+                                MembershipService membershipService,
+                                VersionService versionService,
+                                EngineClient engineClient,
+                                TaskProjection taskProjection,
+                                DataManager dataManager,
+                                SystemAuthenticator systemAuthenticator) {
+        this.articleService = articleService;
+        this.membershipService = membershipService;
+        this.versionService = versionService;
+        this.engineClient = engineClient;
+        this.taskProjection = taskProjection;
+        this.dataManager = dataManager;
+        this.systemAuthenticator = systemAuthenticator;
+    }
+
+    /**
+     * The panel as the member sees it.
+     *
+     * @throws ArticleNotFoundException when the article does not exist or is not visible to the caller
+     */
+    public Panel panel(UUID articleId, UUID userId) {
+        Article article = visibleArticle(articleId);
+        Optional<Membership> caller = membershipService.findActiveMembership(userId, article.getOffice().getId());
+        WorkAction open = openAction(articleId).orElse(null);
+        Article fresh = loadArticle(articleId);
+        return new Panel(fresh, open, buttons(fresh, open, caller.orElse(null)));
+    }
+
+    /**
+     * Performs a panel action and returns the new panel.
+     *
+     * @throws ArticleNotFoundException when the article is not visible to the caller
+     * @throws NotOfficeMemberException when the caller has no active membership in the office
+     * @throws ProcessActionException when the action does not fit the current task
+     */
+    public Panel perform(UUID articleId, UUID userId, String action, @Nullable String comment) {
+        Article article = visibleArticle(articleId);
+        UUID officeId = article.getOffice().getId();
+        Membership caller = membershipService.findActiveMembership(userId, officeId)
+                .orElseThrow(NotOfficeMemberException::new);
+        WorkAction open = openAction(articleId)
+                .orElseThrow(() -> new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                        "The article has no open action"));
+        EngineTask task = engine(() -> engineClient.getTask(open.getTaskId())).orElse(null);
+        if (task == null) {
+            reconcileQuietly(articleId);
+            throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                    "The action has already been completed");
+        }
+        String callerId = caller.getId().toString();
+        switch (action) {
+            case SUBMIT -> {
+                requireTask(task, FirstSliceProcess.TASK_DRAFT, action);
+                if (!callerId.equals(task.assignee())) {
+                    throw new ProcessActionException(ProcessActionException.Reason.NOT_ASSIGNEE,
+                            "Only the author of the draft can submit it");
+                }
+                commitHandedOverText(article, comment);
+                complete(task, Map.of());
+            }
+            case CLOSE_MEANING, RETURN -> {
+                requireTask(task, FirstSliceProcess.TASK_REVIEW, action);
+                membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
+                claimIfFree(task, callerId);
+                complete(task, Map.of(FirstSliceProcess.VAR_REVIEW_DECISION,
+                        CLOSE_MEANING.equals(action) ? "closeMeaning" : "return"));
+            }
+            default -> throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                    "Action " + action + " is not available in this process");
+        }
+        reconcileQuietly(articleId);
+        return panel(articleId, userId);
+    }
+
+    private void commitHandedOverText(Article article, @Nullable String comment) {
+        Article fresh = loadArticle(article.getId());
+        if (fresh.getCurrentVersion() == null || Boolean.TRUE.equals(fresh.getWorkingDraftDirty())) {
+            versionService.commit(article.getId(), VersionReason.MANUAL, null, null, comment);
+        }
+    }
+
+    private void claimIfFree(EngineTask task, String callerId) {
+        if (task.assignee() == null) {
+            try {
+                engine(() -> {
+                    engineClient.claim(task.id(), callerId);
+                    return null;
+                });
+            } catch (EngineConflictException e) {
+                throw new ProcessActionException(ProcessActionException.Reason.TAKEN,
+                        "Another editor has already taken this review");
+            }
+        } else if (!task.assignee().equals(callerId)) {
+            throw new ProcessActionException(ProcessActionException.Reason.TAKEN,
+                    "Another editor has already taken this review");
+        }
+    }
+
+    private void complete(EngineTask task, Map<String, String> variables) {
+        try {
+            engine(() -> {
+                engineClient.complete(task.id(), variables);
+                return null;
+            });
+        } catch (EngineNotFoundException e) {
+            throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                    "The action has already been completed");
+        } catch (EngineConflictException e) {
+            throw new ProcessActionException(ProcessActionException.Reason.TAKEN, "The task is held by someone else");
+        }
+    }
+
+    private static void requireTask(EngineTask task, String taskDefinitionKey, String action) {
+        if (!taskDefinitionKey.equals(task.taskDefinitionKey())) {
+            throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                    "Action " + action + " is not available in the current step");
+        }
+    }
+
+    private static <T> T engine(java.util.function.Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (EngineConflictException | EngineNotFoundException e) {
+            throw e;
+        } catch (EngineException e) {
+            throw new ProcessActionException(ProcessActionException.Reason.ENGINE_UNAVAILABLE,
+                    "The process engine is unavailable, try again later");
+        }
+    }
+
+    private void reconcileQuietly(UUID articleId) {
+        try {
+            taskProjection.reconcileArticle(articleId);
+        } catch (EngineException e) {
+            log.warn("Article {} not reconciled after an action: {}", articleId, e.getMessage());
+        }
+    }
+
+    private List<Button> buttons(Article article, @Nullable WorkAction open, @Nullable Membership caller) {
+        List<Button> buttons = new ArrayList<>();
+        if (open == null || caller == null) {
+            return buttons;
+        }
+        UUID holder = open.getMembership() == null ? null : open.getMembership().getId();
+        if (article.getState() == ArticleState.DRAFT && open.getActionType() == WorkActionType.SELF_CHECK) {
+            buttons.add(new Button(SUBMIT, "Сдать редактору", Objects.equals(holder, caller.getId()), false));
+        } else if (article.getState() == ArticleState.REVIEW && open.getActionType() == WorkActionType.REVIEW) {
+            boolean editor = caller.getRole() == MembershipRole.EDITOR;
+            boolean free = holder == null || holder.equals(caller.getId());
+            buttons.add(new Button(CLOSE_MEANING, "Смысл закрыт", editor && free, false));
+            buttons.add(new Button(RETURN, "Вернуть автору", editor && free, false));
+        }
+        return buttons;
+    }
+
+    private Article visibleArticle(UUID articleId) {
+        Article article = articleService.get(articleId).orElseThrow(() -> new ArticleNotFoundException(articleId));
+        return systemAuthenticator.withSystem(() -> dataManager.load(Article.class)
+                .id(article.getId())
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("office", FetchPlan.BASE))
+                .one());
+    }
+
+    private Article loadArticle(UUID articleId) {
+        return systemAuthenticator.withSystem(() -> dataManager.load(Article.class)
+                .id(articleId)
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
+                        .add("office", FetchPlan.BASE)
+                        .add("currentVersion", FetchPlan.BASE)
+                        .add("currentAssignee", b -> b.addFetchPlan(FetchPlan.BASE).add("user", FetchPlan.BASE)))
+                .one());
+    }
+
+    private Optional<WorkAction> openAction(UUID articleId) {
+        return systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
+                .query("select e from editlab_WorkAction e where e.article.id = :articleId and e.status = :status "
+                        + "order by e.createdAt desc")
+                .parameter("articleId", articleId)
+                .parameter("status", WorkActionStatus.OPEN.getId())
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("membership", FetchPlan.BASE))
+                .maxResults(1)
+                .optional());
+    }
+}

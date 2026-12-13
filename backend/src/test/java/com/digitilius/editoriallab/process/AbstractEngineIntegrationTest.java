@@ -10,6 +10,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EngineWebhookEvent;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
+import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.process.webhook.WebhookSignatureVerifier;
@@ -57,6 +58,8 @@ import java.util.UUID;
 @ExtendWith(AuthenticatedAsAdmin.class)
 @Testcontainers(disabledWithoutDocker = true)
 abstract class AbstractEngineIntegrationTest {
+
+    static final String PASSWORD = "secret";
 
     @DynamicPropertySource
     static void engineProperties(DynamicPropertyRegistry registry) {
@@ -118,8 +121,29 @@ abstract class AbstractEngineIntegrationTest {
                 .list();
         events.forEach(dataManager::remove);
         TestEventCleanup.prepareOfficeTeardownFromObjects(dataManager, toRemove);
+        for (Object entity : toRemove) {
+            if (entity instanceof Article article) {
+                removeVersions(article);
+            }
+        }
         for (int i = toRemove.size() - 1; i >= 0; i--) {
             remove(toRemove.get(i));
+        }
+    }
+
+    private void removeVersions(Article article) {
+        dataManager.load(Article.class).id(article.getId()).optional().ifPresent(loaded -> {
+            if (loaded.getCurrentVersion() != null) {
+                loaded.setCurrentVersion(null);
+                dataManager.save(new SaveContext().saving(loaded).setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true));
+            }
+        });
+        List<TextVersion> versions = dataManager.load(TextVersion.class)
+                .query("select v from editlab_TextVersion v where v.article.id = :id")
+                .parameter("id", article.getId())
+                .list();
+        if (!versions.isEmpty()) {
+            dataManager.save(new SaveContext().removing(versions).setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true));
         }
     }
 
@@ -187,6 +211,7 @@ abstract class AbstractEngineIntegrationTest {
     private User saveUser(String prefix) {
         User user = dataManager.create(User.class);
         user.setUsername(prefix + "-" + System.nanoTime());
+        user.setPassword("{noop}" + PASSWORD);
         User saved = dataManager.save(user);
         toRemove.add(saved);
         return saved;

@@ -3,6 +3,8 @@
 
 package com.digitilius.editoriallab.api.error;
 
+import com.digitilius.editoriallab.process.ProcessActionException;
+
 import com.digitilius.editoriallab.document.DocumentErrorCode;
 import com.digitilius.editoriallab.document.DocumentValidationDetail;
 import com.digitilius.editoriallab.document.DocumentValidationException;
@@ -75,6 +77,21 @@ public class ApiExceptionHandler {
                 code,
                 HttpStatus.CONFLICT.value(),
                 HttpStatus.CONFLICT.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ProcessActionException.class)
+    ResponseEntity<ProblemResponse> handleProcessAction(ProcessActionException exception) {
+        HttpStatus status = exception.getReason() == ProcessActionException.Reason.ENGINE_UNAVAILABLE
+                ? HttpStatus.SERVICE_UNAVAILABLE
+                : HttpStatus.CONFLICT;
+        ErrorCode code = exception.getReason() == ProcessActionException.Reason.NOT_ASSIGNEE
+                ? ErrorCode.NOT_ASSIGNEE
+                : ErrorCode.CONFLICT;
+        return problem(status, ProblemResponse.of(
+                code,
+                status.value(),
+                status.getReasonPhrase(),
                 exception.getMessage()));
     }
 
