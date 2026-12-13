@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.TextVersion;
 import io.jmix.security.model.RowLevelBiPredicate;
 import io.jmix.security.model.RowLevelPolicyAction;
@@ -42,6 +43,23 @@ public interface OwnArticlesRole {
 
     String ARTICLE_READ_WHERE = "(" + EDITOR_EXISTS + " or " + AUTHOR_EXISTS + " or " + ASSIGNEE_EXISTS + ")";
 
+    String EVENT_ARTICLE_READ =
+            "(exists (select 1 from editlab_Membership own_editor_m "
+                    + "where own_editor_m.office = {E}.article.office "
+                    + "and own_editor_m.user.id = :current_user_id "
+                    + "and own_editor_m.active = true "
+                    + "and own_editor_m.role = 'editor') "
+                    + "or exists (select 1 from editlab_Membership own_author_m "
+                    + "where own_author_m = {E}.article.author "
+                    + "and own_author_m.user.id = :current_user_id "
+                    + "and own_author_m.active = true) "
+                    + "or exists (select 1 from editlab_Membership own_assignee_m "
+                    + "where own_assignee_m = {E}.article.currentAssignee "
+                    + "and own_assignee_m.user.id = :current_user_id "
+                    + "and own_assignee_m.active = true))";
+
+    String EVENT_READ_WHERE = "({E}.article is null or " + EVENT_ARTICLE_READ + ")";
+
     String TEXT_VERSION_READ_WHERE =
             "exists (select 1 from editlab_Article own_art "
                     + "where own_art = {E}.article "
@@ -64,6 +82,9 @@ public interface OwnArticlesRole {
 
     @JpqlRowLevelPolicy(entityClass = TextVersion.class, where = TEXT_VERSION_READ_WHERE)
     void textVersionRead();
+
+    @JpqlRowLevelPolicy(entityClass = Event.class, where = EVENT_READ_WHERE)
+    void eventRead();
 
     @PredicateRowLevelPolicy(entityClass = Article.class,
             actions = {RowLevelPolicyAction.CREATE})
@@ -91,5 +112,18 @@ public interface OwnArticlesRole {
     default RowLevelBiPredicate<TextVersion, ApplicationContext> textVersionUpdateDelete() {
         return (version, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
                 .canAccessTextVersion(version);
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Event.class,
+            actions = {RowLevelPolicyAction.CREATE})
+    default RowLevelBiPredicate<Event, ApplicationContext> eventCreate() {
+        return (event, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
+                .canCreateEvent(event);
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Event.class,
+            actions = {RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Event, ApplicationContext> eventUpdateDelete() {
+        return (event, applicationContext) -> false;
     }
 }

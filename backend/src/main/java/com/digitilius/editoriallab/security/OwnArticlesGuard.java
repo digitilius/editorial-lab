@@ -5,12 +5,14 @@ package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.service.MembershipService;
 import io.jmix.core.security.CurrentAuthentication;
+import io.jmix.core.security.SystemAuthenticator;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
@@ -24,11 +26,14 @@ import java.util.UUID;
 public class OwnArticlesGuard {
 
     private final CurrentAuthentication currentAuthentication;
+    private final SystemAuthenticator systemAuthenticator;
     private final MembershipService membershipService;
 
     public OwnArticlesGuard(CurrentAuthentication currentAuthentication,
+                            SystemAuthenticator systemAuthenticator,
                             MembershipService membershipService) {
         this.currentAuthentication = currentAuthentication;
+        this.systemAuthenticator = systemAuthenticator;
         this.membershipService = membershipService;
     }
 
@@ -85,6 +90,41 @@ public class OwnArticlesGuard {
         return canAccessTextVersion(version);
     }
 
+    /**
+     * Office-level events ({@code article == null}) are allowed when {@link IsolationRole} already
+     * confirmed membership; article-bound events require the same access as the article.
+     */
+    public boolean canCreateEvent(@Nullable Event event) {
+        if (event == null) {
+            return false;
+        }
+        Article article = event.getArticle();
+        if (article == null) {
+            return true;
+        }
+        UUID userId = currentUserId();
+        if (userId == null) {
+            return false;
+        }
+        EditorialOffice office = article.getOffice();
+        if (office == null || office.getId() == null) {
+            return false;
+        }
+        if (membershipService.findRole(userId, office.getId()).orElse(null) == MembershipRole.EDITOR) {
+            return true;
+        }
+        UUID userMembershipId = userMembershipIdInOffice(userId, office.getId());
+        if (userMembershipId == null) {
+            return false;
+        }
+        Membership author = article.getAuthor();
+        if (author != null && userMembershipId.equals(author.getId())) {
+            return true;
+        }
+        Membership assignee = article.getCurrentAssignee();
+        return assignee != null && userMembershipId.equals(assignee.getId());
+    }
+
     @Nullable
     private UUID currentUserId() {
         UserDetails userDetails = currentAuthentication.getUser();
@@ -92,6 +132,12 @@ public class OwnArticlesGuard {
             return null;
         }
         return user.getId();
+    }
+
+    @Nullable
+    private UUID userMembershipIdInOffice(UUID userId, UUID officeId) {
+        return systemAuthenticator.withSystem(
+                () -> membershipService.findMembershipId(userId, officeId).orElse(null));
     }
 
     private static boolean isUserOfMembership(UUID userId, @Nullable Membership membership) {

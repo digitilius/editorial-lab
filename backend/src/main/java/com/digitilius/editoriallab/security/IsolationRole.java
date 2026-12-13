@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
+import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
@@ -107,6 +108,11 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void exportRead();
 
+    @JpqlRowLevelPolicy(entityClass = Event.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void eventRead();
+
     /**
      * An office has no members before it is stored, so a user restricted by this role cannot
      * create an office. Offices are created with the {@code admin} role.
@@ -192,6 +198,19 @@ public interface IsolationRole {
     default RowLevelBiPredicate<Export, ApplicationContext> exportWrite() {
         return (export, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(export.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Event.class,
+            actions = {RowLevelPolicyAction.CREATE})
+    default RowLevelBiPredicate<Event, ApplicationContext> eventCreate() {
+        return (event, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(event.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Event.class,
+            actions = {RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Event, ApplicationContext> eventUpdateDelete() {
+        return (event, applicationContext) -> false;
     }
 
     /**

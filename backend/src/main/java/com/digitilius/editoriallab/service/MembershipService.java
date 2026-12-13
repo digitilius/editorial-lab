@@ -62,6 +62,20 @@ public class MembershipService {
     }
 
     /**
+     * Returns the active membership id of the user in the office, if any.
+     */
+    @Transactional(readOnly = true)
+    public Optional<UUID> findMembershipId(UUID userId, UUID officeId) {
+        return dataManager.load(Membership.class)
+                .query("select m from editlab_Membership m "
+                        + "where m.user.id = :userId and m.office.id = :officeId and m.active = true")
+                .parameter("userId", userId)
+                .parameter("officeId", officeId)
+                .optional()
+                .map(Membership::getId);
+    }
+
+    /**
      * Checks that the user is an active member of the office and has one of the allowed roles.
      * <p>
      * The concrete action-to-role mapping ({@code finding.decide}, {@code article.release},
