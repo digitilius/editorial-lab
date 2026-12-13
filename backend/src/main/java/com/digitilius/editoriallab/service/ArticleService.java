@@ -98,8 +98,39 @@ public class ArticleService {
                     "Article source upload is not supported until step 1.6 (importId)");
         }
 
-        EditorialOffice office = dataManager.load(EditorialOffice.class).id(officeId).one();
         String rawDocumentJson = initialDocumentJson(source, text, format);
+        return persist(membership, officeId, title, source, requirementsText, deadline, rawDocumentJson,
+                source == ArticleSource.PASTE, Map.of("source", source.getId()));
+    }
+
+    /**
+     * Creates a draft article with source {@code upload} from a converted document (step 1.6.6); the
+     * caller links the import and moves its images.
+     */
+    @Transactional
+    public Article createFromImport(UUID officeId,
+                                    String title,
+                                    @Nullable String requirementsText,
+                                    @Nullable LocalDate deadline,
+                                    String documentJson,
+                                    UUID importId) {
+        UUID userId = currentUserService.requireUserId();
+        Membership membership = membershipService.findActiveMembership(userId, officeId)
+                .orElseThrow(NotOfficeMemberException::new);
+        return persist(membership, officeId, title, ArticleSource.UPLOAD, requirementsText, deadline, documentJson,
+                true, Map.of("source", ArticleSource.UPLOAD.getId(), "importId", importId.toString()));
+    }
+
+    private Article persist(Membership membership,
+                            UUID officeId,
+                            String title,
+                            ArticleSource source,
+                            @Nullable String requirementsText,
+                            @Nullable LocalDate deadline,
+                            String rawDocumentJson,
+                            boolean dirtyWhenHasText,
+                            Map<String, Object> eventPayload) {
+        EditorialOffice office = dataManager.load(EditorialOffice.class).id(officeId).one();
         NormalizedDocument normalized = documentProcessor.normalize(rawDocumentJson);
         boolean hasText = normalized.plainText() != null && !normalized.plainText().isEmpty();
 
@@ -114,7 +145,7 @@ public class ArticleService {
         article.setSource(source);
         article.setWorkingDraft(normalized.json());
         article.setDraftRevision(0);
-        article.setWorkingDraftDirty(source == ArticleSource.PASTE && hasText);
+        article.setWorkingDraftDirty(dirtyWhenHasText && hasText);
 
         Article saved = dataManager.save(article);
         eventLog.append(
@@ -124,7 +155,7 @@ public class ArticleService {
                 membership,
                 null,
                 null,
-                Map.of("source", source.getId()));
+                eventPayload);
         return saved;
     }
 

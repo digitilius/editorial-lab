@@ -10,6 +10,7 @@ import com.digitilius.editoriallab.security.NotAuthenticatedException;
 import com.digitilius.editoriallab.security.NotOfficeMemberException;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.DraftConflictException;
+import com.digitilius.editoriallab.service.ImportNotFoundException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,6 +40,15 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ArticleNotFoundException.class)
     ResponseEntity<ProblemResponse> handleArticleNotFound(ArticleNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, ProblemResponse.of(
+                ErrorCode.NOT_FOUND,
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ImportNotFoundException.class)
+    ResponseEntity<ProblemResponse> handleImportNotFound(ImportNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, ProblemResponse.of(
                 ErrorCode.NOT_FOUND,
                 HttpStatus.NOT_FOUND.value(),

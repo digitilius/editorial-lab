@@ -24,6 +24,7 @@ import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticlePatchCommand;
 import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.service.DraftService;
+import com.digitilius.editoriallab.service.ImportService;
 import com.digitilius.editoriallab.service.PasteFormat;
 import com.digitilius.editoriallab.service.DraftState;
 import com.digitilius.editoriallab.service.MembershipService;
@@ -54,19 +55,22 @@ public class ArticlesApiService {
     private final MembershipService membershipService;
     private final ArticleApiMapper articleApiMapper;
     private final ObjectMapper objectMapper;
+    private final ImportService importService;
 
     public ArticlesApiService(ArticleService articleService,
                               DraftService draftService,
                               VersionService versionService,
                               MembershipService membershipService,
                               ArticleApiMapper articleApiMapper,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              ImportService importService) {
         this.articleService = articleService;
         this.draftService = draftService;
         this.versionService = versionService;
         this.membershipService = membershipService;
         this.articleApiMapper = articleApiMapper;
         this.objectMapper = objectMapper;
+        this.importService = importService;
     }
 
     @Transactional(readOnly = true)
@@ -101,11 +105,19 @@ public class ArticlesApiService {
     @Transactional
     public Article createArticle(UUID userId, ArticleCreate body) {
         validateCreate(body);
-        if (body.getSource() == ArticleCreate.SourceEnum.UPLOAD || body.getImportId() != null) {
-            throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
-                    ErrorCode.VALIDATION,
-                    "File upload and importId are not supported until step 1.6; use source paste or writer");
+        if (body.getSource() == ArticleCreate.SourceEnum.UPLOAD) {
+            if (body.getImportId() == null) {
+                throw validation("importId is required for source upload");
+            }
+            return articleApiMapper.toArticle(importService.createArticle(
+                    body.getOffice(),
+                    body.getTitle().trim(),
+                    body.getRequirementsText(),
+                    body.getDeadline(),
+                    body.getImportId()), userId);
+        }
+        if (body.getImportId() != null) {
+            throw validation("importId is allowed only for source upload");
         }
         ArticleSource source = ArticleApiMapper.sourceFromApi(body.getSource().getValue());
         PasteFormat format = body.getTextFormat() == ArticleCreate.TextFormatEnum.MARKDOWN

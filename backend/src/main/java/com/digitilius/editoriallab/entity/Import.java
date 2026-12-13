@@ -61,6 +61,16 @@ public class Import extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     private TextVersion resultVersion;
 
+    /** Converted ProseMirror document, kept until an article is created from the import. */
+    @Lob
+    @Column(name = "DOCUMENT_")
+    private String document;
+
+    /** Staged images as a JSON array of {@code {mediaId, file, alt}}; they become {@code Media} of the article. */
+    @Lob
+    @Column(name = "STAGED_MEDIA")
+    private String stagedMedia;
+
     @InstanceName
     @DependsOnProperties({"sourceKind", "status"})
     public String getDisplayName() {
@@ -134,5 +144,21 @@ public class Import extends BasicEntity {
 
     public void setResultVersion(TextVersion resultVersion) {
         this.resultVersion = resultVersion;
+    }
+
+    public String getDocument() {
+        return document;
+    }
+
+    public void setDocument(String document) {
+        this.document = document;
+    }
+
+    public String getStagedMedia() {
+        return stagedMedia;
+    }
+
+    public void setStagedMedia(String stagedMedia) {
+        this.stagedMedia = stagedMedia;
     }
 }

@@ -13,6 +13,7 @@ import com.digitilius.editoriallab.api.generated.model.ArticleState;
 import com.digitilius.editoriallab.api.generated.model.ModelImport;
 import com.digitilius.editoriallab.api.generated.model.WorkAction;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
+import com.digitilius.editoriallab.api.service.ImportApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,9 +28,12 @@ public class ArticlesController implements ArticlesApi {
 
     private final CurrentUserService currentUserService;
     private final ArticlesApiService articlesApiService;
+    private final ImportApiService importApiService;
 
     public ArticlesController(CurrentUserService currentUserService,
-                              ArticlesApiService articlesApiService) {
+                              ArticlesApiService articlesApiService,
+                              ImportApiService importApiService) {
+        this.importApiService = importApiService;
         this.currentUserService = currentUserService;
         this.articlesApiService = articlesApiService;
     }
@@ -64,12 +68,12 @@ public class ArticlesController implements ArticlesApi {
 
     @Override
     public ModelImport createImport(MultipartFile file, UUID office) {
-        throw new OperationNotImplementedException("createImport");
+        return importApiService.create(file, office);
     }
 
     @Override
     public ModelImport getImport(UUID id) {
-        throw new OperationNotImplementedException("getImport");
+        return importApiService.get(id);
     }
 
     @Override
