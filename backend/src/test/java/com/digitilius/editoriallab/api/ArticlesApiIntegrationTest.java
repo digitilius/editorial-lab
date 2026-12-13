@@ -308,6 +308,51 @@ class ArticlesApiIntegrationTest {
         assertThat(hash1).hasSize(64).isEqualTo(hash2);
     }
 
+    @Test
+    void markdownPasteIsParsedAndPlainPasteStaysLiteral() throws Exception {
+        String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
+        String markdown = String.join("\n",
+                "# Release notes",
+                "",
+                "Text with **bold**, *italic* and `code_span`.",
+                "",
+                "- first",
+                "- second",
+                "",
+                "| Name | Value |",
+                "|------|-------|",
+                "| a    | 1     |",
+                "",
+                "![Diagram](https://example.test/diagram.png)",
+                "",
+                "*Fig. 1. Diagram*");
+        String body = """
+                {"office":"%s","title":"Markdown paste","source":"paste","textFormat":"markdown","text":%s}
+                """.formatted(memberOffice.getId(), objectMapper.writeValueAsString(markdown));
+        HttpResponse<String> created = client.postJson("/api/v1/articles", token, body);
+        assertThat(created.statusCode()).isEqualTo(201);
+        UUID markdownId = UUID.fromString(objectMapper.readTree(created.body()).path("id").asString());
+        articleIds.add(markdownId);
+
+        JsonNode doc = objectMapper.readTree(
+                client.get("/api/v1/articles/" + markdownId + "/draft", token).body()).path("doc");
+        List<String> types = new ArrayList<>();
+        doc.path("content").forEach(block -> types.add(block.path("type").asString()));
+        assertThat(types).containsExactly("heading", "paragraph", "bulletList", "table", "paragraph");
+        assertThat(doc.toString()).contains("\"bold\"", "\"italic\"", "\"code\"", "Fig. 1. Diagram")
+                .doesNotContain("figure", "mediaId");
+
+        String literal = "# not_a_heading\n1. snake_case **stays**";
+        UUID plainId = createArticleViaApi(token, "Plain paste", "paste", literal);
+        JsonNode plainDoc = objectMapper.readTree(
+                client.get("/api/v1/articles/" + plainId + "/draft", token).body()).path("doc");
+        List<String> plainTypes = new ArrayList<>();
+        plainDoc.path("content").forEach(block -> plainTypes.add(block.path("type").asString()));
+        assertThat(plainTypes).containsOnly("paragraph");
+        assertThat(plainDoc.toString()).contains("# not_a_heading", "1. snake_case **stays**")
+                .doesNotContain("\"marks\"");
+    }
+
     private UUID createArticleViaApi(String token, String title, String source, String text) throws Exception {
         String textField = text == null ? "" : ",\"text\":" + objectMapper.writeValueAsString(text);
         String body = """

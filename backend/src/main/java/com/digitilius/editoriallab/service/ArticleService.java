@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.service;
 
 import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.security.NotOfficeMemberException;
+import com.digitilius.editoriallab.conversion.MarkdownPasteConverter;
 import com.digitilius.editoriallab.document.DocumentProcessor;
 import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.document.PastePlainTextConverter;
@@ -43,19 +44,22 @@ public class ArticleService {
     private final DocumentProcessor documentProcessor;
     private final ObjectMapper objectMapper;
     private final EventLog eventLog;
+    private final MarkdownPasteConverter markdownPasteConverter;
 
     public ArticleService(DataManager dataManager,
                           CurrentUserService currentUserService,
                           MembershipService membershipService,
                           DocumentProcessor documentProcessor,
                           ObjectMapper objectMapper,
-                          EventLog eventLog) {
+                          EventLog eventLog,
+                          MarkdownPasteConverter markdownPasteConverter) {
         this.dataManager = dataManager;
         this.currentUserService = currentUserService;
         this.membershipService = membershipService;
         this.documentProcessor = documentProcessor;
         this.objectMapper = objectMapper;
         this.eventLog = eventLog;
+        this.markdownPasteConverter = markdownPasteConverter;
     }
 
     /**
@@ -70,6 +74,21 @@ public class ArticleService {
                           @Nullable String requirementsText,
                           @Nullable LocalDate deadline,
                           @Nullable String text) {
+        return create(officeId, title, source, requirementsText, deadline, text, PasteFormat.PLAIN);
+    }
+
+    /**
+     * Same as {@link #create(UUID, String, ArticleSource, String, LocalDate, String)}; for {@code paste} the
+     * text is read as {@code format} (markdown is converted with the file import mapping).
+     */
+    @Transactional
+    public Article create(UUID officeId,
+                          String title,
+                          ArticleSource source,
+                          @Nullable String requirementsText,
+                          @Nullable LocalDate deadline,
+                          @Nullable String text,
+                          PasteFormat format) {
         UUID userId = currentUserService.requireUserId();
         Membership membership = membershipService.findActiveMembership(userId, officeId)
                 .orElseThrow(NotOfficeMemberException::new);
@@ -80,7 +99,7 @@ public class ArticleService {
         }
 
         EditorialOffice office = dataManager.load(EditorialOffice.class).id(officeId).one();
-        String rawDocumentJson = initialDocumentJson(source, text);
+        String rawDocumentJson = initialDocumentJson(source, text, format);
         NormalizedDocument normalized = documentProcessor.normalize(rawDocumentJson);
         boolean hasText = normalized.plainText() != null && !normalized.plainText().isEmpty();
 
@@ -237,9 +256,11 @@ public class ArticleService {
         throw new AccessDeniedException("User is not allowed to update this article");
     }
 
-    private String initialDocumentJson(ArticleSource source, @Nullable String text) {
+    private String initialDocumentJson(ArticleSource source, @Nullable String text, PasteFormat format) {
         return switch (source) {
-            case PASTE -> PastePlainTextConverter.fromPlainText(objectMapper, text == null ? "" : text);
+            case PASTE -> format == PasteFormat.MARKDOWN && text != null && !text.isBlank()
+                    ? markdownPasteConverter.toDocumentJson(text)
+                    : PastePlainTextConverter.fromPlainText(objectMapper, text == null ? "" : text);
             case WRITER -> PastePlainTextConverter.emptyDocumentJson(objectMapper);
             case UPLOAD -> throw new IllegalArgumentException(
                     "Article source upload is not supported until step 1.6 (importId)");

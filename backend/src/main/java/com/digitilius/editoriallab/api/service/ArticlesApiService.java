@@ -17,12 +17,14 @@ import com.digitilius.editoriallab.api.generated.model.TextVersion;
 import com.digitilius.editoriallab.api.generated.model.TextVersionSummary;
 import com.digitilius.editoriallab.api.generated.model.VersionDiff;
 import com.digitilius.editoriallab.api.mapper.ArticleApiMapper;
+import com.digitilius.editoriallab.conversion.PandocException;
 import com.digitilius.editoriallab.entity.ArticleSource;
 import com.digitilius.editoriallab.service.ArticleListPage;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticlePatchCommand;
 import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.service.DraftService;
+import com.digitilius.editoriallab.service.PasteFormat;
 import com.digitilius.editoriallab.service.DraftState;
 import com.digitilius.editoriallab.service.MembershipService;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
@@ -106,13 +108,26 @@ public class ArticlesApiService {
                     "File upload and importId are not supported until step 1.6; use source paste or writer");
         }
         ArticleSource source = ArticleApiMapper.sourceFromApi(body.getSource().getValue());
-        com.digitilius.editoriallab.entity.Article article = articleService.create(
-                body.getOffice(),
-                body.getTitle().trim(),
-                source,
-                body.getRequirementsText(),
-                body.getDeadline(),
-                body.getText());
+        PasteFormat format = body.getTextFormat() == ArticleCreate.TextFormatEnum.MARKDOWN
+                ? PasteFormat.MARKDOWN
+                : PasteFormat.PLAIN;
+        com.digitilius.editoriallab.entity.Article article;
+        try {
+            article = articleService.create(
+                    body.getOffice(),
+                    body.getTitle().trim(),
+                    source,
+                    body.getRequirementsText(),
+                    body.getDeadline(),
+                    body.getText(),
+                    format);
+        } catch (PandocException exception) {
+            if (exception.getReason() == PandocException.Reason.NOT_AVAILABLE
+                    || exception.getReason() == PandocException.Reason.FAILED) {
+                throw exception;
+            }
+            throw validation("Markdown text cannot be converted: " + exception.getMessage());
+        }
         return articleApiMapper.toArticle(article, userId);
     }
 

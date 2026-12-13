@@ -2032,7 +2032,14 @@ components:
           format: date
         text:
           type: string
-          description: 'для paste: плоский текст или markdown'
+          description: 'для paste: текст материала, формат задаёт textFormat'
+        textFormat:
+          type: string
+          enum:
+          - plain
+          - markdown
+          default: plain
+          description: 'формат text для paste: plain — каждая строка как есть (markdown-разметка не разбирается), markdown — GitHub-flavoured markdown, разбирается как импорт файла; картинки из вставки не переносятся'
         importId: *id005
       required:
       - office
