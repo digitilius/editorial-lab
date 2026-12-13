@@ -1,0 +1,17 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_mark000001" },
+      "content": [
+        {
+          "type": "text",
+          "marks": [{ "type": "highlight" }],
+          "text": "colored"
+        }
+      ]
+    }
+  ]
+}

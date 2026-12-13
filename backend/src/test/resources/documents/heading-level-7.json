@@ -1,0 +1,11 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "heading",
+      "attrs": { "blockId": "b_h700000001", "level": 7 },
+      "content": [{ "type": "text", "text": "Too deep" }]
+    }
+  ]
+}

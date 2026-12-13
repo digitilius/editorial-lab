@@ -1,0 +1,11 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "customBlock",
+      "attrs": { "blockId": "b_unk0000001" },
+      "content": [{ "type": "text", "text": "nope" }]
+    }
+  ]
+}

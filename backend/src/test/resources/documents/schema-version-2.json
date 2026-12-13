@@ -1,0 +1,11 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 2 },
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_ver0000001" },
+      "content": [{ "type": "text", "text": "future" }]
+    }
+  ]
+}

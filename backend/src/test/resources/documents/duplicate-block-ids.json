@@ -1,0 +1,16 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_dup0000001" },
+      "content": [{ "type": "text", "text": "First" }]
+    },
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_dup0000001" },
+      "content": [{ "type": "text", "text": "Second copy-paste" }]
+    }
+  ]
+}

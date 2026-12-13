@@ -1,0 +1,61 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "heading",
+      "attrs": { "blockId": "b_h1a0000001", "level": 1 },
+      "content": [{ "type": "text", "text": "Почему Kafka не очередь" }]
+    },
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_p1a0000002" },
+      "content": [
+        { "type": "text", "text": "В версии " },
+        { "type": "text", "marks": [{ "type": "code" }], "text": "3.7" },
+        { "type": "text", "text": " появился " },
+        {
+          "type": "text",
+          "marks": [{ "type": "link", "attrs": { "href": "https://kafka.apache.org/" } }],
+          "text": "KRaft"
+        },
+        { "type": "text", "text": "." }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": { "blockId": "b_l1a0000003" },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": { "blockId": "b_i1a0000004" },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": { "blockId": "b_p1a0000005" },
+              "content": [{ "type": "text", "text": "без ZooKeeper" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "attrs": { "blockId": "b_f1a0000006" },
+      "content": [
+        {
+          "type": "image",
+          "attrs": {
+            "mediaId": "6f1c0000-0000-4000-8000-000000000001",
+            "alt": "Схема кластера"
+          }
+        },
+        {
+          "type": "figcaption",
+          "attrs": { "blockId": "b_c1a0000007" },
+          "content": [{ "type": "text", "text": "Рис. 1. Кластер на KRaft" }]
+        }
+      ]
+    }
+  ]
+}

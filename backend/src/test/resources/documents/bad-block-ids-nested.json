@@ -1,0 +1,67 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "" },
+      "content": [{ "type": "text", "text": "empty id" }]
+    },
+    {
+      "type": "orderedList",
+      "attrs": { "blockId": "not-valid!!!" },
+      "content": [
+        {
+          "type": "listItem",
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": { "blockId": 42 },
+              "content": [{ "type": "text", "text": "nested list item" }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": { "blockId": "b_tbl0000001" },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": { "blockId": "b_row0000001" },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": { "blockId": "b_cel0000001" },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": { "blockId": "b_pcel000001" },
+                  "content": [{ "type": "text", "text": "cell" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "attrs": { "blockId": "b_fig0000001" },
+      "content": [
+        {
+          "type": "image",
+          "attrs": {
+            "mediaId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "alt": null
+          }
+        },
+        {
+          "type": "figcaption",
+          "content": [{ "type": "text", "text": "caption without id" }]
+        }
+      ]
+    }
+  ]
+}

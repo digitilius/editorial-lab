@@ -1,0 +1,15 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_left000001" },
+      "content": [{ "type": "text", "text": "Left part" }]
+    },
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "Right part without id" }]
+    }
+  ]
+}

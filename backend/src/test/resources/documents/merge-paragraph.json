@@ -1,0 +1,14 @@
+{
+  "type": "doc",
+  "attrs": { "schemaVersion": 1 },
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": { "blockId": "b_upper00001" },
+      "content": [
+        { "type": "text", "text": "Merged " },
+        { "type": "text", "text": "paragraph" }
+      ]
+    }
+  ]
+}

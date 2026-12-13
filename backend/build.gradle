@@ -58,6 +58,15 @@ dependencies {
     implementation 'org.postgresql:postgresql'
     // Tests run on in-memory HSQLDB (see application-test.properties); no PostgreSQL needed
     testRuntimeOnly 'org.hsqldb:hsqldb'
+
+    // Draft 2020-12 JSON Schema; 3.x line matches Spring Boot 4 / Jackson 3 (tools.jackson).
+    implementation 'com.networknt:json-schema-validator:3.0.9'
+}
+
+processResources {
+    from('../docs/architecture/contracts/document.schema.json') {
+        into 'com/digitilius/editoriallab/document'
+    }
 }
 
 configurations.implementation {
