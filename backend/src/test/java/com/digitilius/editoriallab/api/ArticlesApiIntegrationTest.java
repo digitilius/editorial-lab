@@ -263,14 +263,15 @@ class ArticlesApiIntegrationTest {
     }
 
     @Test
-    void unimplementedListActionsReturns501ProblemJson() throws Exception {
+    void unimplementedOperationReturns501ProblemJson() throws Exception {
         String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
 
-        HttpResponse<String> response = client.get("/api/v1/actions", token);
+        // GET /actions is implemented since step 1.7.4; check runs are not implemented yet.
+        HttpResponse<String> response = client.get("/api/v1/runs/" + UUID.randomUUID(), token);
         assertThat(response.statusCode()).isEqualTo(501);
         JsonNode problem = client.readProblem(response);
         assertThat(problem.path("title").asString()).isEqualTo("Not Implemented");
-        assertThat(problem.path("detail").asString()).contains("listActions");
+        assertThat(problem.path("detail").asString()).contains("getRun");
         assertThat(problem.path("code").asString()).isEqualTo("NOT_IMPLEMENTED");
         assertThat(response.headers().firstValue("Content-Type"))
                 .hasValueSatisfying(value -> assertThat(value).contains("application/problem+json"));

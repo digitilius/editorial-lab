@@ -44,6 +44,7 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Base URL of flowable-engine |
 | `EDITORIAL_ENGINE_USER` / `EDITORIAL_ENGINE_PASSWORD` | `app` / empty | REST account of the application in the engine (`ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` of the engine) |
 | `EDITORIAL_ENGINE_WEBHOOK_SECRET` | empty (webhooks rejected) | Secret shared with the engine for webhook signatures (HMAC-SHA256) |
+| `EDITORIAL_ENGINE_POLLING_ENABLED` | `true` | Reconciliation with the engine at startup and every minute |
 
 ## Process engine
 
@@ -53,6 +54,8 @@ The article cycle runs as a BPMN process in [flowable-engine](https://github.com
 - Creating an article starts the process `mvpArticleCycle` after the transaction commits, with the article id as business key and the variables `articleId`, `authorId` (membership id of the author) and `officeId`. When the engine is down, the article is still created without a process; it is started later.
 - Engine task events arrive at `POST /engine/webhooks` (outside `/api/v1`, no user authentication). A request is accepted only with `X-Webhook-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw body with `EDITORIAL_ENGINE_WEBHOOK_SECRET` (compared in constant time); otherwise 401. Each `eventId` is processed once. The body only says which process to look at: the core reads the current tasks over REST and updates the work actions (`WorkAction`), the article state (DRAFT, REVIEW, MEANING_CLOSED) and the current assignee, then publishes `action.created` / `article.changed` over SSE. When the engine cannot be read, the answer is 503 and the engine retries.
 - `GET /articles/{id}/panel` and `POST /articles/{id}/actions/{action}`: the author submits the draft (`submit`; the working draft is committed as a version first when it has changes), an editor accepts (`close-meaning`) or returns (`return`) it. An editor takes the review from the pool implicitly with the first action; when another editor holds it, the answer is 409. After the engine completes the task, the core updates the state, the work actions and the panel at once. Actions outside the current step get 409; 503 when the engine is unavailable.
+- `GET /actions` lists the open work actions of the current user across offices: assigned to one of the user's memberships, plus reviews waiting in the pool of offices where the user is an editor (filters `office`, `state`, `deadlineBefore`).
+- Polling at startup and every minute starts the process for DRAFT articles without one (created before step 1.7 or while the engine was down) and reconciles articles whose open work actions differ from the active engine tasks, so lost webhooks are caught up.
 
 The engine integration tests (`process/*IntegrationTest`) run the published image `ghcr.io/digitilius/flowable-engine:0.1.0` with Testcontainers on random ports; they are skipped when Docker is not available.
 

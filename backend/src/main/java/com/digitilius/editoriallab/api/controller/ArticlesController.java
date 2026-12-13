@@ -3,7 +3,6 @@
 
 package com.digitilius.editoriallab.api.controller;
 
-import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
 import com.digitilius.editoriallab.api.generated.api.ArticlesApi;
 import com.digitilius.editoriallab.api.generated.model.Article;
 import com.digitilius.editoriallab.api.generated.model.ArticleCreate;
@@ -12,6 +11,7 @@ import com.digitilius.editoriallab.api.generated.model.ArticlePatch;
 import com.digitilius.editoriallab.api.generated.model.ArticleState;
 import com.digitilius.editoriallab.api.generated.model.ModelImport;
 import com.digitilius.editoriallab.api.generated.model.WorkAction;
+import com.digitilius.editoriallab.api.service.ActionsApiService;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
 import com.digitilius.editoriallab.api.service.ImportApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
@@ -29,11 +29,14 @@ public class ArticlesController implements ArticlesApi {
     private final CurrentUserService currentUserService;
     private final ArticlesApiService articlesApiService;
     private final ImportApiService importApiService;
+    private final ActionsApiService actionsApiService;
 
     public ArticlesController(CurrentUserService currentUserService,
                               ArticlesApiService articlesApiService,
-                              ImportApiService importApiService) {
+                              ImportApiService importApiService,
+                              ActionsApiService actionsApiService) {
         this.importApiService = importApiService;
+        this.actionsApiService = actionsApiService;
         this.currentUserService = currentUserService;
         this.articlesApiService = articlesApiService;
     }
@@ -80,6 +83,6 @@ public class ArticlesController implements ArticlesApi {
     public List<WorkAction> listActions(@Nullable UUID office,
                                         @Nullable ArticleState state,
                                         @Nullable LocalDate deadlineBefore) {
-        throw new OperationNotImplementedException("listActions");
+        return actionsApiService.list(currentUserService.requireUserId(), office, state, deadlineBefore);
     }
 }

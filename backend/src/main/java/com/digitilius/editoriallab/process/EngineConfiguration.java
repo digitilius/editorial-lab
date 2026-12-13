@@ -7,13 +7,15 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
 /**
- * Registers the engine settings and the REST client of flowable-engine.
+ * Registers the engine settings and the REST client of flowable-engine, and enables the polling job.
  */
 @Configuration
 @EnableConfigurationProperties(EngineProperties.class)
+@EnableScheduling
 public class EngineConfiguration {
 
     @Bean

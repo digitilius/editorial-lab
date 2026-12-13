@@ -34,6 +34,9 @@ public class EngineProperties {
      */
     private String webhookSecret = "";
 
+    /** Whether the reconciliation job runs (at startup and every {@code poll-interval}). */
+    private boolean pollingEnabled = true;
+
     /** TCP connect timeout of an engine call. */
     private Duration connectTimeout = Duration.ofSeconds(2);
 
@@ -78,6 +81,14 @@ public class EngineProperties {
 
     public void setWebhookSecret(String webhookSecret) {
         this.webhookSecret = webhookSecret;
+    }
+
+    public boolean isPollingEnabled() {
+        return pollingEnabled;
+    }
+
+    public void setPollingEnabled(boolean pollingEnabled) {
+        this.pollingEnabled = pollingEnabled;
     }
 
     public Duration getConnectTimeout() {

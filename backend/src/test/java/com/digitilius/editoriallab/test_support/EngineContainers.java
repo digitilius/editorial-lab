@@ -39,6 +39,8 @@ public final class EngineContainers {
         registry.add("editorial.engine.username", () -> APP_USER);
         registry.add("editorial.engine.password", () -> APP_PASSWORD);
         registry.add("editorial.engine.webhook-secret", () -> WEBHOOK_SECRET);
+        // Tests run the reconciliation explicitly, so a background run does not race with assertions.
+        registry.add("editorial.engine.polling-enabled", () -> "false");
     }
 
     public static synchronized GenericContainer<?> start() {
