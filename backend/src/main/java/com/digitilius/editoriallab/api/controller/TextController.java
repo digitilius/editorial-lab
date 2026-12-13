@@ -77,6 +77,16 @@ public class TextController implements TextApi {
     }
 
     @Override
+    public List<Media> listArticleMedia(UUID id) {
+        throw new OperationNotImplementedException("listArticleMedia");
+    }
+
+    @Override
+    public Media getMedia(UUID id) {
+        throw new OperationNotImplementedException("getMedia");
+    }
+
+    @Override
     public Export exportVersion(UUID id, ExportVersionRequest exportVersionRequest) {
         throw new OperationNotImplementedException("exportVersion");
     }

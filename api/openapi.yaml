@@ -495,6 +495,47 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
+  /articles/{id}/media:
+    get:
+      operationId: listArticleMedia
+      tags:
+      - text
+      summary: Картинки материала со свежими подписанными ссылками
+      description: Все картинки материала (загруженные и пришедшие с импортом). Ссылки `url` выдаются при каждом запросе заново и живут ограниченно.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Media'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /media/{id}:
+    get:
+      operationId: getMedia
+      tags:
+      - text
+      summary: Картинка по mediaId со свежей подписанной ссылкой
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
   /versions/{id}/exports:
     post:
       operationId: exportVersion

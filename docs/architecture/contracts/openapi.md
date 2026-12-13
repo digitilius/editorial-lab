@@ -7,7 +7,7 @@
 Файлы: [`api/openapi.yaml`](../../../api/openapi.yaml) (OpenAPI 3.1, все MVP-эндпоинты `../api.md`), [`api/document.schema.json`](../../../api/document.schema.json) (JSON Schema 2020-12 документа ProseMirror, `document-schema.md`). `openapi.yaml` ссылается на `document.schema.json` из `ProseMirrorDoc`.
 
 ## Что внутри
-- 38 путей: я, материалы и «Мои действия», импорт, панель действий, черновик и версии, медиа, экспорт, писатель (источники, план, чат, предложенные правки, черновик агента), прогоны и паспорт, находки и решения, обсуждения, настройки, справочники, память, BYOK, расход, лог событий, SSE `GET /events`.
+- 40 путей: я, материалы и «Мои действия», импорт, панель действий, черновик и версии, медиа, экспорт, писатель (источники, план, чат, предложенные правки, черновик агента), прогоны и паспорт, находки и решения, обсуждения, настройки, справочники, память, BYOK, расход, лог событий, SSE `GET /events`.
 - Безопасность: `oauth2` Authorization Code + PKCE (Jmix Authorization Server, `/oauth2/authorize`, `/oauth2/token`).
 - Ошибки: `application/problem+json` (RFC 9457) со стабильным `code` (`ErrorCode`) и `blockers` для 422 `TRANSITION_BLOCKED`.
 - DTO: `Article`, `Draft` (`revision` + `doc`), `TextVersion`, `Finding` (якоря 0..N по `anchor.md`), `CheckRun` (отчёт по блокам из `check-block.md`), `ChatMessage`, `SourceDocument`, `Outline`, `UsageRecord` (поля из `llm-gateway.md`, `costRub` = null), `Event`, `SseEvent`.
@@ -48,3 +48,6 @@
 6. Ошибки: добавлены 429 (`QUOTA_EXCEEDED`, `RATE_LIMITED`) и коды 422 (`UNKNOWN_NODE`, `SCHEMA_VERSION`, `NO_APPROVED_PROMPT`, `BYOK_KEY_FAILED`).
 7. SSE: авторизация заголовком, `Last-Event-ID`, heartbeat.
 8. `PATCH /me`: `currentOffice` (переключатель редакции из `entities.md`). **2026-12-12:** `currentOffice` переименован в `defaultOffice` — редакция, открываемая по умолчанию после входа; текущая редакция на пользователе не хранится и передаётся путём `/offices/{id}/…` (решено Станиславом). В `openapi.yaml` поле переименовано.
+
+## Изменения
+- 2026-12-13, шаг 1.6.4: добавлены `GET /articles/{id}/media` (картинки материала) и `GET /media/{id}` (одна картинка). Обе отдают `Media` со свежей подписанной ссылкой `url`: ссылка живёт ограниченно, и после импорта или перезагрузки страницы её нужно перевыпустить (решение Станислава 2026-12-13). Сами файлы ядро отдаёт по подписанной HMAC-ссылке вне `/api/v1`, в контракт этот путь не входит. До реализации (шаг 1.6.5) операции отвечают 501 `NOT_IMPLEMENTED`.
