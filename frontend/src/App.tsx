@@ -9,6 +9,7 @@ import { ArticleStubPage } from "./pages/ArticleStubPage";
 import { ArticlesPage } from "./pages/ArticlesPage";
 import { AppLayout } from "./pages/AppLayout";
 import { MyActionsPage } from "./pages/MyActionsPage";
+import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
 
 function PublicLayout() {
@@ -41,6 +42,7 @@ export function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<MyActionsPage />} />
             <Route path="/articles" element={<ArticlesPage />} />
+            <Route path="/articles/new" element={<NewArticlePage />} />
             <Route path="/articles/:id" element={<ArticleStubPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
