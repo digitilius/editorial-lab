@@ -3,14 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Node's Request rejects relative URLs, browsers resolve them against the page origin.
-class BrowserRequest extends Request {
-  constructor(input: RequestInfo | URL, init?: RequestInit) {
-    super(typeof input === "string" ? new URL(input, "http://localhost:5173") : input, init);
-  }
-}
-
-vi.stubGlobal("Request", BrowserRequest);
+// BrowserRequest stub is installed globally in src/test/setup.ts.
 
 const { apiClient, setAccessTokenProvider, setUnauthorizedHandler } = await import("./client");
 

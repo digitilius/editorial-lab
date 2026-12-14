@@ -5,7 +5,9 @@ import { AppShell, Group, Text } from "@mantine/core";
 import { Route, Routes } from "react-router-dom";
 
 import { AuthProvider, CallbackPage, ProtectedRoute, SignedOutPage, UserMenu } from "./auth";
+import { ArticleStubPage } from "./pages/ArticleStubPage";
 import { Home } from "./pages/Home";
+import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
 
 export function App() {
@@ -26,6 +28,8 @@ export function App() {
             <Route path="/signed-out" element={<SignedOutPage />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Home />} />
+              <Route path="/articles/new" element={<NewArticlePage />} />
+              <Route path="/articles/:id" element={<ArticleStubPage />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

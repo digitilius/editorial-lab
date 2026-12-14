@@ -58,6 +58,10 @@ const authMiddleware: Middleware = {
 };
 
 /** Typed client for contract 5 of 5; the base URL is proxied to the backend by Vite. */
-export const apiClient = createClient<paths>({ baseUrl: "/api/v1" });
+export const apiClient = createClient<paths>({
+  baseUrl: "/api/v1",
+  // Resolve fetch on every call instead of capturing it at module load (keeps test stubs working).
+  fetch: (request) => globalThis.fetch(request),
+});
 
 apiClient.use(authMiddleware);
