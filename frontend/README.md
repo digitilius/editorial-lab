@@ -66,6 +66,35 @@ EDITORIAL_LAB_BACKEND=http://127.0.0.1:8090 npm run dev
   `fetch` calls. The only exception is the OAuth2 endpoints (`/oauth2/token`, `/oauth2/revoke`) in
   `src/auth/oauth.ts`: they are not part of the OpenAPI contract.
 
+## Screens
+
+- `/` — «Мои действия»: the current user's actions (own tasks plus editor-pool reviews). Filters
+  `office`, `state`, `deadlineBefore` are stored in the URL search params (linkable, survive reload).
+  Rows show the article title (link to `/articles/:id`), office, action, state, and deadline;
+  overdue deadlines are highlighted.
+- `/articles` — «Материалы»: accessible articles with `office`, `state`, `q`, and `page` in the URL.
+  Paging is 0-based in the API and 1-based in the UI (page size 20).
+- `/articles/:id` — article card stub (real card arrives in later tasks).
+
+## Live updates
+
+`GET /api/v1/events` is a Server-Sent Events stream for the current user. It is the only API call
+that does not go through `openapi-fetch` (it cannot stream): the client uses
+`@microsoft/fetch-event-source` and builds the URL from a constant typed against the generated
+`paths` (`/events`, prefixed with `/api/v1`).
+
+- Authorization is sent as an `Authorization: Bearer` header. The custom `fetch` resolves a fresh
+  access token on every (re)connect, so a reconnect after token expiry uses the refreshed token.
+- On 401 the client calls the single-flight refresh/recovery handler once and reconnects; if the
+  session cannot be recovered it stops (the auth layer then redirects to sign-in).
+- The server closes the stream when the access token expires; the client treats close as a
+  retriable condition and reconnects.
+- `Last-Event-ID` is sent by the library automatically on retries (5 minute replay window on the
+  server). After a reconnect the client refetches the actions/articles queries to cover missed
+  events outside the replay window.
+- Events: `action.created` invalidates actions; `article.changed` invalidates actions, articles, and
+  the affected article query. `chat.*`/`run.finished` are ignored on these screens.
+
 ## Authentication
 
 - Flow: OAuth2 Authorization Code + PKCE (S256) against the backend authorization server. Public

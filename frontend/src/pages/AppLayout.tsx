@@ -1,0 +1,66 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { AppShell, Badge, Group, NavLink, Stack, Text } from "@mantine/core";
+import { Link, Outlet, useLocation } from "react-router-dom";
+
+import { UserMenu } from "../auth";
+import { useLiveEvents, type LiveConnectionState } from "../events/useLiveEvents";
+
+function connectionBadge(state: LiveConnectionState) {
+  if (state === "offline") {
+    return (
+      <Badge color="red" variant="light" size="sm">
+        Нет связи
+      </Badge>
+    );
+  }
+  if (state === "open") {
+    return (
+      <Badge color="green" variant="light" size="sm">
+        Онлайн
+      </Badge>
+    );
+  }
+  return (
+    <Badge color="gray" variant="light" size="sm">
+      Подключение…
+    </Badge>
+  );
+}
+
+/** Protected app shell: navbar + live event subscription. Rendered only when signed in. */
+export function AppLayout() {
+  const location = useLocation();
+  const connectionState = useLiveEvents();
+
+  return (
+    <AppShell header={{ height: 56 }} navbar={{ width: 220, breakpoint: "sm" }} padding="md">
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between">
+          <Text fw={700} size="lg">
+            Editorial Lab
+          </Text>
+          <UserMenu />
+        </Group>
+      </AppShell.Header>
+      <AppShell.Navbar p="xs">
+        <AppShell.Section grow>
+          <Stack gap={4}>
+            <NavLink component={Link} to="/" label="Мои действия" active={location.pathname === "/"} />
+            <NavLink
+              component={Link}
+              to="/articles"
+              label="Материалы"
+              active={location.pathname.startsWith("/articles")}
+            />
+          </Stack>
+        </AppShell.Section>
+        <AppShell.Section>{connectionBadge(connectionState)}</AppShell.Section>
+      </AppShell.Navbar>
+      <AppShell.Main>
+        <Outlet />
+      </AppShell.Main>
+    </AppShell>
+  );
+}

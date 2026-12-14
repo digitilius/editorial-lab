@@ -1,0 +1,72 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import { queryKeys } from "../api/queryKeys";
+import { getValidAccessToken, recoverAccessToken } from "../auth/oauth";
+import {
+  connectLiveEvents,
+  FatalError,
+  type LiveConnectionState,
+  type SseEvent,
+} from "./liveEvents";
+
+export type { LiveConnectionState } from "./liveEvents";
+
+/** Opens the live event stream once for the signed-in layout and invalidates affected queries. */
+export function useLiveEvents(): LiveConnectionState {
+  const queryClient = useQueryClient();
+  const [state, setState] = useState<LiveConnectionState>("connecting");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    function onEvent(event: SseEvent): void {
+      if (event.type === "action.created") {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
+        return;
+      }
+      if (event.type === "article.changed") {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
+        if (event.articleId) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.article(event.articleId) });
+        }
+      }
+      // chat.delta/chat.message/run.finished are not shown on these screens.
+    }
+
+    function onOpen(wasReconnect: boolean): void {
+      // Reconnect means we may have missed events outside the replay window.
+      if (wasReconnect) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
+      }
+    }
+
+    void connectLiveEvents({
+      signal: controller.signal,
+      getAccessToken: getValidAccessToken,
+      recoverAccessToken,
+      onEvent,
+      onOpen,
+      onStateChange: setState,
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      // The stream stopped: either the session is gone (FatalError; the auth layer starts a new
+      // sign-in once the tokens are cleared) or an unexpected error ended the loop.
+      if (!(error instanceof FatalError)) {
+        console.error("Live events stopped", error);
+      }
+      setState("offline");
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [queryClient]);
+
+  return state;
+}
