@@ -89,7 +89,12 @@ export function MyActionsPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>Мои действия</Title>
+      <Group justify="space-between" align="center">
+        <Title order={2}>Мои действия</Title>
+        <Button component={Link} to="/articles/new">
+          Новый материал
+        </Button>
+      </Group>
 
       <Group align="flex-end" gap="sm">
         <Select

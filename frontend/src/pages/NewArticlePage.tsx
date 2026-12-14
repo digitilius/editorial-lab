@@ -1,0 +1,361 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import {
+  Alert,
+  Button,
+  FileInput,
+  Group,
+  SegmentedControl,
+  Select,
+  Stack,
+  Text,
+  TextInput,
+  Textarea,
+  Title,
+} from "@mantine/core";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { ApiError } from "../api/problem";
+import {
+  DOCX_ACCEPT,
+  ImportFailedError,
+  ImportTimeoutError,
+  MAX_DOCX_BYTES,
+  createFromImport,
+  createFromPaste,
+  fieldErrors,
+  uploadDocx,
+  type TextFormat,
+} from "../articles/createArticle";
+import { useMe } from "../auth/useMe";
+
+type SourceMode = "paste" | "upload";
+
+interface FieldState {
+  office: string | null;
+  title: string;
+  requirementsText: string;
+  deadline: string;
+  text: string;
+  textFormat: TextFormat;
+  file: File | null;
+}
+
+const initialFields: FieldState = {
+  office: null,
+  title: "",
+  requirementsText: "",
+  deadline: "",
+  text: "",
+  textFormat: "plain",
+  file: null,
+};
+
+function isDocxFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith(".docx");
+}
+
+function PasteSource(props: {
+  value: string;
+  format: TextFormat;
+  error?: string;
+  onChange: (value: string) => void;
+  onFormatChange: (value: TextFormat) => void;
+}) {
+  return (
+    <Stack gap="xs">
+      <Textarea
+        label="Текст"
+        placeholder="Вставьте текст материала"
+        value={props.value}
+        onChange={(event) => props.onChange(event.currentTarget.value)}
+        error={props.error}
+        autosize
+        minRows={10}
+      />
+      <Stack gap={4}>
+        <Text size="sm" fw={500}>
+          Формат
+        </Text>
+        <SegmentedControl
+          value={props.format}
+          onChange={(value) => props.onFormatChange(value as TextFormat)}
+          data={[
+            { value: "plain", label: "Обычный текст" },
+            { value: "markdown", label: "Markdown" },
+          ]}
+        />
+        <Text size="xs" c="dimmed">
+          {props.format === "plain"
+            ? "каждая строка сохраняется как есть"
+            : "разметка разбирается как при импорте; картинки из вставки не переносятся"}
+        </Text>
+      </Stack>
+    </Stack>
+  );
+}
+
+function UploadSource(props: {
+  value: File | null;
+  error?: string;
+  onChange: (value: File | null) => void;
+}) {
+  return (
+    <FileInput
+      label="Файл docx"
+      placeholder="Выберите файл .docx"
+      value={props.value}
+      onChange={props.onChange}
+      accept={DOCX_ACCEPT}
+      clearable
+      error={props.error}
+    />
+  );
+}
+
+export function NewArticlePage() {
+  const { data: me } = useMe();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [mode, setMode] = useState<SourceMode>("paste");
+  const [fields, setFields] = useState<FieldState>(initialFields);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Warnings of a failed import; null when the last import did not fail.
+  const [importFailure, setImportFailure] = useState<string[] | null>(null);
+  const [submitting, setSubmitting] = useState<"idle" | "importing" | "creating">("idle");
+
+  const offices = useMemo(() => {
+    // One option per office from the active memberships.
+    const byId = new Map<string, string>();
+    for (const membership of me?.memberships ?? []) {
+      if (membership.active !== false && !byId.has(membership.office.id)) {
+        byId.set(membership.office.id, membership.office.name);
+      }
+    }
+    return [...byId].map(([value, label]) => ({ value, label }));
+  }, [me]);
+
+  const selectedOffice = fields.office ?? me?.defaultOffice ?? offices[0]?.value ?? null;
+
+  function setField<K extends keyof FieldState>(key: K, value: FieldState[K]) {
+    setFields((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => {
+      if (!prev[key]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!selectedOffice) {
+      next.office = "Выберите редакцию";
+    }
+    if (!fields.title.trim()) {
+      next.title = "Введите название";
+    }
+    if (mode === "paste") {
+      if (!fields.text.trim()) {
+        next.text = "Вставьте текст";
+      }
+    } else {
+      if (!fields.file) {
+        next.file = "Выберите файл";
+      } else if (!isDocxFile(fields.file)) {
+        next.file = "Нужен файл .docx";
+      } else if (fields.file.size > MAX_DOCX_BYTES) {
+        next.file = "Файл больше 20 МБ";
+      }
+    }
+    return next;
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitError(null);
+    setImportFailure(null);
+
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    const office = selectedOffice as string;
+    const title = fields.title.trim();
+    const requirementsText = fields.requirementsText;
+    const deadline = fields.deadline;
+
+    setSubmitting(mode === "upload" ? "importing" : "creating");
+    try {
+      let article;
+      let warnings: string[] = [];
+      if (mode === "paste") {
+        article = await createFromPaste({
+          office,
+          title,
+          text: fields.text,
+          textFormat: fields.textFormat,
+          requirementsText,
+          deadline,
+        });
+      } else {
+        const imported = await uploadDocx(office, fields.file as File);
+        warnings = imported.warnings ?? [];
+        setSubmitting("creating");
+        article = await createFromImport({
+          office,
+          title,
+          importId: imported.id,
+          requirementsText,
+          deadline,
+        });
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["actions"] }),
+        queryClient.invalidateQueries({ queryKey: ["articles"] }),
+      ]);
+      void navigate(`/articles/${article.id}`, { state: warnings.length > 0 ? { importWarnings: warnings } : undefined });
+    } catch (error) {
+      if (error instanceof ImportFailedError) {
+        setImportFailure(error.warnings);
+        return;
+      }
+      if (error instanceof ImportTimeoutError) {
+        setSubmitError("Импорт не завершился, попробуйте ещё раз");
+        return;
+      }
+      const serverFieldErrors = fieldErrors(error);
+      if (Object.keys(serverFieldErrors).length > 0) {
+        setErrors(serverFieldErrors);
+      }
+      const hasFieldErrors = Object.keys(serverFieldErrors).length > 0;
+      const message =
+        error instanceof ApiError ? error.message : "Не удалось создать материал. Попробуйте ещё раз.";
+      if (!hasFieldErrors) {
+        setSubmitError(message);
+      }
+    } finally {
+      setSubmitting("idle");
+    }
+  }
+
+  const busy = submitting !== "idle";
+
+  return (
+    <Stack gap="md" maw={760}>
+      <Title order={2}>Новый материал</Title>
+
+      <form onSubmit={(event) => void handleSubmit(event)}>
+        <Stack gap="md">
+          <Select
+            label="Редакция"
+            placeholder="Выберите редакцию"
+            data={offices}
+            value={selectedOffice}
+            onChange={(value) => setField("office", value)}
+            error={errors.office}
+            disabled={busy}
+          />
+
+          <TextInput
+            label="Название"
+            placeholder="Название материала"
+            value={fields.title}
+            onChange={(event) => setField("title", event.currentTarget.value)}
+            error={errors.title}
+            disabled={busy}
+          />
+
+          <Textarea
+            label="Требования"
+            placeholder="Что важно учесть в материале"
+            value={fields.requirementsText}
+            onChange={(event) => setField("requirementsText", event.currentTarget.value)}
+            error={errors.requirementsText}
+            autosize
+            minRows={2}
+            disabled={busy}
+          />
+
+          <TextInput
+            label="Срок"
+            type="date"
+            value={fields.deadline}
+            onChange={(event) => setField("deadline", event.currentTarget.value)}
+            error={errors.deadline}
+            disabled={busy}
+          />
+
+          <Stack gap="xs">
+            <Text size="sm" fw={500}>
+              Источник
+            </Text>
+            <SegmentedControl
+              value={mode}
+              onChange={(value) => {
+                setMode(value as SourceMode);
+                setErrors({});
+                setSubmitError(null);
+              }}
+              data={[
+                { value: "paste", label: "Вставить текст" },
+                { value: "upload", label: "Загрузить docx" },
+              ]}
+              disabled={busy}
+            />
+          </Stack>
+
+          {mode === "paste" ? (
+            <PasteSource
+              value={fields.text}
+              format={fields.textFormat}
+              error={errors.text}
+              onChange={(value) => setField("text", value)}
+              onFormatChange={(value) => setField("textFormat", value)}
+            />
+          ) : (
+            <UploadSource value={fields.file} error={errors.file} onChange={(value) => setField("file", value)} />
+          )}
+
+          {importFailure && (
+            <Alert color="red" title="Не удалось импортировать файл">
+              <Stack gap={4}>
+                {importFailure.map((warning, index) => (
+                  <Text key={`${index}-${warning}`} size="sm">
+                    {warning}
+                  </Text>
+                ))}
+              </Stack>
+            </Alert>
+          )}
+
+          {submitError && (
+            <Alert color="red" title="Не удалось создать материал">
+              {submitError}
+            </Alert>
+          )}
+
+          <Group>
+            <Button type="submit" loading={busy}>
+              {submitting === "importing"
+                ? "Импортируем файл…"
+                : submitting === "creating"
+                  ? "Создаём материал…"
+                  : "Создать материал"}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Stack>
+  );
+}

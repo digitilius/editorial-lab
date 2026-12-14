@@ -112,6 +112,21 @@ that does not go through `openapi-fetch` (it cannot stream): the client uses
   state, and navigates to `/signed-out`. There is no automatic redirect back to login, because the
   authorization-server session may still be alive and would silently sign the user in again.
 
+## Creating an article
+
+`/articles/new` (the "Новый материал" button on the home page) creates an article in a selected
+office (from the current user's active memberships; the default office is preselected).
+
+- **Paste text**: choose the format — "Обычный текст" keeps every line as is, "Markdown" is parsed
+  like an imported file (GitHub-flavoured markdown; pictures are not carried over from a paste).
+- **Upload docx**: accepts a `.docx` file up to 20 MB. The file is uploaded to `POST /imports`; the
+  client polls `GET /imports/{id}` every second (up to 60 seconds) until the import is `done` or
+  `failed`. A failed import shows its warnings and the article is not created; warnings from a
+  successful import are shown on the article stub page.
+
+Client-side validation (office, title, non-empty text / selected file, docx extension and size)
+is shown inline; server-side `application/problem+json` field errors are mapped to the same inputs.
+
 ## Notes
 
 - `openapi-typescript` declares a `typescript@^5.x` peer, while the project uses TypeScript 6;
