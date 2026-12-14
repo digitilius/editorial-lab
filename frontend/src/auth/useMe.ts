@@ -5,10 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "../api/client";
 import { unwrap } from "../api/problem";
+import { queryKeys } from "../api/queryKeys";
 
 export function useMe(enabled = true) {
   return useQuery({
-    queryKey: ["me"],
+    queryKey: queryKeys.me,
     queryFn: async () => unwrap(await apiClient.GET("/me")),
     enabled,
   });

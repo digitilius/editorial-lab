@@ -27,6 +27,10 @@ vi.mock("./auth/useMe", () => ({
   }),
 }));
 
+vi.mock("./events/useLiveEvents", () => ({
+  useLiveEvents: () => "open" as const,
+}));
+
 function renderAt(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -53,23 +57,41 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("shows the home placeholder when authenticated", async () => {
+  it("shows my actions page when authenticated", async () => {
     setTokens({ accessToken: "at", refreshToken: "rt", expiresAt: Date.now() + 60_000 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
 
     renderAt("/");
 
     expect(await screen.findByText("Editorial Lab")).toBeInTheDocument();
-    expect(await screen.findByText("Мои действия появятся здесь")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Мои действия" })).toBeInTheDocument();
+    expect(await screen.findByText("Действий нет")).toBeInTheDocument();
     expect(await screen.findByText("Alice Author")).toBeInTheDocument();
   });
 
   it("shows NotFound for an unknown route when authenticated", async () => {
     setTokens({ accessToken: "at", refreshToken: "rt", expiresAt: Date.now() + 60_000 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
 
     renderAt("/no-such-page");
 
     expect(await screen.findByText("Страница не найдена")).toBeInTheDocument();
-    expect(screen.queryByText("Мои действия появятся здесь")).not.toBeInTheDocument();
   });
 
   it("shows signed out page", () => {
