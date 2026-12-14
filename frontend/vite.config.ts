@@ -15,8 +15,19 @@ export default defineConfig({
     proxy: {
       // changeOrigin stays false so the backend sees the SPA origin in the Host header.
       "/api": { target: backendUrl, changeOrigin: false },
-      "/oauth2": { target: backendUrl, changeOrigin: false },
+      "/oauth2": {
+        target: backendUrl,
+        changeOrigin: false,
+        // The SPA owns /oauth2/callback; only real authorization-server paths are proxied.
+        bypass(req) {
+          if (req.url?.startsWith("/oauth2/callback")) {
+            return "/index.html";
+          }
+        },
+      },
       "/.well-known": { target: backendUrl, changeOrigin: false },
+      // The authorization server login page (GET and POST) lives on the backend.
+      "/as-login": { target: backendUrl, changeOrigin: false },
     },
   },
   test: {

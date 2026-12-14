@@ -5,12 +5,32 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
+import { setRedirectImpl } from "./auth/oauth";
+import { clearTokens, setTokens } from "./auth/tokenStore";
+
+vi.mock("./auth/useMe", () => ({
+  useMe: (enabled = true) => ({
+    data: enabled
+      ? {
+          id: "u1",
+          username: "alice",
+          firstName: "Alice",
+          lastName: "Author",
+          memberships: [
+            { id: "m1", office: { id: "o1", name: "Main" }, role: "author", active: true },
+          ],
+        }
+      : undefined,
+  }),
+}));
 
 function renderAt(path: string) {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <MantineProvider>
       <QueryClientProvider client={queryClient}>
@@ -22,18 +42,39 @@ function renderAt(path: string) {
   );
 }
 
+beforeEach(() => {
+  // The test never leaves the page; a lost session would otherwise start a real redirect.
+  setRedirectImpl(vi.fn());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clearTokens();
+});
+
 describe("App", () => {
-  it("shows the header and the home placeholder at the root route", () => {
+  it("shows the home placeholder when authenticated", async () => {
+    setTokens({ accessToken: "at", refreshToken: "rt", expiresAt: Date.now() + 60_000 });
+
     renderAt("/");
 
-    expect(screen.getByText("Editorial Lab")).toBeInTheDocument();
-    expect(screen.getByText("Мои действия появятся здесь")).toBeInTheDocument();
+    expect(await screen.findByText("Editorial Lab")).toBeInTheDocument();
+    expect(await screen.findByText("Мои действия появятся здесь")).toBeInTheDocument();
+    expect(await screen.findByText("Alice Author")).toBeInTheDocument();
   });
 
-  it("shows NotFound for an unknown route", () => {
+  it("shows NotFound for an unknown route when authenticated", async () => {
+    setTokens({ accessToken: "at", refreshToken: "rt", expiresAt: Date.now() + 60_000 });
+
     renderAt("/no-such-page");
 
-    expect(screen.getByText("Страница не найдена")).toBeInTheDocument();
+    expect(await screen.findByText("Страница не найдена")).toBeInTheDocument();
     expect(screen.queryByText("Мои действия появятся здесь")).not.toBeInTheDocument();
+  });
+
+  it("shows signed out page", () => {
+    renderAt("/signed-out");
+    expect(screen.getByText("Вы вышли из системы")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Войти снова" })).toBeInTheDocument();
   });
 });

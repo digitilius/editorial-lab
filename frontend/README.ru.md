@@ -40,7 +40,9 @@ SPA Editorial Lab: React + TypeScript на Vite, компоненты Mantine, �
 
 ## Прокси к бэкенду
 
-Дев-сервер проксирует `/api`, `/oauth2` и `/.well-known` на бэкенд. По умолчанию —
+Дев-сервер проксирует `/api`, `/oauth2`, `/.well-known` и `/as-login` на бэкенд. Маршрут SPA
+`/oauth2/callback` обрабатывается самим фронтендом (прокси Vite пропускает его и отдаёт
+`index.html`), остальные пути `/oauth2/*` уходят на authorization server. По умолчанию —
 `http://localhost:8090` (локальный compose-стек из `deploy/`); адрес меняется переменной окружения
 `EDITORIAL_LAB_BACKEND`:
 
@@ -54,15 +56,33 @@ EDITORIAL_LAB_BACKEND=http://127.0.0.1:8090 npm run dev
 
 - `src/api/schema.d.ts` генерируется, руками не правится. После изменения `api/openapi.yaml`
   запустите `npm run generate:api` и закоммитьте результат.
-- `src/api/client.ts` экспортирует `apiClient` (`openapi-fetch` с `baseUrl: "/api/v1"`) и
-  `setAccessTokenProvider`. Перед каждым запросом middleware спрашивает провайдер про access token
-  и, если токен есть, добавляет `Authorization: Bearer <token>`. Access и refresh token живут
-  только в памяти — никогда в `localStorage` или `sessionStorage`. Настоящий OAuth2-провайдер
-  появится в задаче 1.8.2.
+- `src/api/client.ts` экспортирует `apiClient` (`openapi-fetch` с `baseUrl: "/api/v1"`),
+  `setAccessTokenProvider` и `setUnauthorizedHandler`. Перед каждым запросом middleware спрашивает
+  провайдер про access token (синхронно или асинхронно) и, если токен есть, добавляет
+  `Authorization: Bearer <token>`. На ответ 401 клиент запрашивает у handler новый токен и один раз
+  повторяет запрос; второй 401 возвращается как есть.
 - `src/api/problem.ts` превращает ответы `application/problem+json` в `ApiError`; `unwrap`
   возвращает данные или бросает ошибку.
 - Правило: фронтенд ходит в API только через сгенерированный клиент — никаких самодельных DTO и
-  прямых вызовов `fetch`.
+  прямых вызовов `fetch`. Единственное исключение — эндпоинты OAuth2 (`/oauth2/token`,
+  `/oauth2/revoke`) в `src/auth/oauth.ts`: их нет в контракте OpenAPI.
+
+## Вход
+
+- Поток: OAuth2 Authorization Code + PKCE (S256) через authorization server бэкенда. Публичный
+  клиент `editorial-lab-spa` (переопределяется через `VITE_OAUTH_CLIENT_ID`), scope `api`.
+- Токены (access + refresh) живут только в памяти модуля — никогда в `localStorage`,
+  `sessionStorage`, cookie, URL или логах. Единственная запись в `sessionStorage` — pending login
+  (`state`, `codeVerifier`, `returnTo`) между редиректом на `/oauth2/authorize` и callback; она
+  удаляется при обработке callback и не содержит токенов.
+- Refresh token ротируется. SPA держит один in-flight promise на refresh, чтобы параллельные
+  вызовы разделяли один запрос и refresh token никогда не отправлялся дважды. При ошибке refresh
+  (`invalid_grant`) токены очищаются, нужен новый вход.
+- Проксируемые пути бэкенда: `/api`, `/oauth2` (кроме SPA-маршрута `/oauth2/callback`),
+  `/.well-known`, `/as-login`.
+- Logout отзывает refresh token, затем access token (best-effort), очищает локальное состояние
+  токенов и переводит на `/signed-out`. Автоматического редиректа обратно на логин нет: сессия
+  authorization server может быть ещё жива и тихо снова впустит пользователя.
 
 ## Заметки
 

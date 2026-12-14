@@ -39,7 +39,9 @@ Run from `frontend/`:
 
 ## Backend proxy
 
-The dev server proxies `/api`, `/oauth2` and `/.well-known` to the backend. The target defaults to
+The dev server proxies `/api`, `/oauth2`, `/.well-known`, and `/as-login` to the backend. The SPA
+route `/oauth2/callback` is handled by the frontend itself (the Vite proxy bypasses it and returns
+`index.html`), while other `/oauth2/*` paths go to the authorization server. The target defaults to
 `http://localhost:8090` (the local compose stack from `deploy/`) and can be changed with the
 `EDITORIAL_LAB_BACKEND` environment variable:
 
@@ -53,15 +55,33 @@ EDITORIAL_LAB_BACKEND=http://127.0.0.1:8090 npm run dev
 
 - `src/api/schema.d.ts` is generated and must not be edited by hand. After changing
   `api/openapi.yaml`, run `npm run generate:api` and commit the result.
-- `src/api/client.ts` exports `apiClient` (`openapi-fetch` with `baseUrl: "/api/v1"`) and
-  `setAccessTokenProvider`. The registered provider is asked for an access token before every
-  request; when it returns one, the middleware adds `Authorization: Bearer <token>`. Access and
-  refresh tokens stay in memory only — never in `localStorage` or `sessionStorage`. The real OAuth2
-  provider arrives in issue 1.8.2.
+- `src/api/client.ts` exports `apiClient` (`openapi-fetch` with `baseUrl: "/api/v1"`),
+  `setAccessTokenProvider`, and `setUnauthorizedHandler`. The registered provider is asked for an
+  access token before every request (sync or async); when it returns one, the middleware adds
+  `Authorization: Bearer <token>`. On a 401 response the client asks the handler for a fresh token
+  and replays the request once; a second 401 is returned as-is.
 - `src/api/problem.ts` converts `application/problem+json` responses into `ApiError`; `unwrap`
   returns the response data or throws.
 - Rule: the frontend calls the API only through the generated client — no ad-hoc DTOs and no raw
-  `fetch` calls.
+  `fetch` calls. The only exception is the OAuth2 endpoints (`/oauth2/token`, `/oauth2/revoke`) in
+  `src/auth/oauth.ts`: they are not part of the OpenAPI contract.
+
+## Authentication
+
+- Flow: OAuth2 Authorization Code + PKCE (S256) against the backend authorization server. Public
+  client `editorial-lab-spa` (overridable with `VITE_OAUTH_CLIENT_ID`), scope `api`.
+- Tokens (access + refresh) live only in module memory — never in `localStorage`, `sessionStorage`,
+  cookies, URL, or console logs. The only `sessionStorage` entry is the pending login record
+  (`state`, `codeVerifier`, `returnTo`) kept between the redirect to `/oauth2/authorize` and the
+  callback; it is removed when the callback is processed and contains no tokens.
+- Refresh tokens rotate. The SPA keeps a single in-flight refresh promise so concurrent callers
+  share one request and a refresh token is never sent twice. On refresh failure (`invalid_grant`)
+  tokens are cleared and the user must sign in again.
+- Proxied backend paths: `/api`, `/oauth2` (except the SPA-owned `/oauth2/callback`), `/.well-known`,
+  `/as-login`.
+- Logout revokes the refresh token and then the access token (best-effort), clears local token
+  state, and navigates to `/signed-out`. There is no automatic redirect back to login, because the
+  authorization-server session may still be alive and would silently sign the user in again.
 
 ## Notes
 
