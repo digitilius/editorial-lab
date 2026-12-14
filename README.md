@@ -97,7 +97,7 @@ For `docker compose up --build`, export the same `GPR_USER` and `GPR_TOKEN`; see
 
 ## CI
 
-[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests, and lints `api/openapi.yaml` with Redocly. A separate workflow, [`image.yml`](.github/workflows/image.yml), builds the application Docker image from `deploy/Dockerfile` (without publishing it) and reports its size. It runs only when files that affect the image change: `backend/`, `deploy/`, `api/`, `LICENSE` or the workflow itself. Changes to documentation alone, such as the README or `docs/`, do not trigger it. The frontend job is a placeholder until `frontend/` exists.
+[GitHub Actions CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`. It builds the backend with `./gradlew build`, which includes the Spotless license header check and the tests, and lints `api/openapi.yaml` with Redocly. A separate workflow, [`image.yml`](.github/workflows/image.yml), builds the application Docker image from `deploy/Dockerfile` (without publishing it) and reports its size. It runs only when files that affect the image change: `backend/`, `deploy/`, `api/`, `LICENSE` or the workflow itself. Changes to documentation alone, such as the README or `docs/`, do not trigger it. The `frontend` job checks license headers, lints, type-checks, tests and builds the SPA in `frontend/` on Node 22, and verifies that the generated API types match `api/openapi.yaml`.
 
 ## License
 

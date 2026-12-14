@@ -18,7 +18,7 @@ Instructions for coding agents working in this repository. The design and the bi
 - `deploy/` — application `Dockerfile` and `compose.yaml` for the local stack.
 - `docs/` — product and architecture design (in Russian for now).
 - `.github/workflows/` — `ci.yml` (backend build and tests) and `image.yml` (Docker image).
-- `api/` — `openapi.yaml` and `document.schema.json`; `frontend/` (React + TipTap) appears later.
+- `api/` — `openapi.yaml` and `document.schema.json`; `frontend/` is the React + TypeScript SPA (see its README).
 
 Build and test the backend:
 
@@ -26,6 +26,15 @@ Build and test the backend:
 cd backend
 ./gradlew build          # compile, Spotless check, tests
 ./gradlew spotlessApply  # add missing license headers
+```
+
+Build and test the frontend (Node 22):
+
+```bash
+cd frontend
+npm ci
+npm run check:headers && npm run lint && npm run typecheck && npm test && npm run build
+npm run generate:api     # regenerate src/api/schema.d.ts after api/openapi.yaml changes
 ```
 
 Tests use in-memory HSQLDB, so no database server is needed. The local stack (`cd deploy && cp .env.example .env && docker compose up -d --build --wait`) serves the app at <http://127.0.0.1:8090>.

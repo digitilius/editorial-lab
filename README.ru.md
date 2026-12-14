@@ -97,7 +97,7 @@ DOCKER_BUILDKIT=1 docker build -f deploy/Dockerfile --secret id=gpr_user,env=GPR
 
 ## CI
 
-[CI на GitHub Actions](.github/workflows/ci.yml) запускается на каждом pull request и при push в `main`. Он собирает бэкенд командой `./gradlew build`, куда входят проверка заголовков лицензии Spotless и тесты, и проверяет `api/openapi.yaml` через Redocly. Образ приложения собирается в отдельном workflow [`image.yml`](.github/workflows/image.yml) из `deploy/Dockerfile` (без публикации), там же выводится размер образа. Этот workflow запускается, только если изменились файлы, влияющие на образ: `backend/`, `deploy/`, `api/`, `LICENSE` или сам workflow. Правки одной лишь документации, например README или `docs/`, его не запускают. Job для фронтенда пока заготовка — ждёт появления `frontend/`.
+[CI на GitHub Actions](.github/workflows/ci.yml) запускается на каждом pull request и при push в `main`. Он собирает бэкенд командой `./gradlew build`, куда входят проверка заголовков лицензии Spotless и тесты, и проверяет `api/openapi.yaml` через Redocly. Образ приложения собирается в отдельном workflow [`image.yml`](.github/workflows/image.yml) из `deploy/Dockerfile` (без публикации), там же выводится размер образа. Этот workflow запускается, только если изменились файлы, влияющие на образ: `backend/`, `deploy/`, `api/`, `LICENSE` или сам workflow. Правки одной лишь документации, например README или `docs/`, его не запускают. Job `frontend` проверяет заголовки лицензии, линт, типы, тесты и сборку SPA из `frontend/` на Node 22 и следит, чтобы сгенерированные типы API совпадали с `api/openapi.yaml`.
 
 ## Лицензия
 

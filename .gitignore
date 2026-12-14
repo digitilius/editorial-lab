@@ -9,6 +9,7 @@ bin/
 backend/target/
 .jmix/
 node_modules/
+frontend/dist/
 backend/src/main/frontend/generated/
 backend/src/main/bundles/
 pnpmfile.js
