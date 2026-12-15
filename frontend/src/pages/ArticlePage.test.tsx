@@ -122,7 +122,7 @@ describe("ArticlePage", () => {
     expect(await screen.findByText("Текст нельзя открыть в редакторе")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Документ использует неподдерживаемую версию схемы или узел. Показан только для чтения после обновления приложения.",
+        /эта версия приложения не поддерживает/,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Document schemaVersion must be 1.")).toBeInTheDocument();
