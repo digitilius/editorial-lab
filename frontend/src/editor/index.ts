@@ -5,4 +5,5 @@ export { BLOCK_ID_PATTERN, generateBlockId, SCHEMA_VERSION } from "./contract";
 export { DocumentMappingError } from "./errors";
 export type { DocumentMappingErrorCode, DocumentValidationDetail } from "./errors";
 export { getTextEditorExtensions } from "./extensions";
-export { fromDocument } from "./mapping";
+export { fromDocument, toDocument } from "./mapping";
+export type { DocumentJson } from "./mapping";
