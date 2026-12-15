@@ -87,7 +87,7 @@ export function ArticlePage() {
           </Stack>
         </Alert>
       )}
-      <ArticleEditor doc={draft.doc} editable={article.canEdit} />
+      <ArticleEditor articleId={id} doc={draft.doc} editable={article.canEdit} />
     </Stack>
   );
 }
