@@ -3,13 +3,17 @@
 
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { components } from "../api/schema";
 import { ArticlePage } from "./ArticlePage";
 
 const articleId = "00000000-0000-4000-8000-000000000135";
+const mediaId = "6f1c0000-0000-4000-8000-000000000001";
+const signedMediaUrl = `https://media.example.test/${mediaId}?signature=test`;
+const mediaPath = `/api/v1/articles/${articleId}/media`;
 
 function paragraphDoc(text = "Первый абзац черновика", schemaVersion = 1) {
   return {
@@ -25,13 +29,42 @@ function paragraphDoc(text = "Первый абзац черновика", schem
   };
 }
 
+function figureDoc() {
+  return {
+    type: "doc",
+    attrs: { schemaVersion: 1 },
+    content: [
+      {
+        type: "figure",
+        attrs: { blockId: "b_aaaaaaaa02" },
+        content: [
+          { type: "image", attrs: { mediaId, alt: "Схема" } },
+          {
+            type: "figcaption",
+            attrs: { blockId: "b_aaaaaaaa03" },
+            content: [{ type: "text", text: "Подпись к схеме" }],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
   });
 
-function stubArticleResponses({ canEdit = true, doc = paragraphDoc() }: { canEdit?: boolean; doc?: unknown } = {}) {
+function stubArticleResponses({
+  canEdit = true,
+  doc = paragraphDoc(),
+  media = [],
+}: {
+  canEdit?: boolean;
+  doc?: unknown;
+  media?: components["schemas"]["Media"][];
+} = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
     const path = new URL(input.url).pathname;
     if (path === `/api/v1/articles/${articleId}`) {
@@ -44,6 +77,9 @@ function stubArticleResponses({ canEdit = true, doc = paragraphDoc() }: { canEdi
     }
     if (path === `/api/v1/articles/${articleId}/draft`) {
       return jsonResponse(200, { articleId, revision: 3, doc, dirty: false });
+    }
+    if (path === mediaPath) {
+      return jsonResponse(200, media);
     }
     return jsonResponse(404, { title: "Не найдено", status: 404 });
   });
@@ -99,6 +135,52 @@ describe("ArticlePage", () => {
     ).toBeInTheDocument();
     await waitFor(() => {
       expect(document.querySelector(".ProseMirror")).toHaveAttribute("contenteditable", "false");
+    });
+  });
+
+  it("renders a figure with a signed media URL for a non-assignee", async () => {
+    stubArticleResponses({
+      canEdit: false,
+      doc: figureDoc(),
+      media: [{ id: mediaId, url: signedMediaUrl, alt: "Схема" }],
+    });
+    renderPage();
+
+    const image = await screen.findByRole("img", { name: "Схема" });
+    expect(image).toHaveAttribute("src", signedMediaUrl);
+    expect(image).toHaveAttribute("alt", "Схема");
+    expect(screen.getByText("Подпись к схеме")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.querySelector(".ProseMirror")).toHaveAttribute("contenteditable", "false");
+    });
+  });
+
+  it("shows a placeholder with alt text when the media list is empty", async () => {
+    stubArticleResponses({ doc: figureDoc(), media: [] });
+    renderPage();
+
+    expect(await screen.findByText("Картинка недоступна")).toBeInTheDocument();
+    expect(screen.getByText("Схема")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Схема" })).not.toBeInTheDocument();
+  });
+
+  it("refetches media when a signed image URL breaks", async () => {
+    const fetchMock = stubArticleResponses({
+      doc: figureDoc(),
+      media: [{ id: mediaId, url: signedMediaUrl, alt: "Схема" }],
+    });
+    renderPage();
+
+    const image = await screen.findByRole("img", { name: "Схема" });
+    const mediaRequestCount = () =>
+      fetchMock.mock.calls.filter(([input]) => new URL(input.url).pathname === mediaPath).length;
+    expect(mediaRequestCount()).toBe(1);
+
+    fireEvent.error(image);
+    fireEvent.error(image);
+
+    await waitFor(() => {
+      expect(mediaRequestCount()).toBe(2);
     });
   });
 

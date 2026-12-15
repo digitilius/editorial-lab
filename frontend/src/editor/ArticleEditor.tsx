@@ -2,19 +2,63 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Alert, Paper, Stack, Text } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
+import { apiClient } from "../api/client";
+import { unwrap } from "../api/problem";
 import { DocumentMappingError, fromDocument, getTextEditorExtensions } from "./index";
+import { MediaImageWithView, MediaUrlContext } from "./mediaImageView";
 
-function SupportedArticleEditor({ content, editable }: { content: JSONContent; editable: boolean }) {
+const MEDIA_REFRESH_INTERVAL_MS = 30_000;
+
+function SupportedArticleEditor({
+  articleId,
+  content,
+  editable,
+}: {
+  articleId: string;
+  content: JSONContent;
+  editable: boolean;
+}) {
+  const extensions = useMemo(
+    () => [
+      ...getTextEditorExtensions().filter((extension) => extension.name !== "image"),
+      MediaImageWithView,
+    ],
+    [],
+  );
   const editor = useEditor({
-    extensions: getTextEditorExtensions(),
+    extensions,
     content,
     editable,
     immediatelyRender: true,
   });
+  const mediaQuery = useQuery({
+    queryKey: ["articleMedia", articleId],
+    queryFn: async () =>
+      unwrap(
+        await apiClient.GET("/articles/{id}/media", {
+          params: { path: { id: articleId } },
+        }),
+      ),
+  });
+  const mediaUrls = useMemo(
+    () => new Map((mediaQuery.data ?? []).map((media) => [media.id, media.url] as const)),
+    [mediaQuery.data],
+  );
+  const urlFor = useCallback((mediaId: string) => mediaUrls.get(mediaId), [mediaUrls]);
+  const lastBrokenRefreshAt = useRef(Number.NEGATIVE_INFINITY);
+  const refetchMedia = mediaQuery.refetch;
+  const onBroken = useCallback(() => {
+    const now = Date.now();
+    if (now - lastBrokenRefreshAt.current < MEDIA_REFRESH_INTERVAL_MS) return;
+    lastBrokenRefreshAt.current = now;
+    void refetchMedia();
+  }, [refetchMedia]);
+  const mediaUrlContext = useMemo(() => ({ urlFor, onBroken }), [urlFor, onBroken]);
 
   useEffect(() => {
     editor?.setEditable(editable);
@@ -23,7 +67,9 @@ function SupportedArticleEditor({ content, editable }: { content: JSONContent; e
   return (
     <Stack gap="xs">
       <Paper withBorder p="md">
-        <EditorContent editor={editor} />
+        <MediaUrlContext.Provider value={mediaUrlContext}>
+          <EditorContent editor={editor} />
+        </MediaUrlContext.Provider>
       </Paper>
       {!editable && (
         <Text size="sm" c="dimmed">
@@ -34,7 +80,15 @@ function SupportedArticleEditor({ content, editable }: { content: JSONContent; e
   );
 }
 
-export function ArticleEditor({ doc, editable }: { doc: unknown; editable: boolean }) {
+export function ArticleEditor({
+  articleId,
+  doc,
+  editable,
+}: {
+  articleId: string;
+  doc: unknown;
+  editable: boolean;
+}) {
   const mapping = useMemo(() => {
     try {
       return { status: "supported" as const, content: fromDocument(doc) };
@@ -62,5 +116,5 @@ export function ArticleEditor({ doc, editable }: { doc: unknown; editable: boole
     );
   }
 
-  return <SupportedArticleEditor content={mapping.content} editable={editable} />;
+  return <SupportedArticleEditor articleId={articleId} content={mapping.content} editable={editable} />;
 }

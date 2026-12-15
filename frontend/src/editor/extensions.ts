@@ -141,7 +141,7 @@ const Figure = Node.create({
 });
 
 // Images reference media by id only; the editor never stores a display URL.
-const MediaImage = Node.create({
+export const MediaImage = Node.create({
   name: "image",
   atom: true,
   selectable: true,
