@@ -71,18 +71,32 @@ function versionSummary(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function panelResponse(overrides: Record<string, unknown> = {}) {
+  return {
+    articleId,
+    state: "draft",
+    currentAction: "write",
+    assignee: { membershipId: "m-1", fullName: "Иван Тестов" },
+    buttons: [{ action: "submit", label: "Отправить на проверку", enabled: true }],
+    blockers: [],
+    ...overrides,
+  };
+}
+
 function stubArticleResponses({
   canEdit = true,
   doc = paragraphDoc(),
   media = [],
   versions = [],
   versionDoc = paragraphDoc("Текст версии"),
+  panel = panelResponse(),
 }: {
   canEdit?: boolean;
   doc?: unknown;
   media?: components["schemas"]["Media"][];
   versions?: unknown[];
   versionDoc?: unknown;
+  panel?: unknown;
 } = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
     const path = new URL(input.url).pathname;
@@ -106,6 +120,9 @@ function stubArticleResponses({
         });
       }
       return jsonResponse(200, { articleId, revision: 3, doc, dirty: false });
+    }
+    if (path === `/api/v1/articles/${articleId}/panel`) {
+      return jsonResponse(200, panel);
     }
     if (path === mediaPath) {
       return jsonResponse(200, media);
@@ -383,9 +400,15 @@ describe("ArticlePage", () => {
         }
         return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
       }
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
+      }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, versions);
+      }
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
       }
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
         const body = (await input.clone().json()) as { comment?: string };
@@ -460,6 +483,9 @@ describe("ArticlePage", () => {
           });
         }
         return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
+      }
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
       }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {

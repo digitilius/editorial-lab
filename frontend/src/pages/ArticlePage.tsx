@@ -8,6 +8,7 @@ import { useLocation, useParams } from "react-router-dom";
 import { apiClient } from "../api/client";
 import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
+import { ActionPanelHeader } from "../articles/ActionPanelHeader";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
 import { DraftSaveStatus } from "../articles/DraftSaveStatus";
 import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
@@ -38,7 +39,10 @@ function ArticleWorkspace({
           <Title order={2}>{article.title}</Title>
           <Text c="dimmed">{article.office.name}</Text>
         </div>
-        {article.canEdit && <CommitVersionButton articleId={articleId} flush={autosave.flush} />}
+        <Group gap="md" align="flex-start" wrap="wrap">
+          <ActionPanelHeader articleId={articleId} />
+          {article.canEdit && <CommitVersionButton articleId={articleId} flush={autosave.flush} />}
+        </Group>
       </Group>
       {warnings.length > 0 && (
         <Alert color="yellow" title="Предупреждения импорта">
