@@ -29,7 +29,9 @@ curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"
 curl http://127.0.0.1:8086/actuator/health   # движок, тот же ответ
 ```
 
-Откройте <http://127.0.0.1:8090> и войдите как `admin` / `admin` (пользователь только для разработки).
+Откройте редакционное приложение на <http://localhost:3000> и войдите одним из пользователей первого среза (`anna`, `masha`; пароли из `.env`). Используйте `localhost`, а не `127.0.0.1`: адреса возврата OAuth у SPA зарегистрированы на `localhost`.
+
+Админка Jmix остаётся на <http://127.0.0.1:8090> (`admin` / `admin`, пользователь только для разработки).
 
 Остановить стенд: `docker compose down`; с `-v` удалятся и тома с данными (`app-pgdata`, `app-files`, `engine-pgdata`).
 
@@ -39,6 +41,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 | Сервис | Образ | Порт на хосте (по умолчанию) | Переменная |
 | --- | --- | --- | --- |
+| `web` | собирается из `deploy/web.Dockerfile` (nginx с SPA) | 3000 | `EDITORIAL_WEB_PORT` |
 | `app` | собирается из `deploy/Dockerfile` | 8090 | `EDITORIAL_APP_PORT` |
 | `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
 | `engine` | `ghcr.io/digitilius/flowable-engine:0.1.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
@@ -52,7 +55,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
-| `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 8090, 5438, 8086 | порты на хосте, см. выше |
+| `EDITORIAL_WEB_PORT`, `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 3000, 8090, 5438, 8086 | порты на хосте, см. выше; адреса возврата SPA следуют за `EDITORIAL_WEB_PORT` |
 | `EDITORIAL_DB_PASSWORD` | `editlab` | пароль базы приложения |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | секрет временного OAuth-клиента |
 | `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ) | HMAC-ключ подписанных ссылок на картинки и экспорт, не короче 32 символов; без него ссылки ломаются при перезапуске |
@@ -64,3 +67,9 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение обращается к движку по `http://engine:8080` под учёткой `ENGINE_APP_USER`, при старте деплоит определения процессов и запускает процесс для каждого нового материала; оно стартует, когда движок здоров, но продолжает работать, если движок упал.
 
 Для сборки через Gradle на хосте тот же токен можно держать в `~/.gradle/gradle.properties` как `gpr.user` / `gpr.key` или в `GITHUB_ACTOR` / `GITHUB_TOKEN`; см. корневой [README.ru.md](../README.ru.md#сборка-и-тесты).
+
+## SPA (web)
+
+`web.Dockerfile` собирает `frontend/` на Node.js 22 и отдаёт `dist` через непривилегированный nginx на порту 8080 внутри контейнера. `nginx.conf` проксирует `/api`, `/oauth2` (кроме маршрута SPA `/oauth2/callback`), `/.well-known` и `/as-login` на `app:8090` с заголовком `Host` браузера, поэтому API и сервер авторизации живут на origin SPA и ядру не нужен CORS. Потоки событий (`/api/v1/.../events`) не буферизуются. Файлы с хешем в `/assets/` кешируются на год, `index.html` не кешируется.
+
+`EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` приложения заданы в `compose.yaml`: порт web и dev-сервер Vite (`http://localhost:5173`), так что оба работают с одним стеком.
