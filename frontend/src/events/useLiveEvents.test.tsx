@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { queryKeys } from "../api/queryKeys";
-import type { SseEvent } from "./liveEvents";
+import { FatalError, type SseEvent } from "./liveEvents";
 import { useLiveEvents } from "./useLiveEvents";
 
 const { connectLiveEventsMock } = vi.hoisted(() => ({
@@ -29,6 +29,11 @@ vi.mock("../auth/oauth", () => ({
 function Harness() {
   useLiveEvents();
   return null;
+}
+
+function StateHarness() {
+  const s = useLiveEvents();
+  return <span>{s}</span>;
 }
 
 afterEach(() => {
@@ -83,6 +88,76 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.article("art-9") });
+    });
+  });
+
+  it("invalidates actions and articles on the first open", async () => {
+    let onOpen: ((wasReconnect: boolean) => void) | undefined;
+    connectLiveEventsMock.mockImplementation(
+      async (options: { onOpen?: (wasReconnect: boolean) => void }) => {
+        onOpen = options.onOpen;
+        return;
+      },
+    );
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(connectLiveEventsMock).toHaveBeenCalledTimes(1));
+    onOpen?.(false);
+
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
+    });
+  });
+
+  it("invalidates actions and articles after a reconnect", async () => {
+    let onOpen: ((wasReconnect: boolean) => void) | undefined;
+    connectLiveEventsMock.mockImplementation(
+      async (options: { onOpen?: (wasReconnect: boolean) => void }) => {
+        onOpen = options.onOpen;
+        return;
+      },
+    );
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(connectLiveEventsMock).toHaveBeenCalledTimes(1));
+    onOpen?.(true);
+
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
+    });
+  });
+
+  it("turns offline when the stream ends with FatalError", async () => {
+    connectLiveEventsMock.mockRejectedValue(new FatalError("unauthorized"));
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StateHarness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("offline")).toBeInTheDocument();
     });
   });
 });

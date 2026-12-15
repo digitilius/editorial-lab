@@ -108,4 +108,52 @@ describe("ArticlesPage", () => {
     const calls = getMock.mock.calls.map((c) => c[1] as { params?: { query?: Record<string, unknown> } });
     expect(calls.some((c) => c.params?.query?.q === "kafka")).toBe(true);
   });
+
+  it("jumps to the last page when the page is out of range", async () => {
+    getMock.mockImplementation((_path: string, init?: { params?: { query?: { page?: number } } }) => {
+      const p = init?.params?.query?.page;
+      if (p === 5) {
+        return Promise.resolve(ok({ items: [], total: 25, page: 5, size: 20 }));
+      }
+      return Promise.resolve(ok(page));
+    });
+
+    renderPage("/articles?page=5");
+
+    await waitFor(() => {
+      expect(getMock).toHaveBeenCalledWith(
+        "/articles",
+        expect.objectContaining({
+          params: expect.objectContaining({ query: expect.objectContaining({ page: 1 }) }),
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toContain("page=1");
+    });
+    expect(await screen.findByText("Первый материал")).toBeInTheDocument();
+  });
+
+  it("resets the page when a filter changes", async () => {
+    getMock.mockResolvedValue(ok(page));
+
+    renderPage("/articles?page=1");
+
+    await screen.findByText("Первый материал");
+
+    const input = screen.getByLabelText("Поиск");
+    fireEvent.change(input, { target: { value: "kafka" } });
+    fireEvent.click(screen.getByRole("button", { name: "Найти" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).not.toContain("page=");
+    });
+
+    const lastCall = getMock.mock.calls[getMock.mock.calls.length - 1] as [
+      string,
+      { params?: { query?: Record<string, unknown> } },
+    ];
+    expect(lastCall[1].params?.query?.page).toBe(0);
+    expect(lastCall[1].params?.query?.q).toBe("kafka");
+  });
 });

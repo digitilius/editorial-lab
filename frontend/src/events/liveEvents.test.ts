@@ -70,6 +70,7 @@ describe("connectLiveEvents", () => {
         sseResponse(['data: {"type":"action.created","actionId":"a2"}\n\n']),
       );
 
+    const retryDelayMs = vi.fn(() => 0);
     const recover = vi.fn(async (failed: string | null) => {
       expect(failed).toBe("Bearer expired");
       return "fresh";
@@ -87,11 +88,13 @@ describe("connectLiveEvents", () => {
         controller.abort();
       },
       fetchImpl: fetchMock,
-      retryDelayMs: () => 0,
+      retryDelayMs,
     });
 
     expect(recover).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // A recovered 401 reconnects at once, without the backoff delay.
+    expect(retryDelayMs).not.toHaveBeenCalled();
     const secondHeaders = new Headers((fetchMock.mock.calls[1]?.[1] as RequestInit).headers);
     expect(secondHeaders.get("Authorization")).toBe("Bearer fresh");
     expect(events).toHaveLength(1);
