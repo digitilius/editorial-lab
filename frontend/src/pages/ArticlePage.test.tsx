@@ -3,7 +3,8 @@
 
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Editor } from "@tiptap/core";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -110,8 +111,17 @@ function renderPage(importWarnings?: string[]) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+function lastUpdateHandler(onSpy: ReturnType<typeof vi.spyOn>): () => void {
+  const index = onSpy.mock.calls.findLastIndex(
+    ([name]: [unknown, ...unknown[]]) => name === "update",
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  return onSpy.mock.calls[index]![1] as () => void;
+}
 
 describe("ArticlePage", () => {
   it("renders a paragraph from the working draft", async () => {
@@ -213,6 +223,83 @@ describe("ArticlePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Document schemaVersion must be 1.")).toBeInTheDocument();
     expect(document.querySelector(".ProseMirror")).not.toBeInTheDocument();
+  });
+
+  it("autosaves editor updates and displays the saved time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const baseFetch = stubArticleResponses();
+    const fetchMock = vi.fn(async (input: Request) => {
+      if (input.method === "PUT") {
+        const requestBody = (await input.clone().json()) as { doc: unknown };
+        return jsonResponse(200, {
+          articleId,
+          revision: 4,
+          doc: requestBody.doc,
+          dirty: true,
+          savedAt: "2026-12-15T12:34:56Z",
+        });
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSpy = vi.spyOn(Editor.prototype, "on");
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    const handleUpdate = lastUpdateHandler(onSpy);
+
+    act(() => handleUpdate());
+    expect(screen.getByRole("status")).toHaveTextContent("Сохранение…");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/Сохранено в \d{2}:\d{2}/);
+    const put = fetchMock.mock.calls.map(([input]) => input).find((input) => input.method === "PUT");
+    expect(await put?.clone().json()).toMatchObject({ revision: 3, doc: paragraphDoc() });
+  });
+
+  it("offers conflict recovery and remounts the accepted server version", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const baseFetch = stubArticleResponses({ doc: paragraphDoc("Локальный текст") });
+    let draftLoads = 0;
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (input.method === "PUT") {
+        return jsonResponse(409, {
+          status: 409,
+          code: "STALE_REVISION",
+          title: "Конфликт",
+          detail: "Черновик изменён",
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft` && ++draftLoads > 1) {
+        return jsonResponse(200, {
+          articleId,
+          revision: 8,
+          doc: paragraphDoc("Серверная версия"),
+          dirty: true,
+        });
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const onSpy = vi.spyOn(Editor.prototype, "on");
+    renderPage();
+    expect(await screen.findByText("Локальный текст")).toBeInTheDocument();
+    act(() => lastUpdateHandler(onSpy)());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+
+    expect(await screen.findByText("Конфликт изменений")).toBeInTheDocument();
+    expect(screen.getByText(/Локальный текст сохранён в редакторе/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Перезаписать" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Загрузить с сервера" }));
+
+    expect(await screen.findByText("Серверная версия")).toBeInTheDocument();
+    expect(screen.queryByText("Локальный текст")).not.toBeInTheDocument();
+    expect(window.confirm).toHaveBeenCalledOnce();
   });
 
   it("shows an error alert when the API returns 404", async () => {
