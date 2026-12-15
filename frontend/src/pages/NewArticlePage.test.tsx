@@ -8,7 +8,6 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ArticleStubPage } from "./ArticleStubPage";
 import { NewArticlePage } from "./NewArticlePage";
 
 vi.mock("../auth/useMe", () => ({
@@ -30,6 +29,21 @@ function LocationDisplay() {
   return <div data-testid="location">{location.pathname}</div>;
 }
 
+function ArticleRouteStub() {
+  const location = useLocation();
+  const state = location.state as { importWarnings?: string[] } | null;
+  const warnings = state?.importWarnings ?? [];
+  return (
+    <div>
+      <div>Карточка материала появится в следующих задачах</div>
+      {warnings.length > 0 && <div>Предупреждения импорта</div>}
+      {warnings.map((warning) => (
+        <div key={warning}>{warning}</div>
+      ))}
+    </div>
+  );
+}
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
@@ -42,7 +56,7 @@ function renderPage() {
           <LocationDisplay />
           <Routes>
             <Route path="/articles/new" element={<NewArticlePage />} />
-            <Route path="/articles/:id" element={<ArticleStubPage />} />
+            <Route path="/articles/:id" element={<ArticleRouteStub />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
