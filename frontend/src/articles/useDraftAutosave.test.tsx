@@ -336,4 +336,80 @@ describe("useDraftAutosave", () => {
     await advance(20_000);
     expect(requests(fetchMock, "PUT")).toHaveLength(1);
   });
+
+  it("flush saves pending changes and resolves true", async () => {
+    const fetchMock = vi.fn(async () => draftResponse(2, paragraphDoc("К фиксации")));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = setup();
+
+    act(() => result.current.onChange(paragraphDoc("К фиксации")));
+    let flushed: boolean | undefined;
+    await act(async () => {
+      flushed = await result.current.flush();
+    });
+
+    expect(flushed).toBe(true);
+    expect(requests(fetchMock, "PUT")).toHaveLength(1);
+    expect(await body(requests(fetchMock, "PUT")[0]!)).toEqual({
+      revision: 1,
+      doc: paragraphDoc("К фиксации"),
+    });
+    expect(result.current.state.status).toBe("saved");
+  });
+
+  it("flush waits for an in-flight save and saves trailing changes", async () => {
+    const first = deferred<Response>();
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementation(async () => draftResponse(3, paragraphDoc("Хвост")));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = setup();
+
+    act(() => result.current.onChange(paragraphDoc("Первое")));
+    await advance(DRAFT_AUTOSAVE_DEBOUNCE_MS);
+    act(() => result.current.onChange(paragraphDoc("Хвост")));
+    let flushed: boolean | undefined;
+    const p = act(async () => {
+      flushed = await result.current.flush();
+    });
+    expect(requests(fetchMock, "PUT")).toHaveLength(1);
+    await act(async () => first.resolve(draftResponse(2, paragraphDoc("Первое"))));
+    await p;
+
+    expect(flushed).toBe(true);
+    expect(requests(fetchMock, "PUT")).toHaveLength(2);
+    expect(await body(requests(fetchMock, "PUT")[1]!)).toMatchObject({
+      revision: 2,
+      doc: paragraphDoc("Хвост"),
+    });
+  });
+
+  it("flush resolves false on conflict and blocks when dirty", async () => {
+    const fetchMock = vi.fn(async () => problemResponse(409, "STALE_REVISION", "Старая ревизия"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = setup();
+
+    act(() => result.current.onChange(paragraphDoc("Локальный")));
+    let flushed: boolean | undefined;
+    await act(async () => {
+      flushed = await result.current.flush();
+    });
+
+    expect(flushed).toBe(false);
+    expect(result.current.state.status).toBe("conflict");
+  });
+
+  it("flush resolves true when nothing is pending", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = setup();
+
+    let flushed: boolean | undefined;
+    await act(async () => {
+      flushed = await result.current.flush();
+    });
+    expect(flushed).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -1,0 +1,179 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { Alert, Button, Center, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { apiClient } from "../api/client";
+import { ApiError, unwrap } from "../api/problem";
+import type { components } from "../api/schema";
+import { ArticleEditor } from "../editor/ArticleEditor";
+
+type VersionSummary = components["schemas"]["TextVersionSummary"];
+
+const reasonLabels: Record<string, string> = {
+  manual: "вручную",
+  handover: "при передаче",
+};
+
+const authorKindLabels: Record<string, string> = {
+  human: "человек",
+  agent: "агент",
+};
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function VersionMeta({ version }: { version: VersionSummary }) {
+  return (
+    <Stack gap={2}>
+      <Text fw={500}>Версия {version.number}</Text>
+      <Text size="sm" c="dimmed">
+        {formatDate(version.createdAt)}
+        {" · "}
+        {reasonLabels[version.reason] ?? version.reason}
+        {" · "}
+        {authorKindLabels[version.authorKind] ?? version.authorKind}
+      </Text>
+      {version.committedBy?.fullName && (
+        <Text size="sm">Автор: {version.committedBy.fullName}</Text>
+      )}
+      {version.comment && <Text size="sm">{version.comment}</Text>}
+    </Stack>
+  );
+}
+
+function VersionDetails({
+  articleId,
+  versionId,
+  onClose,
+}: {
+  articleId: string;
+  versionId: string;
+  onClose: () => void;
+}) {
+  const versionQuery = useQuery({
+    queryKey: ["version", versionId],
+    queryFn: async () =>
+      unwrap(
+        await apiClient.GET("/versions/{id}", {
+          params: { path: { id: versionId } },
+        }),
+      ),
+  });
+
+  if (versionQuery.isPending) {
+    return (
+      <Center mih={120}>
+        <Loader aria-label="Загрузка версии" />
+      </Center>
+    );
+  }
+  if (versionQuery.error || !versionQuery.data) {
+    const message =
+      versionQuery.error instanceof ApiError
+        ? versionQuery.error.message
+        : "Не удалось загрузить версию.";
+    return (
+      <Alert color="red" title="Не удалось загрузить версию">
+        <Stack gap="sm" align="flex-start">
+          <Text size="sm">{message}</Text>
+          <Button size="xs" variant="light" onClick={() => void versionQuery.refetch()}>
+            Повторить
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  }
+
+  const version = versionQuery.data;
+  return (
+    <Stack gap="sm">
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <div>
+          <Title order={4}>Версия {version.number} (только чтение)</Title>
+          <Text size="sm" c="dimmed">
+            {formatDate(version.createdAt)}
+          </Text>
+        </div>
+        <Button variant="default" size="xs" onClick={onClose}>
+          Закрыть
+        </Button>
+      </Group>
+      <ArticleEditor key={version.id} articleId={articleId} doc={version.doc} editable={false} />
+    </Stack>
+  );
+}
+
+export function VersionsPanel({ articleId }: { articleId: string }) {
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const versionsQuery = useQuery({
+    queryKey: ["versions", articleId],
+    queryFn: async () =>
+      unwrap(
+        await apiClient.GET("/articles/{id}/versions", {
+          params: { path: { id: articleId } },
+        }),
+      ),
+  });
+
+  if (versionsQuery.isPending) {
+    return (
+      <Center mih={120}>
+        <Loader aria-label="Загрузка версий" />
+      </Center>
+    );
+  }
+  if (versionsQuery.error) {
+    const message =
+      versionsQuery.error instanceof ApiError
+        ? versionsQuery.error.message
+        : "Не удалось загрузить версии.";
+    return (
+      <Alert color="red" title="Не удалось загрузить версии">
+        <Stack gap="sm" align="flex-start">
+          <Text size="sm">{message}</Text>
+          <Button size="xs" variant="light" onClick={() => void versionsQuery.refetch()}>
+            Повторить
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  }
+
+  const versions = [...(versionsQuery.data ?? [])].sort((a, b) => b.number - a.number);
+
+  return (
+    <Stack gap="md">
+      {versions.length === 0 ? (
+        <Text c="dimmed">Версий пока нет</Text>
+      ) : (
+        <Stack gap="sm">
+          {versions.map((version) => (
+            <Paper key={version.id} withBorder p="sm">
+              <Group justify="space-between" align="flex-start" wrap="wrap">
+                <VersionMeta version={version} />
+                <Button size="xs" variant="light" onClick={() => setSelectedVersionId(version.id)}>
+                  Открыть
+                </Button>
+              </Group>
+            </Paper>
+          ))}
+        </Stack>
+      )}
+      {selectedVersionId && (
+        <Paper withBorder p="md">
+          <VersionDetails
+            articleId={articleId}
+            versionId={selectedVersionId}
+            onClose={() => setSelectedVersionId(null)}
+          />
+        </Paper>
+      )}
+    </Stack>
+  );
+}
