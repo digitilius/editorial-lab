@@ -1,0 +1,249 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it } from "vitest";
+import { getSchema } from "@tiptap/core";
+import { getTextEditorExtensions } from "./extensions";
+import {
+  BLOCK_ID_PATTERN,
+  CONTRACT_MARK_TYPES,
+  generateBlockId,
+  IMPLEMENTED_NODE_TYPES,
+} from "./contract";
+
+const schema = getSchema(getTextEditorExtensions());
+
+const p = (id: string, text?: string) => ({
+  type: "paragraph",
+  attrs: { blockId: id },
+  content: text ? [{ type: "text", text }] : undefined,
+});
+
+describe("editor schema contract", () => {
+  it("has node and mark names matching the contract lists", () => {
+    expect(Object.keys(schema.nodes).sort()).toEqual(
+      [...IMPLEMENTED_NODE_TYPES].sort(),
+    );
+    expect(Object.keys(schema.marks).sort()).toEqual(
+      [...CONTRACT_MARK_TYPES].sort(),
+    );
+  });
+
+  it("gives every node except doc, text and hardBreak a blockId attribute with default null", () => {
+    for (const [name, nodeType] of Object.entries(schema.nodes)) {
+      if (name === "doc" || name === "text" || name === "hardBreak") {
+        expect(nodeType.spec.attrs?.blockId).toBeUndefined();
+      } else {
+        expect(nodeType.spec.attrs?.blockId).toBeDefined();
+        expect(nodeType.spec.attrs?.blockId?.default).toBeNull();
+      }
+    }
+  });
+
+  it("defines doc.schemaVersion with default 1", () => {
+    expect(schema.nodes.doc?.spec.attrs?.schemaVersion?.default).toBe(1);
+  });
+
+  it("rejects a listItem with a heading child", () => {
+    const json = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "bulletList",
+          attrs: { blockId: "b_aaaaaaaaa1" },
+          content: [
+            {
+              type: "listItem",
+              attrs: { blockId: "b_aaaaaaaaa2" },
+              content: [
+                {
+                  type: "heading",
+                  attrs: { blockId: "b_aaaaaaaaa3", level: 2 },
+                  content: [{ type: "text", text: "bad" }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(() => schema.nodeFromJSON(json).check()).toThrow();
+  });
+
+  it("accepts a listItem whose children are paragraph then bulletList", () => {
+    const json = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "bulletList",
+          attrs: { blockId: "b_aaaaaaaaa1" },
+          content: [
+            {
+              type: "listItem",
+              attrs: { blockId: "b_aaaaaaaaa2" },
+              content: [
+                p("b_aaaaaaaaa3", "item"),
+                {
+                  type: "bulletList",
+                  attrs: { blockId: "b_aaaaaaaaa4" },
+                  content: [
+                    {
+                      type: "listItem",
+                      attrs: { blockId: "b_aaaaaaaaa5" },
+                      content: [p("b_aaaaaaaaa6", "nested")],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(() => schema.nodeFromJSON(json).check()).not.toThrow();
+  });
+
+  it("rejects a blockquote containing a heading but accepts paragraph and orderedList", () => {
+    const bad = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "blockquote",
+          attrs: { blockId: "b_bbbbbbbb01" },
+          content: [
+            {
+              type: "heading",
+              attrs: { blockId: "b_bbbbbbbb02", level: 2 },
+              content: [{ type: "text", text: "nope" }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(() => schema.nodeFromJSON(bad).check()).toThrow();
+
+    const good = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "blockquote",
+          attrs: { blockId: "b_bbbbbbbb03" },
+          content: [
+            p("b_bbbbbbbb04", "quoted"),
+            {
+              type: "orderedList",
+              attrs: { blockId: "b_bbbbbbbb05", start: 1 },
+              content: [
+                {
+                  type: "listItem",
+                  attrs: { blockId: "b_bbbbbbbb06" },
+                  content: [p("b_bbbbbbbb07", "item")],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(() => schema.nodeFromJSON(good).check()).not.toThrow();
+  });
+
+  it("preserves bold + code + italic on the same text", () => {
+    const json = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "paragraph",
+          attrs: { blockId: "b_cccccccc01" },
+          content: [
+            {
+              type: "text",
+              text: "styled",
+              marks: [
+                { type: "bold" },
+                { type: "code" },
+                { type: "italic" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const node = schema.nodeFromJSON(json);
+    node.check();
+    const para = node.toJSON().content[0];
+    const marks = para.content[0].marks.map((m: { type: string }) => m.type);
+    expect(marks.sort()).toEqual(["bold", "code", "italic"].sort());
+  });
+
+  it("preserves subscript + superscript on the same text", () => {
+    const json = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "paragraph",
+          attrs: { blockId: "b_dddddddd01" },
+          content: [
+            {
+              type: "text",
+              text: "x2",
+              marks: [{ type: "subscript" }, { type: "superscript" }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const node = schema.nodeFromJSON(json);
+    node.check();
+    const para = node.toJSON().content[0];
+    const marks = para.content[0].marks.map((m: { type: string }) => m.type);
+    expect(marks.sort()).toEqual(["subscript", "superscript"].sort());
+  });
+
+  it("rejects marked text inside a codeBlock", () => {
+    const json = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "codeBlock",
+          attrs: { blockId: "b_eeeeeeee01" },
+          content: [
+            {
+              type: "text",
+              text: "const x = 1;",
+              marks: [{ type: "bold" }],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(() => schema.nodeFromJSON(json).check()).toThrow();
+  });
+
+  it("generateBlockId returns valid, unique ids and respects forbidden set", () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 1000; i++) {
+      const id = generateBlockId();
+      expect(id).toMatch(BLOCK_ID_PATTERN);
+      ids.add(id);
+    }
+    expect(ids.size).toBe(1000);
+
+    const forbidden = new Set(["x"]);
+    for (let i = 0; i < 100; i++) {
+      expect(forbidden.has(generateBlockId(forbidden))).toBe(false);
+    }
+  });
+});
