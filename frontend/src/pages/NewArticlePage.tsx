@@ -62,6 +62,7 @@ function PasteSource(props: {
   value: string;
   format: TextFormat;
   error?: string;
+  disabled?: boolean;
   onChange: (value: string) => void;
   onFormatChange: (value: TextFormat) => void;
 }) {
@@ -75,6 +76,7 @@ function PasteSource(props: {
         error={props.error}
         autosize
         minRows={10}
+        disabled={props.disabled}
       />
       <Stack gap={4}>
         <Text size="sm" fw={500}>
@@ -83,6 +85,7 @@ function PasteSource(props: {
         <SegmentedControl
           value={props.format}
           onChange={(value) => props.onFormatChange(value as TextFormat)}
+          disabled={props.disabled}
           data={[
             { value: "plain", label: "Обычный текст" },
             { value: "markdown", label: "Markdown" },
@@ -101,6 +104,7 @@ function PasteSource(props: {
 function UploadSource(props: {
   value: File | null;
   error?: string;
+  disabled?: boolean;
   onChange: (value: File | null) => void;
 }) {
   return (
@@ -112,6 +116,7 @@ function UploadSource(props: {
       accept={DOCX_ACCEPT}
       clearable
       error={props.error}
+      disabled={props.disabled}
     />
   );
 }
@@ -153,7 +158,9 @@ export function NewArticlePage() {
     return [...byId].map(([value, label]) => ({ value, label }));
   }, [me]);
 
-  const selectedOffice = fields.office ?? me?.defaultOffice ?? offices[0]?.value ?? null;
+  // Use the user's default office only when it is still among the active offices.
+  const defaultOffice = offices.some((o) => o.value === me?.defaultOffice) ? me?.defaultOffice : undefined;
+  const selectedOffice = fields.office ?? defaultOffice ?? offices[0]?.value ?? null;
 
   function setField<K extends keyof FieldState>(key: K, value: FieldState[K]) {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -373,11 +380,17 @@ export function NewArticlePage() {
               value={fields.text}
               format={fields.textFormat}
               error={errors.text}
+              disabled={busy}
               onChange={(value) => setField("text", value)}
               onFormatChange={(value) => setField("textFormat", value)}
             />
           ) : (
-            <UploadSource value={fields.file} error={errors.file} onChange={(value) => setField("file", value)} />
+            <UploadSource
+              value={fields.file}
+              error={errors.file}
+              disabled={busy}
+              onChange={(value) => setField("file", value)}
+            />
           )}
 
           {importFailure && (
