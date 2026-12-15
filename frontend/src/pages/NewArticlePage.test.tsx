@@ -35,7 +35,7 @@ function renderPage() {
   const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
   // applyAccept: false lets a test pick a file the input's accept attribute would hide.
   const user = userEvent.setup({ applyAccept: false });
-  render(
+  const { unmount } = render(
     <MantineProvider>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={["/articles/new"]}>
@@ -48,7 +48,7 @@ function renderPage() {
       </QueryClientProvider>
     </MantineProvider>,
   );
-  return { user, invalidateSpy, queryClient };
+  return { user, invalidateSpy, queryClient, unmount };
 }
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -207,4 +207,121 @@ describe("NewArticlePage", () => {
     expect(screen.getByText("Предупреждения импорта")).toBeInTheDocument();
     expect(screen.getByText("Стиль не найден")).toBeInTheDocument();
   });
+
+  it("shows a server error on importId under the file input", async () => {
+    const fetchMock = vi.fn(async (input: Request) => {
+      const url = new URL(input.url);
+      if (url.pathname === "/api/v1/imports" && input.method === "POST") {
+        return jsonResponse(202, { id: "import-1", status: "done", warnings: [] });
+      }
+      if (url.pathname === "/api/v1/articles" && input.method === "POST") {
+        return jsonResponse(422, {
+          title: "Validation failed",
+          status: 422,
+          errors: [{ pointer: "/importId", message: "Импорт не найден" }],
+        });
+      }
+      return jsonResponse(404, { title: "Not found", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { user } = renderPage();
+
+    await user.click(await screen.findByText("Загрузить docx"));
+    await user.type(screen.getByLabelText(/Название/), "Doc article");
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const goodFile = new File(["pk"], "story.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    await user.upload(fileInput, goodFile);
+
+    await user.click(screen.getByRole("button", { name: "Создать материал" }));
+
+    expect(await screen.findByText("Импорт не найден")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent("/articles/new");
+  });
+
+  it("does not upload the file again when creating the article is retried", async () => {
+    let articlePosts = 0;
+    const fetchMock = vi.fn(async (input: Request) => {
+      const url = new URL(input.url);
+      if (url.pathname === "/api/v1/imports" && input.method === "POST") {
+        return jsonResponse(202, { id: "import-1", status: "done", warnings: [] });
+      }
+      if (url.pathname === "/api/v1/articles" && input.method === "POST") {
+        articlePosts += 1;
+        if (articlePosts === 1) {
+          return jsonResponse(422, {
+            title: "Validation failed",
+            status: 422,
+            errors: [{ pointer: "/title", message: "Слишком короткое" }],
+          });
+        }
+        return jsonResponse(201, { id: "article-7", title: "Hello" });
+      }
+      return jsonResponse(404, { title: "Not found", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { user } = renderPage();
+
+    await user.click(await screen.findByText("Загрузить docx"));
+    await user.type(screen.getByLabelText(/Название/), "Doc article");
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const goodFile = new File(["pk"], "story.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    await user.upload(fileInput, goodFile);
+
+    await user.click(screen.getByRole("button", { name: "Создать материал" }));
+    expect(await screen.findByText("Слишком короткое")).toBeInTheDocument();
+
+    const title = screen.getByLabelText(/Название/);
+    await user.clear(title);
+    await user.type(title, "Hello fixed");
+    await user.click(screen.getByRole("button", { name: "Создать материал" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location")).toHaveTextContent("/articles/article-7");
+    });
+
+    const calls = fetchMock.mock.calls.map((call) => {
+      const req = call[0] as Request;
+      return { path: new URL(req.url).pathname, method: req.method };
+    });
+    expect(calls.filter((c) => c.path === "/api/v1/imports" && c.method === "POST")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/api/v1/articles" && c.method === "POST")).toHaveLength(2);
+  });
+
+  it("stops the import and does not create an article when the page is left", async () => {
+    const fetchMock = vi.fn(async (input: Request) => {
+      const url = new URL(input.url);
+      if (url.pathname === "/api/v1/imports" && input.method === "POST") {
+        return jsonResponse(202, { id: "import-1", status: "pending", warnings: [] });
+      }
+      throw new Error(`Unexpected request: ${input.method} ${url.pathname}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { user, unmount } = renderPage();
+
+    await user.click(await screen.findByText("Загрузить docx"));
+    await user.type(screen.getByLabelText(/Название/), "Doc article");
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const goodFile = new File(["pk"], "story.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    await user.upload(fileInput, goodFile);
+
+    await user.click(screen.getByRole("button", { name: "Создать материал" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  }, 10000);
 });

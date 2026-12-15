@@ -10,6 +10,7 @@ import {
   createFromImport,
   createFromPaste,
   fieldErrors,
+  splitServerErrors,
   uploadDocx,
 } from "./createArticle";
 
@@ -58,10 +59,14 @@ describe("uploadDocx", () => {
     const file = new File(["docx-content"], "story.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
-    const calls: Array<{ url: string; method: string; body?: FormData }> = [];
+    const calls: Array<{ url: string; method: string; body?: FormData; contentType: string | null }> = [];
     const fetchMock = vi.fn(async (input: Request) => {
       const url = new URL(input.url);
-      const entry: { url: string; method: string; body?: FormData } = { url: url.pathname, method: input.method };
+      const entry: { url: string; method: string; body?: FormData; contentType: string | null } = {
+        url: url.pathname,
+        method: input.method,
+        contentType: input.headers.get("Content-Type"),
+      };
       if (input.method === "POST") {
         entry.body = await input.clone().formData();
       }
@@ -85,6 +90,7 @@ describe("uploadDocx", () => {
 
     expect(result).toEqual({ id: "import-1", status: "done", warnings: ["warn 1"] });
     expect(calls[0]).toMatchObject({ url: "/api/v1/imports", method: "POST" });
+    expect(calls[0]?.contentType ?? "").not.toContain("application/json");
     const form = calls[0]?.body as FormData;
     expect(form.get("office")).toBe("office-1");
     const sentFile = form.get("file");
@@ -174,5 +180,38 @@ describe("fieldErrors", () => {
 
   it("returns empty object for non-ApiError", () => {
     expect(fieldErrors(new Error("boom"))).toEqual({});
+  });
+});
+
+describe("splitServerErrors", () => {
+  it("maps /importId to the file field when file is visible", () => {
+    const error = new ApiError(422, {
+      title: "Validation failed",
+      status: 422,
+      errors: [{ pointer: "/importId", message: "Import not found" }],
+    });
+
+    expect(splitServerErrors(error, new Set(["file", "title"]))).toEqual({
+      fields: { file: "Import not found" },
+      other: [],
+    });
+  });
+
+  it("collects messages for non-visible or unknown fields into other without duplicates", () => {
+    const error = new ApiError(422, {
+      title: "Validation failed",
+      status: 422,
+      errors: [
+        { pointer: "/office", message: "Office is required" },
+        { pointer: "/unknown", message: "Unknown problem" },
+        { pointer: "nope", message: "Unknown problem" },
+        { pointer: "/title", message: "Title is required" },
+      ],
+    });
+
+    expect(splitServerErrors(error, new Set(["title"]))).toEqual({
+      fields: { title: "Title is required" },
+      other: ["Office is required", "Unknown problem"],
+    });
   });
 });
