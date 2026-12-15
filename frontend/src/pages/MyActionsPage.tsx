@@ -15,7 +15,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import { apiClient } from "../api/client";
@@ -82,6 +82,7 @@ export function MyActionsPage() {
           },
         }),
       ),
+    placeholderData: keepPreviousData,
   });
 
   const actions = query.data ? sortActions(query.data, today) : [];
