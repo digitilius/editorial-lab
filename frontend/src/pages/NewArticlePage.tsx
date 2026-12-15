@@ -26,7 +26,7 @@ import {
   MAX_DOCX_BYTES,
   createFromImport,
   createFromPaste,
-  fieldErrors,
+  splitServerErrors,
   uploadDocx,
   type TextFormat,
 } from "../articles/createArticle";
@@ -273,15 +273,26 @@ export function NewArticlePage() {
         setSubmitError("Импорт не завершился, попробуйте ещё раз");
         return;
       }
-      const serverFieldErrors = fieldErrors(error);
+      // Only fields with an input in the current mode can show a server error next to it;
+      // every other message goes to the general alert so nothing is dropped.
+      const visibleFields = new Set([
+        "office",
+        "title",
+        "requirementsText",
+        "deadline",
+        mode === "paste" ? "text" : "file",
+      ]);
+      const { fields: serverFieldErrors, other } = splitServerErrors(error, visibleFields);
       if (Object.keys(serverFieldErrors).length > 0) {
         setErrors(serverFieldErrors);
       }
-      const hasFieldErrors = Object.keys(serverFieldErrors).length > 0;
-      const message =
-        error instanceof ApiError ? error.message : "Не удалось создать материал. Попробуйте ещё раз.";
-      if (!hasFieldErrors) {
-        setSubmitError(message);
+      if (serverFieldErrors.file) {
+        setLastImport(null); // the server rejected the import, upload again next time
+      }
+      if (other.length > 0) {
+        setSubmitError(other.join(" "));
+      } else if (Object.keys(serverFieldErrors).length === 0) {
+        setSubmitError(error instanceof ApiError ? error.message : "Не удалось создать материал. Попробуйте ещё раз.");
       }
     } finally {
       if (!controller.signal.aborted) {
