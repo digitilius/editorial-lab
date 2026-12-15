@@ -144,7 +144,7 @@ export async function createFromImport(input: {
   );
 }
 
-const KNOWN_FIELDS = new Set(["title", "office", "text", "requirementsText", "deadline", "importId"]);
+const KNOWN_FIELDS = new Set(["title", "office", "text", "requirementsText", "deadline", "file"]);
 
 function pointerField(pointer: string | undefined): string | null {
   if (!pointer) {
@@ -153,7 +153,39 @@ function pointerField(pointer: string | undefined): string | null {
   // Supports JSON Pointer (/title, #/title) and plain field names (title).
   const trimmed = pointer.replace(/^#?\//, "");
   const segment = trimmed.split("/").pop() ?? trimmed;
+  if (segment === "importId") {
+    return "file";
+  }
   return KNOWN_FIELDS.has(segment) ? segment : null;
+}
+
+/** Splits server-side validation errors into visible field errors and remaining messages. */
+export function splitServerErrors(
+  error: unknown,
+  visibleFields: ReadonlySet<string>,
+): { fields: Record<string, string>; other: string[] } {
+  if (!(error instanceof ApiError)) {
+    return { fields: {}, other: [] };
+  }
+  const problem: Problem = error.problem;
+  const errors = problem.errors ?? [];
+  const fields: Record<string, string> = {};
+  const other: string[] = [];
+  for (const item of errors) {
+    const message = item.message;
+    if (!message) {
+      continue;
+    }
+    const field = pointerField(item.pointer);
+    if (field && visibleFields.has(field)) {
+      if (!fields[field]) {
+        fields[field] = message;
+      }
+    } else if (!other.includes(message)) {
+      other.push(message);
+    }
+  }
+  return { fields, other };
 }
 
 /**
@@ -161,17 +193,5 @@ function pointerField(pointer: string | undefined): string | null {
  * caller can show them as a general error.
  */
 export function fieldErrors(error: unknown): Record<string, string> {
-  if (!(error instanceof ApiError)) {
-    return {};
-  }
-  const problem: Problem = error.problem;
-  const errors = problem.errors ?? [];
-  const result: Record<string, string> = {};
-  for (const item of errors) {
-    const field = pointerField(item.pointer);
-    if (field && item.message && !result[field]) {
-      result[field] = item.message;
-    }
-  }
-  return result;
+  return splitServerErrors(error, KNOWN_FIELDS).fields;
 }
