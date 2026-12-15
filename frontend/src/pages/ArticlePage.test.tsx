@@ -57,14 +57,32 @@ const jsonResponse = (status: number, body: unknown) =>
     headers: { "Content-Type": "application/json" },
   });
 
+function versionSummary(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "v-1",
+    number: 2,
+    reason: "manual",
+    authorKind: "human",
+    comment: "Комментарий",
+    committedBy: { membershipId: "m-1", fullName: "Иван Тестов" },
+    createdAt: "2026-12-15T10:00:00Z",
+    hash: "h1",
+    ...overrides,
+  };
+}
+
 function stubArticleResponses({
   canEdit = true,
   doc = paragraphDoc(),
   media = [],
+  versions = [],
+  versionDoc = paragraphDoc("Текст версии"),
 }: {
   canEdit?: boolean;
   doc?: unknown;
   media?: components["schemas"]["Media"][];
+  versions?: unknown[];
+  versionDoc?: unknown;
 } = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
     const path = new URL(input.url).pathname;
@@ -77,10 +95,30 @@ function stubArticleResponses({
       });
     }
     if (path === `/api/v1/articles/${articleId}/draft`) {
+      if (input.method === "PUT") {
+        const requestBody = (await input.clone().json()) as { doc: unknown };
+        return jsonResponse(200, {
+          articleId,
+          revision: 4,
+          doc: requestBody.doc,
+          dirty: true,
+          savedAt: "2026-12-15T12:34:56Z",
+        });
+      }
       return jsonResponse(200, { articleId, revision: 3, doc, dirty: false });
     }
     if (path === mediaPath) {
       return jsonResponse(200, media);
+    }
+    if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+      return jsonResponse(200, versions);
+    }
+    if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
+      const body = (await input.clone().json()) as { comment?: string };
+      return jsonResponse(201, versionSummary({ number: 3, comment: body.comment ?? null }));
+    }
+    if (path.startsWith("/api/v1/versions/")) {
+      return jsonResponse(200, { ...versionSummary(), doc: versionDoc });
     }
     return jsonResponse(404, { title: "Не найдено", status: 404 });
   });
@@ -129,7 +167,9 @@ describe("ArticlePage", () => {
     renderPage(["Проверьте оформление врезки"]);
 
     expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Материал для проверки" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Материал для проверки" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Тестовая редакция")).toBeInTheDocument();
     expect(screen.getByText("Предупреждения импорта")).toBeInTheDocument();
     expect(screen.getByText("Проверьте оформление врезки")).toBeInTheDocument();
@@ -216,11 +256,7 @@ describe("ArticlePage", () => {
     renderPage();
 
     expect(await screen.findByText("Текст нельзя открыть в редакторе")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /эта версия приложения не поддерживает/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/эта версия приложения не поддерживает/)).toBeInTheDocument();
     expect(screen.getByText("Document schemaVersion must be 1.")).toBeInTheDocument();
     expect(document.querySelector(".ProseMirror")).not.toBeInTheDocument();
   });
@@ -254,7 +290,9 @@ describe("ArticlePage", () => {
     });
 
     expect(await screen.findByRole("status")).toHaveTextContent(/Сохранено в \d{2}:\d{2}/);
-    const put = fetchMock.mock.calls.map(([input]) => input).find((input) => input.method === "PUT");
+    const put = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input) => input.method === "PUT");
     expect(await put?.clone().json()).toMatchObject({ revision: 3, doc: paragraphDoc() });
   });
 
@@ -316,5 +354,261 @@ describe("ArticlePage", () => {
     expect(await screen.findByText("Не удалось загрузить материал")).toBeInTheDocument();
     expect(screen.getByText("Материал с таким идентификатором не найден")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Повторить" })).toBeInTheDocument();
+  });
+
+  it("commits a version with comment and refreshes the list", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onSpy = vi.spyOn(Editor.prototype, "on");
+    const versions = [versionSummary({ id: "v-2", number: 2, comment: "Старый" })];
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        if (input.method === "PUT") {
+          const requestBody = (await input.clone().json()) as { doc: unknown };
+          return jsonResponse(200, {
+            articleId,
+            revision: 4,
+            doc: requestBody.doc,
+            dirty: true,
+            savedAt: "2026-12-15T12:34:56Z",
+          });
+        }
+        return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
+      }
+      if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+        return jsonResponse(200, versions);
+      }
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
+        const body = (await input.clone().json()) as { comment?: string };
+        versions.unshift(versionSummary({ id: "v-3", number: 3, comment: body.comment ?? null }));
+        return jsonResponse(
+          201,
+          versionSummary({ id: "v-3", number: 3, comment: body.comment ?? null }),
+        );
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    act(() => lastUpdateHandler(onSpy)());
+
+    fireEvent.click(screen.getByRole("button", { name: "Зафиксировать версию" }));
+    fireEvent.change(await screen.findByLabelText("Комментарий к версии"), {
+      target: { value: "Перед редактурой" },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Зафиксировать версию" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зафиксировать" }));
+
+    await screen.findByText("Версия 3 зафиксирована");
+    const put = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input) => input.method === "PUT");
+    expect(await put?.clone().json()).toMatchObject({ revision: 3 });
+    const post = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find(
+        (input) => input.method === "POST" && new URL(input.url).pathname.endsWith("/versions"),
+      );
+    expect(await post?.clone().json()).toEqual({ comment: "Перед редактурой" });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
+    expect(await screen.findByText("Версия 3")).toBeInTheDocument();
+    expect(screen.getByText("Перед редактурой")).toBeInTheDocument();
+  });
+
+  it("omits empty comment and blocks commit when flush fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onSpy = vi.spyOn(Editor.prototype, "on");
+    let failPut = false;
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        if (input.method === "PUT") {
+          if (failPut) {
+            return jsonResponse(409, {
+              status: 409,
+              code: "STALE_REVISION",
+              title: "Конфликт",
+              detail: "Черновик изменён",
+            });
+          }
+          const requestBody = (await input.clone().json()) as { doc: unknown };
+          return jsonResponse(200, {
+            articleId,
+            revision: 4,
+            doc: requestBody.doc,
+            dirty: true,
+            savedAt: "2026-12-15T12:34:56Z",
+          });
+        }
+        return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
+      }
+      if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
+        return jsonResponse(201, versionSummary({ number: 1, comment: null }));
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Зафиксировать версию" }));
+    const dialog = await screen.findByRole("dialog", { name: "Зафиксировать версию" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зафиксировать" }));
+    await screen.findByText("Версия 1 зафиксирована");
+    const post = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find(
+        (input) => input.method === "POST" && new URL(input.url).pathname.endsWith("/versions"),
+      );
+    expect(await post?.clone().json()).toEqual({});
+
+    act(() => lastUpdateHandler(onSpy)());
+    failPut = true;
+    fireEvent.click(screen.getByRole("button", { name: "Зафиксировать версию" }));
+    const dialog2 = await screen.findByRole("dialog", { name: "Зафиксировать версию" });
+    fireEvent.click(within(dialog2).getByRole("button", { name: "Зафиксировать" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(await screen.findByText("Сначала сохраните черновик")).toBeInTheDocument();
+    const posts = fetchMock.mock.calls.filter(
+      ([input]) => input.method === "POST" && new URL(input.url).pathname.endsWith("/versions"),
+    );
+    expect(posts).toHaveLength(1);
+  });
+
+  it("shows 409 message and hides commit for non-assignee", async () => {
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
+      }
+      if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
+        return jsonResponse(409, {
+          status: 409,
+          title: "Конфликт",
+          detail: "Версия уже создаётся",
+        });
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Зафиксировать версию" }));
+    const dialog = await screen.findByRole("dialog", { name: "Зафиксировать версию" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зафиксировать" }));
+    expect(await screen.findByText("Версия уже создаётся")).toBeInTheDocument();
+
+    stubArticleResponses({ canEdit: false });
+    view.unmount();
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Зафиксировать версию" })).not.toBeInTheDocument();
+  });
+
+  it("renders versions and opens a selected version read-only", async () => {
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        return jsonResponse(200, {
+          articleId,
+          revision: 3,
+          doc: paragraphDoc("Черновик"),
+          dirty: false,
+        });
+      }
+      if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+        return jsonResponse(200, [
+          versionSummary({
+            id: "v-1",
+            number: 1,
+            reason: "handover",
+            authorKind: "agent",
+            comment: "Первый",
+            committedBy: null,
+          }),
+          versionSummary({
+            id: "v-2",
+            number: 2,
+            reason: "manual",
+            authorKind: "human",
+            comment: "Второй",
+          }),
+        ]);
+      }
+      if (path === "/api/v1/versions/v-2") {
+        return jsonResponse(200, {
+          ...versionSummary({ id: "v-2", number: 2, comment: "Второй" }),
+          doc: paragraphDoc("Текст зафиксированной версии"),
+        });
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    expect(await screen.findByText("Черновик")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
+    expect(await screen.findByText("Версия 2")).toBeInTheDocument();
+    expect(screen.getByText("Версия 1")).toBeInTheDocument();
+    expect(screen.getAllByText(/вручную/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/при передаче/)).toBeInTheDocument();
+    expect(screen.getByText(/человек/)).toBeInTheDocument();
+    expect(screen.getByText(/агент/)).toBeInTheDocument();
+
+    const openButtons = screen.getAllByRole("button", { name: "Открыть" });
+    fireEvent.click(openButtons[0]!);
+    expect(await screen.findByText("Версия 2 (только чтение)")).toBeInTheDocument();
+    expect(await screen.findByText("Текст зафиксированной версии")).toBeInTheDocument();
+    await waitFor(() => {
+      const editors = Array.from(document.querySelectorAll(".ProseMirror"));
+      const readOnly = editors.filter((node) => node.getAttribute("contenteditable") === "false");
+      expect(readOnly.length).toBeGreaterThan(0);
+    });
   });
 });

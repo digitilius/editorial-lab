@@ -71,6 +71,7 @@ export function useDraftAutosave({
     savedGeneration: 0,
     timer: null as Timer | null,
     inFlight: false,
+    savePromise: null as Promise<void> | null,
     conflict: false,
     disposed: false,
     editable,
@@ -91,23 +92,29 @@ export function useDraftAutosave({
       }
       const generation = r.generation;
       r.inFlight = true;
-      if (!flushing) setState({ status: "saving" });
-      try {
-        const saved = await putDraft(articleId, r.revision, r.doc);
-        r.revision = saved.revision;
-        r.savedGeneration = generation;
-        if (r.disposed) return;
-        const trailing = r.generation !== generation;
-        setState(trailing ? { status: r.editable ? "pending" : "idle" } : savedState(saved));
-        if (trailing && r.editable) schedule(r, () => void save());
-      } catch (error) {
-        cancelTimer(r);
-        if (r.disposed) return;
-        r.conflict = isStale(error);
-        setState({ status: r.conflict ? "conflict" : "error", message: messageOf(error) });
-      } finally {
-        r.inFlight = false;
-      }
+      if (!flushing && !r.disposed) setState({ status: "saving" });
+      const run: Promise<void> = (async () => {
+        try {
+          const saved = await putDraft(articleId, r.revision, r.doc);
+          r.revision = saved.revision;
+          r.savedGeneration = generation;
+          if (r.disposed) return;
+          const trailing = r.generation !== generation;
+          setState(trailing ? { status: r.editable ? "pending" : "idle" } : savedState(saved));
+          if (trailing && r.editable) schedule(r, () => void save());
+        } catch (error) {
+          cancelTimer(r);
+          if (r.disposed) return;
+          r.conflict = isStale(error);
+          setState({ status: r.conflict ? "conflict" : "error", message: messageOf(error) });
+        } finally {
+          r.inFlight = false;
+          // Only one save runs at a time (inFlight), so this promise is the current one.
+          r.savePromise = null;
+        }
+      })();
+      r.savePromise = run;
+      await run;
     },
     [articleId],
   );
@@ -135,6 +142,27 @@ export function useDraftAutosave({
   const retry = useCallback(() => {
     cancelTimer(local.current);
     void save();
+  }, [save]);
+
+  const flush = useCallback(async (): Promise<boolean> => {
+    const r = local.current;
+    cancelTimer(r);
+    if (!r.editable) return !r.conflict && r.generation === r.savedGeneration;
+    if (r.conflict) return false;
+    while (r.generation !== r.savedGeneration) {
+      if (r.inFlight) {
+        await r.savePromise;
+        if (r.conflict) return false;
+        continue;
+      }
+      const before = r.savedGeneration;
+      await save(true);
+      if (r.conflict) return false;
+      if (r.savedGeneration === before && r.generation !== r.savedGeneration) return false;
+      cancelTimer(r);
+    }
+    if (r.inFlight) await r.savePromise;
+    return !r.conflict && r.generation === r.savedGeneration;
   }, [save]);
 
   const recover = useCallback(
@@ -211,6 +239,6 @@ export function useDraftAutosave({
     retry,
     reloadServer,
     overwriteLocal,
-    flush: retry,
+    flush,
   };
 }
