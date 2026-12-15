@@ -87,6 +87,53 @@ describe("UniqueBlockId", () => {
     }
   });
 
+  it("assigns a figcaption id after a doc change without adding one to image", () => {
+    const editor = createEditor({
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "figure",
+          attrs: { blockId: "b_unique0001" },
+          content: [
+            {
+              type: "image",
+              attrs: { mediaId: "6f1c0000-0000-4000-8000-000000000001" },
+            },
+            {
+              type: "figcaption",
+              attrs: {},
+              content: [{ type: "text", text: "Caption" }],
+            },
+          ],
+        },
+      ],
+    });
+    try {
+      let captionPosition = 0;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "figcaption") captionPosition = pos;
+      });
+      expect(captionPosition).toBeGreaterThan(0);
+      editor.view.dispatch(editor.state.tr.insertText("!", captionPosition + 1));
+
+      let captionId: unknown;
+      let imageAttrs: Record<string, unknown> | undefined;
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === "figcaption") captionId = node.attrs.blockId;
+        if (node.type.name === "image") imageAttrs = node.attrs;
+      });
+      expect(captionId).toEqual(expect.stringMatching(BLOCK_ID_PATTERN));
+      expect(imageAttrs).toEqual({
+        mediaId: "6f1c0000-0000-4000-8000-000000000001",
+        alt: null,
+      });
+      expect(imageAttrs).not.toHaveProperty("blockId");
+    } finally {
+      editor.destroy();
+    }
+  });
+
   it("keeps the left id and assigns a new valid id to the right part of a split", () => {
     const editor = createEditor(singleParagraph("Hello world"));
     try {

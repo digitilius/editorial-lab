@@ -69,12 +69,8 @@ describe("fromDocument", () => {
     expect(result.type).toBe("doc");
   });
 
-  it("accepts document-example.json after removing every node of type \"figure\" from its top-level content", () => {
-    const input = structuredClone(documentExample) as {
-      content: Array<{ type?: string }>;
-    };
-    input.content = input.content.filter((node) => node.type !== "figure");
-    const result = fromDocument(input);
+  it("accepts document-example.json as is", () => {
+    const result = fromDocument(documentExample);
     expect(result.type).toBe("doc");
   });
 
@@ -98,8 +94,62 @@ describe("fromDocument", () => {
     expectCode(() => fromDocument(headingLevel7), "VALIDATION");
   });
 
-  it("rejects document-example.json as is", () => {
-    expectCode(() => fromDocument(documentExample), "UNSUPPORTED_NODE");
+  it("rejects a table as unsupported", () => {
+    const input = doc({
+      type: "table",
+      attrs: { blockId: "b_aaaaaaaa01" },
+      content: [],
+    });
+    expectCode(() => fromDocument(input), "UNSUPPORTED_NODE", "/content/0/type");
+  });
+
+  it("rejects an image with a non-UUID mediaId", () => {
+    const input = doc({
+      type: "figure",
+      attrs: { blockId: "b_aaaaaaaa01" },
+      content: [{ type: "image", attrs: { mediaId: "not-a-uuid" } }],
+    });
+    expectCode(
+      () => fromDocument(input),
+      "VALIDATION",
+      "/content/0/content/0/attrs/mediaId",
+    );
+  });
+
+  it("rejects an image with a blockId attribute", () => {
+    const input = doc({
+      type: "figure",
+      attrs: { blockId: "b_aaaaaaaa01" },
+      content: [
+        {
+          type: "image",
+          attrs: {
+            mediaId: "6f1c0000-0000-4000-8000-000000000001",
+            blockId: "b_aaaaaaaa02",
+          },
+        },
+      ],
+    });
+    expectCode(
+      () => fromDocument(input),
+      "VALIDATION",
+      "/content/0/content/0/attrs/blockId",
+    );
+  });
+
+  it("rejects a figure whose first child is a figcaption", () => {
+    const input = doc({
+      type: "figure",
+      attrs: { blockId: "b_aaaaaaaa01" },
+      content: [
+        { type: "figcaption", attrs: { blockId: "b_aaaaaaaa02" } },
+        {
+          type: "image",
+          attrs: { mediaId: "6f1c0000-0000-4000-8000-000000000001" },
+        },
+      ],
+    });
+    expectCode(() => fromDocument(input), "VALIDATION");
   });
 
   it("rejects link href javascript:alert(1)", () => {

@@ -13,6 +13,7 @@ import { DocumentMappingError, type DocumentMappingErrorCode } from "./errors";
 
 const NODE_TYPES = new Set<string>(CONTRACT_NODE_TYPES);
 const MARK_TYPES = new Set<string>(CONTRACT_MARK_TYPES);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const BLOCK_ATTRS: Record<string, readonly string[]> = {
   paragraph: ["blockId"],
@@ -22,7 +23,10 @@ const BLOCK_ATTRS: Record<string, readonly string[]> = {
   listItem: ["blockId"],
   blockquote: ["blockId"],
   codeBlock: ["blockId", "language"],
+  figure: ["blockId"],
+  figcaption: ["blockId"],
   horizontalRule: ["blockId"],
+  footnotes: ["blockId"],
 };
 
 function fail(code: DocumentMappingErrorCode, message: string, pointer: string): never {
@@ -101,6 +105,19 @@ function validateNode(input: unknown, ptr: string): void {
   }
   if (type === "hardBreak") {
     checkKeys(input, ["type"], ptr);
+    return;
+  }
+  if (type === "image") {
+    checkKeys(input, ["type", "attrs"], ptr);
+    const attrs = input.attrs;
+    if (!isPlainObject(attrs)) fail("VALIDATION", "Image attrs must be an object.", `${ptr}/attrs`);
+    checkKeys(attrs, ["mediaId", "alt"], `${ptr}/attrs`);
+    if (typeof attrs.mediaId !== "string" || !UUID_PATTERN.test(attrs.mediaId)) {
+      fail("VALIDATION", "Image mediaId must be a UUID.", `${ptr}/attrs/mediaId`);
+    }
+    if (attrs.alt !== undefined && attrs.alt !== null && typeof attrs.alt !== "string") {
+      fail("VALIDATION", "Image alt must be a string or null.", `${ptr}/attrs/alt`);
+    }
     return;
   }
   const attrKeys = BLOCK_ATTRS[type];

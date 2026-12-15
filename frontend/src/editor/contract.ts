@@ -34,7 +34,7 @@ export const CONTRACT_NODE_TYPES = [
 
 export type ContractNodeType = (typeof CONTRACT_NODE_TYPES)[number];
 
-/** Node types implemented in the text-block editor schema (this sub-issue). */
+/** Node types implemented in the editor schema. */
 export const IMPLEMENTED_NODE_TYPES = new Set<string>([
   "doc",
   "paragraph",
@@ -44,12 +44,16 @@ export const IMPLEMENTED_NODE_TYPES = new Set<string>([
   "listItem",
   "blockquote",
   "codeBlock",
+  "figure",
+  "image",
+  "figcaption",
   "horizontalRule",
+  "footnotes",
   "hardBreak",
   "text",
 ]);
 
-/** Contract node types not implemented in this sub-issue. */
+/** Contract node types not implemented by the editor. */
 export const UNSUPPORTED_NODE_TYPES = new Set<string>(
   CONTRACT_NODE_TYPES.filter((t) => !IMPLEMENTED_NODE_TYPES.has(t)),
 );
