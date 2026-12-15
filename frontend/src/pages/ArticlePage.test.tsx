@@ -422,8 +422,8 @@ describe("ArticlePage", () => {
     expect(await post?.clone().json()).toEqual({ comment: "Перед редактурой" });
 
     fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
-    expect(await screen.findByText("Версия 3")).toBeInTheDocument();
-    expect(screen.getByText("Перед редактурой")).toBeInTheDocument();
+    expect(await screen.findByText("Перед редактурой")).toBeInTheDocument();
+    expect(screen.getAllByText(/Версия 3/).length).toBeGreaterThan(0);
   });
 
   it("omits empty comment and blocks commit when flush fails", async () => {
@@ -594,8 +594,8 @@ describe("ArticlePage", () => {
     expect(await screen.findByText("Черновик")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
-    expect(await screen.findByText("Версия 2")).toBeInTheDocument();
-    expect(screen.getByText("Версия 1")).toBeInTheDocument();
+    expect((await screen.findAllByText(/Версия 2/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Версия 1/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/вручную/).length).toBeGreaterThan(0);
     expect(screen.getByText(/при передаче/)).toBeInTheDocument();
     expect(screen.getByText(/человек/)).toBeInTheDocument();
@@ -610,5 +610,117 @@ describe("ArticlePage", () => {
       const readOnly = editors.filter((node) => node.getAttribute("contenteditable") === "false");
       expect(readOnly.length).toBeGreaterThan(0);
     });
+  });
+
+  it("compares two selected versions and requests diff endpoint", async () => {
+    const fromVersionDoc = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "paragraph",
+          attrs: { blockId: "b_same0000001" },
+          content: [{ type: "text", text: "Общий" }],
+        },
+        {
+          type: "paragraph",
+          attrs: { blockId: "b_old00000001" },
+          content: [{ type: "text", text: "Старый" }],
+        },
+      ],
+    };
+    const toVersionDoc = {
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        {
+          type: "paragraph",
+          attrs: { blockId: "b_same0000001" },
+          content: [{ type: "text", text: "Общий" }],
+        },
+        {
+          type: "paragraph",
+          attrs: { blockId: "b_new00000001" },
+          content: [{ type: "text", text: "Новый" }],
+        },
+      ],
+    };
+
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        return jsonResponse(200, {
+          articleId,
+          revision: 3,
+          doc: paragraphDoc("Черновик"),
+          dirty: false,
+        });
+      }
+      if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+        return jsonResponse(200, [
+          versionSummary({ id: "v-1", number: 1, comment: "Первая" }),
+          versionSummary({ id: "v-2", number: 2, comment: "Вторая" }),
+          versionSummary({ id: "v-3", number: 3, comment: "Третья" }),
+        ]);
+      }
+      if (path === "/api/v1/versions/v-2/diff/v-3") {
+        return jsonResponse(200, {
+          from: "v-2",
+          to: "v-3",
+          blocks: [
+            { blockId: "b_same0000001", change: "unchanged" },
+            { blockId: "b_old00000001", change: "removed" },
+            { blockId: "b_new00000001", change: "added", authorKind: "agent" },
+          ],
+        });
+      }
+      if (path === "/api/v1/versions/v-2") {
+        return jsonResponse(200, {
+          ...versionSummary({ id: "v-2", number: 2 }),
+          doc: fromVersionDoc,
+        });
+      }
+      if (path === "/api/v1/versions/v-3") {
+        return jsonResponse(200, {
+          ...versionSummary({ id: "v-3", number: 3 }),
+          doc: toVersionDoc,
+        });
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    expect(await screen.findByText("Черновик")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
+    expect(await screen.findByText("Сравнить версии")).toBeInTheDocument();
+
+    // defaults: Было = previous (v2), Стало = latest (v3)
+    const wasSelect = screen.getByRole("combobox", { name: "Было" });
+    const becameSelect = screen.getByRole("combobox", { name: "Стало" });
+    expect(wasSelect).toHaveValue("Версия 2");
+    expect(becameSelect).toHaveValue("Версия 3");
+
+    fireEvent.click(screen.getByRole("button", { name: "Сравнить" }));
+
+    expect(await screen.findByText("Результат сравнения")).toBeInTheDocument();
+    expect(screen.getByText("Старый")).toBeInTheDocument();
+    expect(screen.getByText("Новый")).toBeInTheDocument();
+    expect(screen.getByText("Общий")).toBeInTheDocument();
+    expect(screen.getByText("агент")).toBeInTheDocument();
+
+    const diffCall = fetchMock.mock.calls
+      .map(([input]) => input as Request)
+      .find((input) => new URL(input.url).pathname === "/api/v1/versions/v-2/diff/v-3");
+    expect(diffCall).toBeDefined();
   });
 });
