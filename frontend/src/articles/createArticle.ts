@@ -98,6 +98,7 @@ export async function uploadDocx(
         form.set("office", body.office);
         return form;
       },
+      signal: options?.signal,
     }),
   );
 
@@ -109,7 +110,10 @@ export async function uploadDocx(
     }
     await sleep(pollIntervalMs, options?.signal);
     current = await unwrap(
-      await apiClient.GET("/imports/{id}", { params: { path: { id: current.id } } }),
+      await apiClient.GET("/imports/{id}", {
+        params: { path: { id: current.id } },
+        signal: options?.signal,
+      }),
     );
   }
   if (current.status === "failed") {
