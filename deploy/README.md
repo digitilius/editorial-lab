@@ -29,7 +29,9 @@ curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"
 curl http://127.0.0.1:8086/actuator/health   # the engine, the same answer
 ```
 
-Open <http://127.0.0.1:8090> and log in as `admin` / `admin` (a development-only seed user).
+Open the editorial app at <http://localhost:3000> and sign in as one of the first-slice seed users (`anna`, `masha`; passwords from `.env`). Use `localhost`, not `127.0.0.1`: the SPA's OAuth redirect URIs are registered for `localhost`.
+
+The Jmix admin UI stays at <http://127.0.0.1:8090> (`admin` / `admin`, a development-only seed user).
 
 Stop the stack with `docker compose down`; add `-v` to delete the data volumes (`app-pgdata`, `app-files`, `engine-pgdata`).
 
@@ -39,6 +41,7 @@ Uploaded and generated files (import, media, export) are stored in the `app-file
 
 | Service | Image | Host port (default) | Variable |
 | --- | --- | --- | --- |
+| `web` | built from `deploy/web.Dockerfile` (nginx with the SPA) | 3000 | `EDITORIAL_WEB_PORT` |
 | `app` | built from `deploy/Dockerfile` | 8090 | `EDITORIAL_APP_PORT` |
 | `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
 | `engine` | `ghcr.io/digitilius/flowable-engine:0.1.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
@@ -52,7 +55,7 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 8090, 5438, 8086 | host ports, see above |
+| `EDITORIAL_WEB_PORT`, `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 3000, 8090, 5438, 8086 | host ports, see above; the SPA redirect URIs follow `EDITORIAL_WEB_PORT` |
 | `EDITORIAL_DB_PASSWORD` | `editlab` | application database password |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | secret of the placeholder OAuth client |
 | `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key) | HMAC key of signed image and export URLs, at least 32 characters; without it links break on restart |
@@ -64,3 +67,9 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application reaches the engine at `http://engine:8080` with the `ENGINE_APP_USER` account, deploys the process definitions at startup and starts a process for each new article; it starts after the engine is healthy but keeps working if the engine goes down.
 
 For Gradle builds on the host, the same token can live in `~/.gradle/gradle.properties` as `gpr.user` / `gpr.key`, or in `GITHUB_ACTOR` / `GITHUB_TOKEN`; see the root [README.md](../README.md#build-and-tests).
+
+## SPA (web)
+
+`web.Dockerfile` builds `frontend/` with Node.js 22 and serves `dist` with unprivileged nginx on port 8080 inside the container. `nginx.conf` proxies `/api`, `/oauth2` (except the SPA route `/oauth2/callback`), `/.well-known` and `/as-login` to `app:8090` with the browser's `Host` header, so the API and the Authorization Server share the SPA origin and the core needs no CORS. Event streams (`/api/v1/.../events`) are not buffered. Hashed files under `/assets/` are cached for a year; `index.html` is never cached.
+
+The app's `EDITORIAL_SPA_REDIRECT_URIS` and `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` are set in `compose.yaml` to the web port and to the Vite dev server (`http://localhost:5173`), so both work against the same stack.
