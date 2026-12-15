@@ -1,7 +1,18 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Alert, Button, Center, Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
+import {
+  Alert,
+  Button,
+  Center,
+  Group,
+  Loader,
+  Paper,
+  Select,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -9,6 +20,7 @@ import { apiClient } from "../api/client";
 import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
 import { ArticleEditor } from "../editor/ArticleEditor";
+import { VersionDiffView } from "./VersionDiffView";
 
 type VersionSummary = components["schemas"]["TextVersionSummary"];
 
@@ -111,6 +123,9 @@ function VersionDetails({
 
 export function VersionsPanel({ articleId }: { articleId: string }) {
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [fromId, setFromId] = useState<string | null>(null);
+  const [toId, setToId] = useState<string | null>(null);
+  const [comparePair, setComparePair] = useState<{ from: string; to: string } | null>(null);
   const versionsQuery = useQuery({
     queryKey: ["versions", articleId],
     queryFn: async () =>
@@ -146,6 +161,20 @@ export function VersionsPanel({ articleId }: { articleId: string }) {
   }
 
   const versions = [...(versionsQuery.data ?? [])].sort((a, b) => b.number - a.number);
+  const options = versions.map((version) => ({
+    value: version.id,
+    label: `Версия ${version.number}`,
+  }));
+  // Defaults: previous (older) and latest (newest). versions are sorted desc.
+  const defaultTo = versions[0]?.id ?? null;
+  const defaultFrom = versions[1]?.id ?? versions[0]?.id ?? null;
+  const effectiveFrom = fromId ?? defaultFrom;
+  const effectiveTo = toId ?? defaultTo;
+  const canCompare =
+    versions.length >= 2 &&
+    effectiveFrom != null &&
+    effectiveTo != null &&
+    effectiveFrom !== effectiveTo;
 
   return (
     <Stack gap="md">
@@ -164,6 +193,52 @@ export function VersionsPanel({ articleId }: { articleId: string }) {
             </Paper>
           ))}
         </Stack>
+      )}
+      {versions.length >= 2 && (
+        <Paper withBorder p="md">
+          <Stack gap="sm">
+            <Title order={4}>Сравнить версии</Title>
+            <Group align="flex-end" wrap="wrap">
+              <Select
+                label="Было"
+                data={options}
+                value={effectiveFrom}
+                onChange={(value) => {
+                  setFromId(value);
+                  setComparePair(null);
+                }}
+                w={220}
+              />
+              <Select
+                label="Стало"
+                data={options}
+                value={effectiveTo}
+                onChange={(value) => {
+                  setToId(value);
+                  setComparePair(null);
+                }}
+                w={220}
+              />
+              <Button
+                onClick={() => {
+                  if (effectiveFrom && effectiveTo) {
+                    setComparePair({ from: effectiveFrom, to: effectiveTo });
+                  }
+                }}
+                disabled={!canCompare}
+              >
+                Сравнить
+              </Button>
+            </Group>
+            {comparePair && (
+              <VersionDiffView
+                fromId={comparePair.from}
+                toId={comparePair.to}
+                onClose={() => setComparePair(null)}
+              />
+            )}
+          </Stack>
+        </Paper>
       )}
       {selectedVersionId && (
         <Paper withBorder p="md">
