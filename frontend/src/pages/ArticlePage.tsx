@@ -7,10 +7,61 @@ import { useLocation, useParams } from "react-router-dom";
 
 import { apiClient } from "../api/client";
 import { ApiError, unwrap } from "../api/problem";
+import type { components } from "../api/schema";
+import { DraftSaveStatus } from "../articles/DraftSaveStatus";
+import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
 import { ArticleEditor } from "../editor/ArticleEditor";
 
 interface ArticleLocationState {
   importWarnings?: string[];
+}
+
+function ArticleWorkspace({
+  articleId,
+  article,
+  initialDraft,
+  warnings,
+}: {
+  articleId: string;
+  article: components["schemas"]["Article"];
+  initialDraft: Draft;
+  warnings: string[];
+}) {
+  const autosave = useDraftAutosave({ articleId, initialDraft, editable: article.canEdit });
+
+  return (
+    <Stack gap="md" maw={960}>
+      <div>
+        <Title order={2}>{article.title}</Title>
+        <Text c="dimmed">{article.office.name}</Text>
+      </div>
+      {warnings.length > 0 && (
+        <Alert color="yellow" title="Предупреждения импорта">
+          <Stack gap={4}>
+            {warnings.map((warning, index) => (
+              <Text key={`${index}-${warning}`} size="sm">
+                {warning}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
+      <DraftSaveStatus
+        state={autosave.state}
+        onRetry={autosave.retry}
+        onReload={autosave.reloadServer}
+        onOverwrite={autosave.overwriteLocal}
+      />
+      <ArticleEditor
+        key={autosave.editorSession}
+        articleId={articleId}
+        doc={autosave.editorDraft.doc}
+        editable={article.canEdit}
+        onChange={autosave.onChange}
+        onMappingError={autosave.onMappingError}
+      />
+    </Stack>
+  );
 }
 
 export function ArticlePage() {
@@ -30,12 +81,7 @@ export function ArticlePage() {
   });
   const draftQuery = useQuery({
     queryKey: ["draft", id],
-    queryFn: async () =>
-      unwrap(
-        await apiClient.GET("/articles/{id}/draft", {
-          params: { path: { id } },
-        }),
-      ),
+    queryFn: () => getDraft(id),
   });
 
   const error = articleQuery.error ?? draftQuery.error;
@@ -67,27 +113,13 @@ export function ArticlePage() {
     );
   }
 
-  const article = articleQuery.data;
-  const draft = draftQuery.data;
-
   return (
-    <Stack gap="md" maw={960}>
-      <div>
-        <Title order={2}>{article.title}</Title>
-        <Text c="dimmed">{article.office.name}</Text>
-      </div>
-      {warnings.length > 0 && (
-        <Alert color="yellow" title="Предупреждения импорта">
-          <Stack gap={4}>
-            {warnings.map((warning, index) => (
-              <Text key={`${index}-${warning}`} size="sm">
-                {warning}
-              </Text>
-            ))}
-          </Stack>
-        </Alert>
-      )}
-      <ArticleEditor articleId={id} doc={draft.doc} editable={article.canEdit} />
-    </Stack>
+    <ArticleWorkspace
+      key={id}
+      articleId={id}
+      article={articleQuery.data}
+      initialDraft={draftQuery.data}
+      warnings={warnings}
+    />
   );
 }

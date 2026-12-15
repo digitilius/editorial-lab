@@ -9,7 +9,13 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { apiClient } from "../api/client";
 import { unwrap } from "../api/problem";
-import { DocumentMappingError, fromDocument, getTextEditorExtensions } from "./index";
+import {
+  DocumentMappingError,
+  fromDocument,
+  getTextEditorExtensions,
+  toDocument,
+  type DocumentJson,
+} from "./index";
 import { EditorToolbar } from "./EditorToolbar";
 import { MediaImageWithView, MediaUrlContext } from "./mediaImageView";
 
@@ -19,10 +25,14 @@ function SupportedArticleEditor({
   articleId,
   content,
   editable,
+  onChange,
+  onMappingError,
 }: {
   articleId: string;
   content: JSONContent;
   editable: boolean;
+  onChange?: (doc: DocumentJson) => void;
+  onMappingError?: (error: DocumentMappingError) => void;
 }) {
   const extensions = useMemo(
     () => [
@@ -67,6 +77,22 @@ function SupportedArticleEditor({
     editor?.setEditable(editable);
   }, [editor, editable]);
 
+  useEffect(() => {
+    if (!editor || !editable) return;
+    const handleUpdate = () => {
+      try {
+        onChange?.(toDocument(editor.getJSON()));
+      } catch (error) {
+        if (error instanceof DocumentMappingError) onMappingError?.(error);
+        else throw error;
+      }
+    };
+    editor.on("update", handleUpdate);
+    return () => {
+      editor.off("update", handleUpdate);
+    };
+  }, [editor, editable, onChange, onMappingError]);
+
   return (
     <Stack gap="xs">
       <EditorToolbar editor={editor} readOnly={!editable} />
@@ -88,10 +114,14 @@ export function ArticleEditor({
   articleId,
   doc,
   editable,
+  onChange,
+  onMappingError,
 }: {
   articleId: string;
   doc: unknown;
   editable: boolean;
+  onChange?: (doc: DocumentJson) => void;
+  onMappingError?: (error: DocumentMappingError) => void;
 }) {
   const mapping = useMemo(() => {
     try {
@@ -109,8 +139,8 @@ export function ArticleEditor({
       <Alert color="yellow" title="Текст нельзя открыть в редакторе">
         <Stack gap={4}>
           <Text size="sm">
-            В документе есть версия схемы или элемент, которые эта версия приложения не поддерживает.
-            Текст не изменён; обновите страницу или сообщите администратору.
+            В документе есть версия схемы или элемент, которые эта версия приложения не
+            поддерживает. Текст не изменён; обновите страницу или сообщите администратору.
           </Text>
           <Text size="xs" c="dimmed">
             {mapping.error.message}
@@ -120,5 +150,13 @@ export function ArticleEditor({
     );
   }
 
-  return <SupportedArticleEditor articleId={articleId} content={mapping.content} editable={editable} />;
+  return (
+    <SupportedArticleEditor
+      articleId={articleId}
+      content={mapping.content}
+      editable={editable}
+      onChange={onChange}
+      onMappingError={onMappingError}
+    />
+  );
 }
