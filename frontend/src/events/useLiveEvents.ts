@@ -38,12 +38,12 @@ export function useLiveEvents(): LiveConnectionState {
       // chat.delta/chat.message/run.finished are not shown on these screens.
     }
 
-    function onOpen(wasReconnect: boolean): void {
-      // Reconnect means we may have missed events outside the replay window.
-      if (wasReconnect) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
-      }
+    function onOpen(_wasReconnect: boolean): void {
+      // On the first open, events that happened between the initial list fetch and the stream
+      // opening have no Last-Event-ID to replay, so refetch on every open. On reconnect, we may
+      // have missed events outside the replay window.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
     }
 
     void connectLiveEvents({

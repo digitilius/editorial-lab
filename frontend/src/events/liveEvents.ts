@@ -114,6 +114,16 @@ export async function connectLiveEvents(options: ConnectLiveEventsOptions): Prom
         throw error;
       }
       options.onStateChange?.("retrying");
+      if (
+        error instanceof RetriableError &&
+        error.message === "unauthorized_recovered" &&
+        attempt === 0
+      ) {
+        // The token was just refreshed after a 401: reconnect at once, but only for the first
+        // failure since the last open, so a server that keeps rejecting fresh tokens gets backoff.
+        attempt += 1;
+        return 0;
+      }
       const delay = retryDelayMs(attempt);
       attempt += 1;
       return delay;

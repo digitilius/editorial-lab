@@ -16,8 +16,8 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { apiClient } from "../api/client";
@@ -60,10 +60,25 @@ export function ArticlesPage() {
           },
         }),
       ),
+    placeholderData: keepPreviousData,
   });
 
   const total = query.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // If the current page is past the last page (stale URL or list shrank after refetch),
+  // jump to the last available page so the user is not stuck on an empty view.
+  useEffect(() => {
+    if (
+      !query.isPlaceholderData &&
+      query.isSuccess &&
+      query.data.items.length === 0 &&
+      query.data.total > 0 &&
+      filters.page > 0
+    ) {
+      setFilter({ page: Math.max(0, totalPages - 1) }, { keepPage: true });
+    }
+  }, [query.isSuccess, query.isPlaceholderData, query.data, filters.page, totalPages, setFilter]);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -119,7 +134,7 @@ export function ArticlesPage() {
         </Alert>
       )}
 
-      {query.isSuccess && query.data.items.length === 0 && <Text c="dimmed">Материалов нет</Text>}
+      {query.isSuccess && query.data.total === 0 && <Text c="dimmed">Материалов нет</Text>}
 
       {query.isSuccess && query.data.items.length > 0 && (
         <>
