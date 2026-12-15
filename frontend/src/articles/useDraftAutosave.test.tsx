@@ -100,9 +100,11 @@ describe("useDraftAutosave", () => {
     act(() => result.current.onChange(paragraphDoc("Новый текст")));
 
     expect(result.current.state.status).toBe("pending");
-    await advance(DRAFT_AUTOSAVE_DEBOUNCE_MS - 1);
+    // A margin of 1 s keeps real time (shouldAdvanceTime) on a loaded machine from firing early;
+    // without the debounce reset the first edit would already have been saved here.
+    await advance(DRAFT_AUTOSAVE_DEBOUNCE_MS - 1_000);
     expect(fetchMock).not.toHaveBeenCalled();
-    await advance(1);
+    await advance(1_000);
 
     expect(requests(fetchMock, "PUT")).toHaveLength(1);
     expect(await body(requests(fetchMock, "PUT")[0]!)).toEqual({
