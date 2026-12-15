@@ -7,8 +7,10 @@ import { getTextEditorExtensions } from "./extensions";
 import {
   BLOCK_ID_PATTERN,
   CONTRACT_MARK_TYPES,
+  CONTRACT_NODE_TYPES,
   generateBlockId,
   IMPLEMENTED_NODE_TYPES,
+  UNSUPPORTED_NODE_TYPES,
   WITHOUT_BLOCK_ID,
 } from "./contract";
 
@@ -28,6 +30,8 @@ describe("editor schema contract", () => {
     expect(Object.keys(schema.marks).sort()).toEqual(
       [...CONTRACT_MARK_TYPES].sort(),
     );
+    expect([...IMPLEMENTED_NODE_TYPES].sort()).toEqual([...CONTRACT_NODE_TYPES].sort());
+    expect(UNSUPPORTED_NODE_TYPES.size).toBe(0);
   });
 
   it("gives every block node a blockId attribute with default null, but not image", () => {
@@ -43,6 +47,37 @@ describe("editor schema contract", () => {
 
   it("defines doc.schemaVersion with default 1", () => {
     expect(schema.nodes.doc?.spec.attrs?.schemaVersion?.default).toBe(1);
+  });
+
+  it("defines table content, roles, and exact contract attributes", () => {
+    expect(schema.nodes.table?.spec).toMatchObject({
+      content: "tableRow+",
+      tableRole: "table",
+    });
+    expect(schema.nodes.tableRow?.spec).toMatchObject({
+      content: "(tableCell | tableHeader)+",
+      tableRole: "row",
+    });
+    expect(schema.nodes.tableCell?.spec).toMatchObject({
+      content: "paragraph+",
+      tableRole: "cell",
+    });
+    expect(schema.nodes.tableHeader?.spec).toMatchObject({
+      content: "paragraph+",
+      tableRole: "header_cell",
+    });
+
+    for (const name of ["table", "tableRow"] as const) {
+      expect(Object.keys(schema.nodes[name]?.spec.attrs ?? {})).toEqual(["blockId"]);
+    }
+    for (const name of ["tableCell", "tableHeader"] as const) {
+      const attrs = schema.nodes[name]?.spec.attrs ?? {};
+      expect(Object.keys(attrs).sort()).toEqual(["blockId", "colspan", "colwidth", "rowspan"]);
+      expect(attrs.blockId?.default).toBeNull();
+      expect(attrs.colspan).toMatchObject({ default: 1 });
+      expect(attrs.rowspan).toMatchObject({ default: 1 });
+      expect(attrs.colwidth).toMatchObject({ default: null });
+    }
   });
 
   it("requires one initial image and at most one following figcaption in a figure", () => {

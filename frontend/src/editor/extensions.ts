@@ -10,6 +10,7 @@ import { ListItem } from "@tiptap/extension-list-item";
 import { Blockquote } from "@tiptap/extension-blockquote";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { HardBreak } from "@tiptap/extension-hard-break";
 import { Text } from "@tiptap/extension-text";
 import { Bold } from "@tiptap/extension-bold";
@@ -19,7 +20,7 @@ import { Link } from "@tiptap/extension-link";
 import { Strike } from "@tiptap/extension-strike";
 import { Subscript } from "@tiptap/extension-subscript";
 import { Superscript } from "@tiptap/extension-superscript";
-import { Node, type Extensions } from "@tiptap/core";
+import { Node, type Attributes, type Extensions } from "@tiptap/core";
 import { UndoRedo } from "@tiptap/extensions";
 
 import { SCHEMA_VERSION } from "./contract";
@@ -176,6 +177,47 @@ const Figcaption = Node.create({
   },
 });
 
+const TableWithBlockId = Table.configure({ resizable: false }).extend({
+  content: "tableRow+",
+  addAttributes() {
+    return { ...blockIdAttribute };
+  },
+});
+
+const TableRowWithBlockId = TableRow.extend({
+  content: "(tableCell | tableHeader)+",
+  addAttributes() {
+    return { ...blockIdAttribute };
+  },
+});
+
+// Keep the stock HTML parsers for spans and widths, but exclude the 3.35.1 align attribute.
+const TableCellWithBlockId = TableCell.extend({
+  content: "paragraph+",
+  addAttributes() {
+    const parentAttributes: Attributes = this.parent?.() ?? {};
+    return {
+      colspan: parentAttributes.colspan,
+      rowspan: parentAttributes.rowspan,
+      colwidth: parentAttributes.colwidth,
+      ...blockIdAttribute,
+    };
+  },
+});
+
+const TableHeaderWithBlockId = TableHeader.extend({
+  content: "paragraph+",
+  addAttributes() {
+    const parentAttributes: Attributes = this.parent?.() ?? {};
+    return {
+      colspan: parentAttributes.colspan,
+      rowspan: parentAttributes.rowspan,
+      colwidth: parentAttributes.colwidth,
+      ...blockIdAttribute,
+    };
+  },
+});
+
 const Footnotes = Node.create({
   name: "footnotes",
   group: "block",
@@ -215,6 +257,10 @@ const baseTextExtensions: Extensions = [
   Figure,
   MediaImage,
   Figcaption,
+  TableWithBlockId,
+  TableRowWithBlockId,
+  TableCellWithBlockId,
+  TableHeaderWithBlockId,
   HorizontalRuleWithBlockId,
   Footnotes,
   HardBreak,
@@ -233,7 +279,7 @@ export interface TextEditorExtensionsOptions {
   undoRedo?: boolean;
 }
 
-/** TipTap extensions for the implemented document contract (tables remain unsupported). */
+/** TipTap extensions for the implemented document contract. */
 export function getTextEditorExtensions({
   uniqueBlockId = true,
   undoRedo = false,

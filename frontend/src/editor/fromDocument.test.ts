@@ -58,6 +58,45 @@ function para(id: string, content?: unknown[]): JsonNode {
   return node;
 }
 
+let tableBlockId = 0;
+
+function nextTableBlockId(): string {
+  tableBlockId += 1;
+  return `b_${String(tableBlockId).padStart(10, "0")}`;
+}
+
+function tableParagraph(text = "cell"): JsonNode {
+  return para(nextTableBlockId(), [{ type: "text", text }]);
+}
+
+function tableCell(
+  cellType: "tableCell" | "tableHeader" = "tableCell",
+  attrs: JsonNode = {},
+  content: JsonNode[] = [tableParagraph()],
+): JsonNode {
+  return {
+    type: cellType,
+    attrs: { blockId: nextTableBlockId(), ...attrs },
+    content,
+  };
+}
+
+function tableRow(...cells: JsonNode[]): JsonNode {
+  return {
+    type: "tableRow",
+    attrs: { blockId: nextTableBlockId() },
+    content: cells,
+  };
+}
+
+function table(...rows: JsonNode[]): JsonNode {
+  return {
+    type: "table",
+    attrs: { blockId: nextTableBlockId() },
+    content: rows,
+  };
+}
+
 describe("fromDocument", () => {
   it("accepts hardbreak-emoji.json", () => {
     const result = fromDocument(hardbreak);
@@ -94,13 +133,95 @@ describe("fromDocument", () => {
     expectCode(() => fromDocument(headingLevel7), "VALIDATION");
   });
 
-  it("rejects a table as unsupported", () => {
-    const input = doc({
-      type: "table",
-      attrs: { blockId: "b_aaaaaaaa01" },
-      content: [],
-    });
-    expectCode(() => fromDocument(input), "UNSUPPORTED_NODE", "/content/0/type");
+  it("accepts headers, valid merged cells, and multiple paragraphs", () => {
+    const input = doc(
+      table(
+        tableRow(
+          tableCell("tableHeader"),
+          tableCell("tableHeader", { colspan: 2 }),
+        ),
+        tableRow(
+          tableCell("tableCell", { rowspan: 2 }),
+          tableCell("tableCell", { colwidth: [120] }),
+          tableCell("tableCell", {}, [tableParagraph("one"), tableParagraph("two")]),
+        ),
+        tableRow(tableCell("tableCell", { colspan: 2 })),
+      ),
+    );
+
+    expect(fromDocument(input).type).toBe("doc");
+  });
+
+  it("rejects empty tables, rows, and cells", () => {
+    const invalidTables = [
+      table(),
+      table(tableRow()),
+      table(tableRow(tableCell("tableCell", {}, []))),
+    ];
+
+    for (const invalidTable of invalidTables) {
+      expectCode(() => fromDocument(doc(invalidTable)), "VALIDATION");
+    }
+  });
+
+  it("rejects headings, lists, and nested tables inside cells", () => {
+    const invalidChildren = [
+      {
+        type: "heading",
+        attrs: { blockId: nextTableBlockId(), level: 2 },
+        content: [{ type: "text", text: "bad" }],
+      },
+      {
+        type: "bulletList",
+        attrs: { blockId: nextTableBlockId() },
+        content: [
+          {
+            type: "listItem",
+            attrs: { blockId: nextTableBlockId() },
+            content: [tableParagraph("bad")],
+          },
+        ],
+      },
+      table(tableRow(tableCell())),
+    ];
+
+    for (const child of invalidChildren) {
+      const input = doc(table(tableRow(tableCell("tableCell", {}, [child]))));
+      expectCode(() => fromDocument(input), "VALIDATION");
+    }
+  });
+
+  it.each(["tableCell", "tableHeader"] as const)("rejects align on %s", (cellType) => {
+    const input = doc(table(tableRow(tableCell(cellType, { align: "left" }))));
+    expectCode(
+      () => fromDocument(input),
+      "VALIDATION",
+      "/content/0/content/0/content/0/attrs/align",
+    );
+  });
+
+  it.each([
+    ["colspan", 0],
+    ["rowspan", 0],
+    ["colspan", 1.5],
+    ["rowspan", "2"],
+    ["colspan", null],
+  ])("rejects invalid %s value %s", (key, value) => {
+    const input = doc(table(tableRow(tableCell("tableCell", { [key]: value }))));
+    expectCode(
+      () => fromDocument(input),
+      "VALIDATION",
+      `/content/0/content/0/content/0/attrs/${key}`,
+    );
+  });
+
+  it.each([120, "120", {}])("rejects non-array colwidth value %s", (colwidth) => {
+    const input = doc(table(tableRow(tableCell("tableCell", { colwidth }))));
+    expectCode(
+      () => fromDocument(input),
+      "VALIDATION",
+      "/content/0/content/0/content/0/attrs/colwidth",
+    );
   });
 
   it("rejects an image with a non-UUID mediaId", () => {

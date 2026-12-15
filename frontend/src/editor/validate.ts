@@ -25,6 +25,10 @@ const BLOCK_ATTRS: Record<string, readonly string[]> = {
   codeBlock: ["blockId", "language"],
   figure: ["blockId"],
   figcaption: ["blockId"],
+  table: ["blockId"],
+  tableRow: ["blockId"],
+  tableCell: ["blockId", "colspan", "rowspan", "colwidth"],
+  tableHeader: ["blockId", "colspan", "rowspan", "colwidth"],
   horizontalRule: ["blockId"],
   footnotes: ["blockId"],
 };
@@ -82,6 +86,16 @@ function validateBlockAttrs(attrs: unknown, keys: readonly string[], ptr: string
   }
   if (type === "codeBlock" && attrs.language !== undefined && attrs.language !== null && typeof attrs.language !== "string") {
     fail("VALIDATION", "Code block language must be a string or null.", `${ptr}/language`);
+  }
+  if (type === "tableCell" || type === "tableHeader") {
+    for (const key of ["colspan", "rowspan"] as const) {
+      if (attrs[key] !== undefined && (!isInt(attrs[key]) || attrs[key] < 1)) {
+        fail("VALIDATION", `Table cell ${key} must be an integer >= 1.`, `${ptr}/${key}`);
+      }
+    }
+    if (attrs.colwidth !== undefined && attrs.colwidth !== null && !Array.isArray(attrs.colwidth)) {
+      fail("VALIDATION", "Table cell colwidth must be an array or null.", `${ptr}/colwidth`);
+    }
   }
 }
 
