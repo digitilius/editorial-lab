@@ -40,7 +40,10 @@ const EXTRA_BLOCK_ATTRS: Record<string, (attrs: JsonAttrs) => JsonAttrs> = {
   bulletList: () => ({}),
   listItem: () => ({}),
   blockquote: () => ({}),
+  figure: () => ({}),
+  figcaption: () => ({}),
   horizontalRule: () => ({}),
+  footnotes: () => ({}),
   heading: (attrs) => ({ level: attrs.level }),
   orderedList: (attrs) =>
     typeof attrs.start === "number" && Number.isInteger(attrs.start) && attrs.start !== 1
@@ -89,6 +92,19 @@ function serializeNode(node: JSONContent, pointer: string): JSONContent {
     return result;
   }
   if (type === "hardBreak") return { type };
+  if (type === "image") {
+    const mediaId = node.attrs?.mediaId;
+    if (typeof mediaId !== "string" || mediaId.length === 0) {
+      const message = "Image mediaId must be a non-empty string.";
+      const mediaIdPointer = `${pointer}/attrs/mediaId`;
+      throw new DocumentMappingError("VALIDATION", message, [{ message, pointer: mediaIdPointer }]);
+    }
+    const alt = node.attrs?.alt;
+    return {
+      type,
+      attrs: { mediaId, ...(typeof alt === "string" ? { alt } : {}) },
+    };
+  }
 
   let result: JSONContent;
   if (type === "doc") {

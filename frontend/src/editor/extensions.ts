@@ -19,7 +19,7 @@ import { Link } from "@tiptap/extension-link";
 import { Strike } from "@tiptap/extension-strike";
 import { Subscript } from "@tiptap/extension-subscript";
 import { Superscript } from "@tiptap/extension-superscript";
-import type { Extensions } from "@tiptap/core";
+import { Node, type Extensions } from "@tiptap/core";
 import { UndoRedo } from "@tiptap/extensions";
 
 import { SCHEMA_VERSION } from "./contract";
@@ -122,6 +122,75 @@ const HorizontalRuleWithBlockId = HorizontalRule.extend({
   },
 });
 
+const Figure = Node.create({
+  name: "figure",
+  group: "block",
+  content: "image figcaption?",
+  isolating: true,
+  defining: true,
+  addAttributes() {
+    return { ...blockIdAttribute };
+  },
+  parseHTML() {
+    return [{ tag: "figure" }];
+  },
+  renderHTML({ HTMLAttributes: attrs }) {
+    return ["figure", attrs, 0];
+  },
+});
+
+// Images reference media by id only; the editor never stores a display URL.
+const MediaImage = Node.create({
+  name: "image",
+  atom: true,
+  selectable: true,
+  draggable: false,
+  addAttributes() {
+    return {
+      mediaId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-media-id"),
+      },
+      alt: { default: null },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "img[data-media-id]" }];
+  },
+  renderHTML({ node }) {
+    return ["img", { "data-media-id": node.attrs.mediaId, alt: node.attrs.alt }];
+  },
+});
+
+const Figcaption = Node.create({
+  name: "figcaption",
+  content: "inline*",
+  addAttributes() {
+    return { ...blockIdAttribute };
+  },
+  parseHTML() {
+    return [{ tag: "figcaption" }];
+  },
+  renderHTML({ HTMLAttributes: attrs }) {
+    return ["figcaption", attrs, 0];
+  },
+});
+
+const Footnotes = Node.create({
+  name: "footnotes",
+  group: "block",
+  content: "paragraph+",
+  addAttributes() {
+    return { ...blockIdAttribute };
+  },
+  parseHTML() {
+    return [{ tag: 'section[data-type="footnotes"]' }];
+  },
+  renderHTML() {
+    return ["section", { "data-type": "footnotes" }, 0];
+  },
+});
+
 // TipTap's Code mark excludes "_" (all other marks); the contract allows any combination,
 // so bold + code text would lose a mark on load without this override.
 const CodeMark = Code.extend({
@@ -143,7 +212,11 @@ const baseTextExtensions: Extensions = [
   ListItemWithBlockId,
   BlockquoteWithBlockId,
   CodeBlockWithBlockId,
+  Figure,
+  MediaImage,
+  Figcaption,
   HorizontalRuleWithBlockId,
+  Footnotes,
   HardBreak,
   Text,
   Bold,
@@ -160,7 +233,7 @@ export interface TextEditorExtensionsOptions {
   undoRedo?: boolean;
 }
 
-/** TipTap extensions for the text part of the document contract (no figures, tables or footnotes yet). */
+/** TipTap extensions for the implemented document contract (tables remain unsupported). */
 export function getTextEditorExtensions({
   uniqueBlockId = true,
   undoRedo = false,

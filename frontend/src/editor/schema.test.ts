@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from "vitest";
-import { getSchema } from "@tiptap/core";
+import { getSchema, type JSONContent } from "@tiptap/core";
 import { getTextEditorExtensions } from "./extensions";
 import {
   BLOCK_ID_PATTERN,
   CONTRACT_MARK_TYPES,
   generateBlockId,
   IMPLEMENTED_NODE_TYPES,
+  WITHOUT_BLOCK_ID,
 } from "./contract";
 
 const schema = getSchema(getTextEditorExtensions());
@@ -29,9 +30,9 @@ describe("editor schema contract", () => {
     );
   });
 
-  it("gives every node except doc, text and hardBreak a blockId attribute with default null", () => {
+  it("gives every block node a blockId attribute with default null, but not image", () => {
     for (const [name, nodeType] of Object.entries(schema.nodes)) {
-      if (name === "doc" || name === "text" || name === "hardBreak") {
+      if (WITHOUT_BLOCK_ID.has(name)) {
         expect(nodeType.spec.attrs?.blockId).toBeUndefined();
       } else {
         expect(nodeType.spec.attrs?.blockId).toBeDefined();
@@ -42,6 +43,28 @@ describe("editor schema contract", () => {
 
   it("defines doc.schemaVersion with default 1", () => {
     expect(schema.nodes.doc?.spec.attrs?.schemaVersion?.default).toBe(1);
+  });
+
+  it("requires one initial image and at most one following figcaption in a figure", () => {
+    const image: JSONContent = {
+      type: "image",
+      attrs: { mediaId: "6f1c0000-0000-4000-8000-000000000001" },
+    };
+    const caption: JSONContent = {
+      type: "figcaption",
+      attrs: { blockId: "b_figure0002" },
+    };
+    const figure = (content: JSONContent[]): JSONContent => ({
+      type: "doc",
+      attrs: { schemaVersion: 1 },
+      content: [
+        { type: "figure", attrs: { blockId: "b_figure0001" }, content },
+      ],
+    });
+
+    expect(() => schema.nodeFromJSON(figure([image, image])).check()).toThrow();
+    expect(() => schema.nodeFromJSON(figure([caption])).check()).toThrow();
+    expect(() => schema.nodeFromJSON(figure([image, caption])).check()).not.toThrow();
   });
 
   it("rejects a listItem with a heading child", () => {

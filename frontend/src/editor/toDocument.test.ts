@@ -82,12 +82,52 @@ describe("toDocument", () => {
     });
   });
 
-  it("round trips document-example.json without its top-level figures", () => {
-    const input = structuredClone(documentExample) as {
-      content: Array<{ type?: string }>;
-    };
-    input.content = input.content.filter((node) => node.type !== "figure");
+  it("round trips document-example.json unchanged", () => {
+    expect(roundTrip(documentExample)).toEqual(documentExample);
+  });
+
+  it("round trips a figure without a caption and a footnotes block", () => {
+    const input = doc(
+      {
+        type: "figure",
+        attrs: { blockId: "b_test000301" },
+        content: [
+          {
+            type: "image",
+            attrs: {
+              mediaId: "6f1c0000-0000-4000-8000-000000000001",
+              alt: "Uncaptioned image",
+            },
+          },
+        ],
+      },
+      {
+        type: "footnotes",
+        attrs: { blockId: "b_test000302" },
+        content: [para("b_test000303", [{ type: "text", text: "A note" }])],
+      },
+    );
     expect(roundTrip(input)).toEqual(input);
+  });
+
+  it("omits a null image alt", () => {
+    const input = doc({
+      type: "figure",
+      attrs: { blockId: "b_test000304" },
+      content: [
+        {
+          type: "image",
+          attrs: {
+            mediaId: "6f1c0000-0000-4000-8000-000000000001",
+            alt: null,
+          },
+        },
+      ],
+    });
+    const output = toDocument(input) as JSONContent;
+    expect(output.content?.[0]?.content?.[0]?.attrs).toEqual({
+      mediaId: "6f1c0000-0000-4000-8000-000000000001",
+    });
   });
 
   it("round trips all supported text blocks and marks", () => {
