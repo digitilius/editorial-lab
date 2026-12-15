@@ -15,7 +15,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ApiError } from "../api/problem";
@@ -128,6 +128,13 @@ export function NewArticlePage() {
   // Warnings of a failed import; null when the last import did not fail.
   const [importFailure, setImportFailure] = useState<string[] | null>(null);
   const [submitting, setSubmitting] = useState<"idle" | "importing" | "creating">("idle");
+  const submitControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      submitControllerRef.current?.abort();
+    };
+  }, []);
 
   const offices = useMemo(() => {
     // One option per office from the active memberships.
@@ -194,6 +201,9 @@ export function NewArticlePage() {
     const requirementsText = fields.requirementsText;
     const deadline = fields.deadline;
 
+    const controller = new AbortController();
+    submitControllerRef.current = controller;
+
     setSubmitting(mode === "upload" ? "importing" : "creating");
     try {
       let article;
@@ -208,7 +218,9 @@ export function NewArticlePage() {
           deadline,
         });
       } else {
-        const imported = await uploadDocx(office, fields.file as File);
+        const imported = await uploadDocx(office, fields.file as File, { signal: controller.signal });
+        // The user left the page during the import: do not create the article.
+        if (controller.signal.aborted) return;
         warnings = imported.warnings ?? [];
         setSubmitting("creating");
         article = await createFromImport({
@@ -220,12 +232,16 @@ export function NewArticlePage() {
         });
       }
 
+      // The article exists now, so refresh the lists even if the user has already left the page.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["actions"] }),
         queryClient.invalidateQueries({ queryKey: ["articles"] }),
       ]);
+      // Do not redirect a user who has already left this page.
+      if (controller.signal.aborted) return;
       void navigate(`/articles/${article.id}`, { state: warnings.length > 0 ? { importWarnings: warnings } : undefined });
     } catch (error) {
+      if (controller.signal.aborted) return;
       if (error instanceof ImportFailedError) {
         setImportFailure(error.warnings);
         return;
@@ -245,7 +261,9 @@ export function NewArticlePage() {
         setSubmitError(message);
       }
     } finally {
-      setSubmitting("idle");
+      if (!controller.signal.aborted) {
+        setSubmitting("idle");
+      }
     }
   }
 
