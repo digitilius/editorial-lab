@@ -20,8 +20,10 @@ import { Strike } from "@tiptap/extension-strike";
 import { Subscript } from "@tiptap/extension-subscript";
 import { Superscript } from "@tiptap/extension-superscript";
 import type { Extensions } from "@tiptap/core";
+import { UndoRedo } from "@tiptap/extensions";
 
 import { SCHEMA_VERSION } from "./contract";
+import { UniqueBlockId } from "./uniqueBlockId";
 
 // Every block node carries attrs.blockId; it is kept in the JSON only, never rendered to HTML.
 const blockIdAttribute = {
@@ -153,7 +155,18 @@ const baseTextExtensions: Extensions = [
   Superscript,
 ];
 
+export interface TextEditorExtensionsOptions {
+  uniqueBlockId?: boolean;
+  undoRedo?: boolean;
+}
+
 /** TipTap extensions for the text part of the document contract (no figures, tables or footnotes yet). */
-export function getTextEditorExtensions(): Extensions {
-  return [...baseTextExtensions];
+export function getTextEditorExtensions({
+  uniqueBlockId = true,
+  undoRedo = false,
+}: TextEditorExtensionsOptions = {}): Extensions {
+  const extensions = [...baseTextExtensions];
+  if (uniqueBlockId) extensions.push(UniqueBlockId);
+  if (undoRedo) extensions.push(UndoRedo);
+  return extensions;
 }
