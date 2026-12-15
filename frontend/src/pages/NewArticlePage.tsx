@@ -127,6 +127,12 @@ export function NewArticlePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Warnings of a failed import; null when the last import did not fail.
   const [importFailure, setImportFailure] = useState<string[] | null>(null);
+  const [lastImport, setLastImport] = useState<{
+    office: string;
+    file: File;
+    id: string;
+    warnings: string[];
+  } | null>(null);
   const [submitting, setSubmitting] = useState<"idle" | "importing" | "creating">("idle");
   const submitControllerRef = useRef<AbortController | null>(null);
 
@@ -159,6 +165,9 @@ export function NewArticlePage() {
       delete next[key];
       return next;
     });
+    if (key === "file" || key === "office") {
+      setLastImport(null);
+    }
   }
 
   function validate(): Record<string, string> {
@@ -204,11 +213,11 @@ export function NewArticlePage() {
     const controller = new AbortController();
     submitControllerRef.current = controller;
 
-    setSubmitting(mode === "upload" ? "importing" : "creating");
     try {
       let article;
       let warnings: string[] = [];
       if (mode === "paste") {
+        setSubmitting("creating");
         article = await createFromPaste({
           office,
           title,
@@ -218,15 +227,29 @@ export function NewArticlePage() {
           deadline,
         });
       } else {
-        const imported = await uploadDocx(office, fields.file as File, { signal: controller.signal });
-        // The user left the page during the import: do not create the article.
-        if (controller.signal.aborted) return;
-        warnings = imported.warnings ?? [];
-        setSubmitting("creating");
+        const file = fields.file as File;
+        const reusedImport =
+          lastImport && lastImport.office === office && lastImport.file === file ? lastImport : null;
+        let importId: string;
+        if (reusedImport) {
+          // Reuse a completed import when only article fields changed after a failed create.
+          importId = reusedImport.id;
+          warnings = reusedImport.warnings;
+          setSubmitting("creating");
+        } else {
+          setSubmitting("importing");
+          const imported = await uploadDocx(office, file, { signal: controller.signal });
+          // The user left the page during the import: do not create the article.
+          if (controller.signal.aborted) return;
+          warnings = imported.warnings ?? [];
+          setLastImport({ office, file, id: imported.id, warnings });
+          setSubmitting("creating");
+          importId = imported.id;
+        }
         article = await createFromImport({
           office,
           title,
-          importId: imported.id,
+          importId,
           requirementsText,
           deadline,
         });
@@ -324,6 +347,7 @@ export function NewArticlePage() {
                 setMode(value as SourceMode);
                 setErrors({});
                 setSubmitError(null);
+                setLastImport(null);
               }}
               data={[
                 { value: "paste", label: "Вставить текст" },
