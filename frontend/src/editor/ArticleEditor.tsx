@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { apiClient } from "../api/client";
 import { unwrap } from "../api/problem";
 import { DocumentMappingError, fromDocument, getTextEditorExtensions } from "./index";
+import { EditorToolbar } from "./EditorToolbar";
 import { MediaImageWithView, MediaUrlContext } from "./mediaImageView";
 
 const MEDIA_REFRESH_INTERVAL_MS = 30_000;
@@ -25,7 +26,9 @@ function SupportedArticleEditor({
 }) {
   const extensions = useMemo(
     () => [
-      ...getTextEditorExtensions().filter((extension) => extension.name !== "image"),
+      ...getTextEditorExtensions({ undoRedo: true }).filter(
+        (extension) => extension.name !== "image",
+      ),
       MediaImageWithView,
     ],
     [],
@@ -66,6 +69,7 @@ function SupportedArticleEditor({
 
   return (
     <Stack gap="xs">
+      <EditorToolbar editor={editor} readOnly={!editable} />
       <Paper withBorder p="md">
         <MediaUrlContext.Provider value={mediaUrlContext}>
           <EditorContent editor={editor} />
