@@ -24,6 +24,7 @@ import { Node, type Attributes, type Extensions } from "@tiptap/core";
 import { UndoRedo } from "@tiptap/extensions";
 
 import { SCHEMA_VERSION } from "./contract";
+import { ContractPaste } from "./paste";
 import { UniqueBlockId } from "./uniqueBlockId";
 
 // Every block node carries attrs.blockId; it is kept in the JSON only, never rendered to HTML.
@@ -284,7 +285,7 @@ export function getTextEditorExtensions({
   uniqueBlockId = true,
   undoRedo = false,
 }: TextEditorExtensionsOptions = {}): Extensions {
-  const extensions = [...baseTextExtensions];
+  const extensions = [...baseTextExtensions, ContractPaste];
   if (uniqueBlockId) extensions.push(UniqueBlockId);
   if (undoRedo) extensions.push(UndoRedo);
   return extensions;

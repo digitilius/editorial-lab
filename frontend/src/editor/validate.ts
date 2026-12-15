@@ -6,6 +6,7 @@ import {
   CONTRACT_MARK_TYPES,
   CONTRACT_NODE_TYPES,
   LINK_HREF_PATTERN,
+  MEDIA_ID_PATTERN,
   SCHEMA_VERSION,
   UNSUPPORTED_NODE_TYPES,
 } from "./contract";
@@ -13,8 +14,6 @@ import { DocumentMappingError, type DocumentMappingErrorCode } from "./errors";
 
 const NODE_TYPES = new Set<string>(CONTRACT_NODE_TYPES);
 const MARK_TYPES = new Set<string>(CONTRACT_MARK_TYPES);
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const BLOCK_ATTRS: Record<string, readonly string[]> = {
   paragraph: ["blockId"],
   heading: ["blockId", "level"],
@@ -126,7 +125,7 @@ function validateNode(input: unknown, ptr: string): void {
     const attrs = input.attrs;
     if (!isPlainObject(attrs)) fail("VALIDATION", "Image attrs must be an object.", `${ptr}/attrs`);
     checkKeys(attrs, ["mediaId", "alt"], `${ptr}/attrs`);
-    if (typeof attrs.mediaId !== "string" || !UUID_PATTERN.test(attrs.mediaId)) {
+    if (typeof attrs.mediaId !== "string" || !MEDIA_ID_PATTERN.test(attrs.mediaId)) {
       fail("VALIDATION", "Image mediaId must be a UUID.", `${ptr}/attrs/mediaId`);
     }
     if (attrs.alt !== undefined && attrs.alt !== null && typeof attrs.alt !== "string") {
