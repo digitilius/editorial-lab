@@ -31,7 +31,7 @@ function panelResponse(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function renderHeader(onAction?: (button: { action: string }) => void, queryClient?: QueryClient) {
+function renderHeader(flush?: () => Promise<boolean>, queryClient?: QueryClient) {
   const client =
     queryClient ??
     new QueryClient({
@@ -40,7 +40,7 @@ function renderHeader(onAction?: (button: { action: string }) => void, queryClie
   render(
     <MantineProvider>
       <QueryClientProvider client={client}>
-        <ActionPanelHeader articleId={articleId} onAction={onAction as never} />
+        <ActionPanelHeader articleId={articleId} flush={flush} />
       </QueryClientProvider>
     </MantineProvider>,
   );
@@ -65,9 +65,8 @@ describe("ActionPanelHeader", () => {
       ),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const onAction = vi.fn();
 
-    renderHeader(onAction);
+    renderHeader();
 
     expect(await screen.findByText("На проверке")).toBeInTheDocument();
     expect(screen.getByText("Текущий шаг: review")).toBeInTheDocument();
@@ -78,15 +77,15 @@ describe("ActionPanelHeader", () => {
     expect(submit).toBeEnabled();
     expect(reject).toBeDisabled();
     fireEvent.click(submit);
-    expect(onAction).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "submit", label: "Отправить на проверку" }),
-    );
+    expect(
+      await screen.findByRole("dialog", { name: "Отправить на проверку" }),
+    ).toBeInTheDocument();
 
     expect(screen.getByText("Что мешает:")).toBeInTheDocument();
     expect(screen.getByText("Нужно исправить факт")).toBeInTheDocument();
   });
 
-  it("shows unassigned label and disables buttons when no onAction is provided", async () => {
+  it("shows unassigned label and disables disabled buttons", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -107,7 +106,7 @@ describe("ActionPanelHeader", () => {
     expect(await screen.findByText("Назначение")).toBeInTheDocument();
     expect(screen.getByText("Исполнитель не назначен")).toBeInTheDocument();
     expect(screen.queryByText(/Текущий шаг:/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Отправить на проверку" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Отклонить" })).toBeDisabled();
   });
 
   it("shows error and retries", async () => {

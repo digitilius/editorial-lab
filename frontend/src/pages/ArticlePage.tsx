@@ -40,7 +40,10 @@ function ArticleWorkspace({
           <Text c="dimmed">{article.office.name}</Text>
         </div>
         <Group gap="md" align="flex-start" wrap="wrap">
-          <ActionPanelHeader articleId={articleId} />
+          <ActionPanelHeader
+            articleId={articleId}
+            flush={article.canEdit ? autosave.flush : undefined}
+          />
           {article.canEdit && <CommitVersionButton articleId={articleId} flush={autosave.flush} />}
         </Group>
       </Group>

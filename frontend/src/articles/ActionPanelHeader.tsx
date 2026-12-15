@@ -3,10 +3,12 @@
 
 import { Alert, Badge, Button, Group, Loader, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { apiClient } from "../api/client";
 import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
+import { PanelActionDialog } from "./PanelActionDialog";
 
 type ActionButton = components["schemas"]["ActionButton"];
 type ArticleState = components["schemas"]["ArticleState"];
@@ -23,11 +25,13 @@ const stateLabels: Record<ArticleState, string> = {
 
 export function ActionPanelHeader({
   articleId,
-  onAction,
+  flush,
 }: {
   articleId: string;
-  onAction?: (button: ActionButton) => void;
+  flush?: () => Promise<boolean>;
 }) {
+  const [selected, setSelected] = useState<ActionButton | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const panelQuery = useQuery({
     queryKey: ["article", articleId, "panel"],
     queryFn: async () =>
@@ -80,8 +84,11 @@ export function ActionPanelHeader({
               key={button.action}
               size="xs"
               variant="light"
-              disabled={!button.enabled || !onAction}
-              onClick={() => onAction?.(button)}
+              disabled={!button.enabled}
+              onClick={() => {
+                setNotice(null);
+                setSelected(button);
+              }}
             >
               {button.label}
             </Button>
@@ -100,6 +107,23 @@ export function ActionPanelHeader({
           ))}
         </Stack>
       )}
+      {notice && (
+        <Alert color="green" py="xs" px="sm">
+          <Text size="sm">{notice}</Text>
+        </Alert>
+      )}
+      <PanelActionDialog
+        key={selected?.action ?? "none"}
+        articleId={articleId}
+        button={selected}
+        opened={selected !== null}
+        onClose={() => setSelected(null)}
+        onSuccess={() => {
+          setSelected(null);
+          setNotice("Действие выполнено");
+        }}
+        flush={flush}
+      />
     </Stack>
   );
 }
