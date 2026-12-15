@@ -4,6 +4,7 @@
 export const SCHEMA_VERSION = 1;
 
 export const BLOCK_ID_PATTERN = /^b_[0-9a-z]{10}$/;
+export const MEDIA_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const BLOCK_ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 const BLOCK_ID_PREFIX = "b_";
