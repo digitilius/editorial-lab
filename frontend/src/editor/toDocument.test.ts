@@ -11,6 +11,7 @@ import { fromDocument, toDocument } from "./mapping";
 import hardbreakRaw from "../../../backend/src/test/resources/documents/hardbreak-emoji.json?raw";
 import mergeParagraphRaw from "../../../backend/src/test/resources/documents/merge-paragraph.json?raw";
 import documentExampleRaw from "../../../backend/src/test/resources/documents/document-example.json?raw";
+import badBlockIdsNestedRaw from "../../../backend/src/test/resources/documents/bad-block-ids-nested.json?raw";
 
 const hardbreak: unknown = JSON.parse(hardbreakRaw);
 const mergeParagraph: unknown = JSON.parse(mergeParagraphRaw);
@@ -62,6 +63,45 @@ function para(id: string, content?: unknown[]): JsonNode {
   return node;
 }
 
+let tableBlockId = 0;
+
+function nextTableBlockId(): string {
+  tableBlockId += 1;
+  return `b_${String(tableBlockId).padStart(10, "0")}`;
+}
+
+function tableParagraph(text = "cell"): JsonNode {
+  return para(nextTableBlockId(), [{ type: "text", text }]);
+}
+
+function tableCell(
+  cellType: "tableCell" | "tableHeader" = "tableCell",
+  attrs: JsonNode = {},
+  content: JsonNode[] = [tableParagraph()],
+): JsonNode {
+  return {
+    type: cellType,
+    attrs: { blockId: nextTableBlockId(), ...attrs },
+    content,
+  };
+}
+
+function tableRow(...cells: JsonNode[]): JsonNode {
+  return {
+    type: "tableRow",
+    attrs: { blockId: nextTableBlockId() },
+    content: cells,
+  };
+}
+
+function table(...rows: JsonNode[]): JsonNode {
+  return {
+    type: "table",
+    attrs: { blockId: nextTableBlockId() },
+    content: rows,
+  };
+}
+
 describe("toDocument", () => {
   it("round trips hardbreak-emoji.json", () => {
     expect(roundTrip(hardbreak)).toEqual(hardbreak);
@@ -84,6 +124,53 @@ describe("toDocument", () => {
 
   it("round trips document-example.json unchanged", () => {
     expect(roundTrip(documentExample)).toEqual(documentExample);
+  });
+
+  it("round trips headers, valid merges, widths, and multiple cell paragraphs", () => {
+    const input = doc(
+      table(
+        tableRow(
+          tableCell("tableHeader"),
+          tableCell("tableHeader", { colspan: 2 }),
+        ),
+        tableRow(
+          tableCell("tableCell", { rowspan: 2 }),
+          tableCell("tableCell", { colwidth: [120] }),
+          tableCell("tableCell", {}, [tableParagraph("one"), tableParagraph("two")]),
+        ),
+        tableRow(tableCell("tableCell", { colspan: 2 })),
+      ),
+    );
+
+    expect(roundTrip(input)).toEqual(input);
+  });
+
+  it("omits explicit default cell attributes and retains an empty colwidth array", () => {
+    const defaultCell = tableCell("tableCell", {
+      colspan: 1,
+      rowspan: 1,
+      colwidth: null,
+    });
+    const emptyWidthCell = tableCell("tableCell", { colwidth: [] });
+    const output = roundTrip(doc(table(tableRow(defaultCell, emptyWidthCell)))) as JSONContent;
+    const cells = output.content?.[0]?.content?.[0]?.content;
+
+    expect(cells?.[0]?.attrs).toEqual({
+      blockId: (defaultCell.attrs as JsonNode).blockId,
+    });
+    expect(cells?.[1]?.attrs).toEqual({
+      blockId: (emptyWidthCell.attrs as JsonNode).blockId,
+      colwidth: [],
+    });
+  });
+
+  it("round trips the valid table subtree from bad-block-ids-nested.json", () => {
+    const fixture = JSON.parse(badBlockIdsNestedRaw) as { content: JsonNode[] };
+    const fixtureTable = fixture.content.find((node) => node.type === "table");
+    if (!fixtureTable) throw new Error("Expected a table in the fixture");
+
+    const input = doc(fixtureTable);
+    expect(roundTrip(input)).toEqual(input);
   });
 
   it("round trips a figure without a caption and a footnotes block", () => {

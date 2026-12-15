@@ -35,6 +35,18 @@ export function fromDocument(input: unknown): JSONContent {
 type JsonAttrs = Record<string, unknown>;
 type JsonMarks = NonNullable<JSONContent["marks"]>;
 
+function serializeTableCellAttrs(attrs: JsonAttrs): JsonAttrs {
+  return {
+    ...(typeof attrs.colspan === "number" && Number.isInteger(attrs.colspan) && attrs.colspan > 1
+      ? { colspan: attrs.colspan }
+      : {}),
+    ...(typeof attrs.rowspan === "number" && Number.isInteger(attrs.rowspan) && attrs.rowspan > 1
+      ? { rowspan: attrs.rowspan }
+      : {}),
+    ...(Array.isArray(attrs.colwidth) ? { colwidth: attrs.colwidth } : {}),
+  };
+}
+
 const EXTRA_BLOCK_ATTRS: Record<string, (attrs: JsonAttrs) => JsonAttrs> = {
   paragraph: () => ({}),
   bulletList: () => ({}),
@@ -42,6 +54,10 @@ const EXTRA_BLOCK_ATTRS: Record<string, (attrs: JsonAttrs) => JsonAttrs> = {
   blockquote: () => ({}),
   figure: () => ({}),
   figcaption: () => ({}),
+  table: () => ({}),
+  tableRow: () => ({}),
+  tableCell: serializeTableCellAttrs,
+  tableHeader: serializeTableCellAttrs,
   horizontalRule: () => ({}),
   footnotes: () => ({}),
   heading: (attrs) => ({ level: attrs.level }),
