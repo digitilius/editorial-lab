@@ -82,15 +82,44 @@ images.
 
 ## Known open items
 
-- **Duplicate "при передаче" versions.** After a return and a later accept, the versions list shows
-  two handover versions (`reason: handover`) by Masha with the same comment and the same hash. The
-  versions are created by the backend (1.7.3); the frontend only lists them. Needs a backend look.
-- **"Исполнитель не назначен" in review.** While the article is in review, the card header shows
-  "Исполнитель не назначен", although the review task is with Masha: the panel returns no
-  `assignee` in this state. Either the backend should return the editor, or the header should not
-  show this line in review.
+- **Two "при передаче" versions after a return.** Already right after Masha returns the article,
+  the versions list shows two handover versions (`reason: handover`) by Masha with the same comment
+  and the same hash; a later accept adds none. They are two different handovers, not a duplicate:
+  the database shows version 2 as author → editor and version 3 as editor → author. The review task
+  is a candidate-group task (`tReview` in `backend/src/main/resources/processes/first-slice.bpmn`,
+  `candidateGroups=${officeId}:editor`) with no assignee, so the editor takes it only when acting.
+  In `ArticleActionService.perform` (`backend/src/main/java/com/digitilius/editoriallab/process/ArticleActionService.java`,
+  lines 130–140) a return from an unclaimed review first claims the task and records the handover
+  "author → editor" (`recordHandoverToEditor`, lines 133–135 and 180–193), then completes the task
+  and records the handover "editor → author" (`recordHandoverToAuthor`, lines 138–140 and 196–199).
+  Both get the return comment. Accepting without a return records only "author → editor". The API
+  (`TextVersionSummary`) does not expose `handoverFrom`/`handoverTo`, so the list shows both as
+  "при передаче" by Masha. The cause is in the backend; the frontend only lists the versions.
+  Proposed backend fixes, for Stanislav to choose: (a) expose `handoverFrom`/`handoverTo` in
+  `TextVersionSummary` (contract change) and show "Анна → Маша" / "Маша → Анна" in the list; or
+  (b) on a return, do not put the return comment on the "author → editor" version, and record that
+  handover only once per review. No backend, BPMN or contract change was made.
 - **"My actions" placeholder until #117.** The home page shows "Мои действия появятся здесь". The
   list, the articles list and live SSE updates come with 1.8.3 (#117), which also refreshes the
   card panel on `article.changed`.
 - Smaller notes from the earlier PRs are listed in their descriptions, for example lazy-loading the
   editor bundle on the article card.
+
+## Decisions after the check (2026-12-16)
+
+- **Adjacent text nodes with identical marks** are merged, so the saved JSON is canonical.
+  `toDocument` merges them (#157).
+- **`colspan`/`rowspan` = 1** written by the backend reader are dropped on save: `toDocument`
+  omits default span values, covered by tests (#157).
+- **Link autolink is on:** typed URLs become links, and a URL pasted over selected text links it.
+  Automatic links are limited to http, https and mailto (#157).
+- **Empty text in a `codeBlock`** (`{ "type": "text", "text": "" }`) stays rejected, as for any
+  text node (`minLength: 1` in `api/document.schema.json`); an empty `codeBlock` without content is
+  valid. Covered by tests (#157).
+
+## Questions for the testing stage
+
+- **"Исполнитель не назначен" in review.** While the article is in review, the card header shows
+  "Исполнитель не назначен", although the review task is with Masha: the panel returns no
+  `assignee` in this state, because the review task is a candidate-group task until an editor acts.
+  Deferred by Stanislav (2026-12-16).
