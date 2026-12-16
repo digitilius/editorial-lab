@@ -70,6 +70,6 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 ## SPA (web)
 
-`web.Dockerfile` собирает `frontend/` на Node.js 22 и отдаёт `dist` через непривилегированный nginx на порту 8080 внутри контейнера. `nginx.conf` проксирует `/api`, `/oauth2` (кроме маршрута SPA `/oauth2/callback`), `/.well-known` и `/as-login` на `app:8090` с заголовком `Host` браузера, поэтому API и сервер авторизации живут на origin SPA и ядру не нужен CORS. Потоки событий (`/api/v1/.../events`) не буферизуются. Файлы с хешем в `/assets/` кешируются на год, `index.html` не кешируется.
+`web.Dockerfile` собирает `frontend/` на Node.js 22 и отдаёт `dist` через непривилегированный nginx на порту 8080 внутри контейнера. `nginx.conf` проксирует `/api`, `/oauth2` (кроме маршрута SPA `/oauth2/callback`), `/.well-known` и `/as-login` вместе с его стилями в `/aslogin/` на `app:8090` с заголовком `Host` браузера, поэтому API и сервер авторизации живут на origin SPA и ядру не нужен CORS. Потоки событий (`/api/v1/.../events`) не буферизуются. Файлы с хешем в `/assets/` кешируются на год, `index.html` не кешируется.
 
 `EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` приложения заданы в `compose.yaml`: порт web и dev-сервер Vite (`http://localhost:5173`), так что оба работают с одним стеком.
