@@ -127,6 +127,14 @@ office (from the current user's active memberships; the default office is presel
 Client-side validation (office, title, non-empty text / selected file, docx extension and size)
 is shown inline; server-side `application/problem+json` field errors are mapped to the same inputs.
 
+## Article card
+
+`/articles/:id` shows the article, the action panel header and the working draft in the TipTap
+editor (read-only unless the user is the current assignee). Edits are autosaved; the header can
+commit a version, and the "Версии" tab lists versions and compares two of them. The panel buttons
+submit, return and close the meaning. Status of step 1.8 and the first-slice check:
+[`../docs/step-1.8-status.md`](../docs/step-1.8-status.md).
+
 ## Notes
 
 - `openapi-typescript` declares a `typescript@^5.x` peer, while the project uses TypeScript 6;
