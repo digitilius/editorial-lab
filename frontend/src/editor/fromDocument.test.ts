@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DocumentMappingError } from "./errors";
-import { fromDocument } from "./mapping";
+import { fromDocument, toDocument } from "./mapping";
 
 import hardbreakRaw from "../../../backend/src/test/resources/documents/hardbreak-emoji.json?raw";
 import mergeParagraphRaw from "../../../backend/src/test/resources/documents/merge-paragraph.json?raw";
@@ -386,6 +386,24 @@ describe("fromDocument", () => {
   it("rejects empty text", () => {
     const input = doc(para("b_aaaaaaaa01", [{ type: "text", text: "" }]));
     expectCode(() => fromDocument(input), "VALIDATION");
+  });
+
+  it("rejects empty text in a codeBlock", () => {
+    const input = doc({
+      type: "codeBlock",
+      attrs: { blockId: "b_aaaaaaaa01" },
+      content: [{ type: "text", text: "" }],
+    });
+    expectCode(() => fromDocument(input), "VALIDATION", "/content/0/content/0/text");
+  });
+
+  it("accepts an empty codeBlock and round-trips it", () => {
+    const input = doc({
+      type: "codeBlock",
+      attrs: { blockId: "b_aaaaaaaa01" },
+    });
+
+    expect(toDocument(fromDocument(input))).toEqual(input);
   });
 
   it("rejects empty doc content", () => {

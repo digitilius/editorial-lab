@@ -23,7 +23,7 @@ import { Superscript } from "@tiptap/extension-superscript";
 import { Node, type Attributes, type Extensions } from "@tiptap/core";
 import { UndoRedo } from "@tiptap/extensions";
 
-import { SCHEMA_VERSION } from "./contract";
+import { LINK_HREF_PATTERN, SCHEMA_VERSION } from "./contract";
 import { ContractPaste } from "./paste";
 import { UniqueBlockId } from "./uniqueBlockId";
 
@@ -240,10 +240,26 @@ const CodeMark = Code.extend({
   excludes: "",
 });
 
-// No link-click navigation or autolinking inside the editor.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * Automatic links must end up with a contract href. Values with a scheme are kept only if the
+ * scheme is http, https or mailto; a bare email becomes mailto:, a bare domain becomes http://.
+ */
+function hasContractAutoLinkHref(value: string): boolean {
+  if (SCHEME_PATTERN.test(value)) return LINK_HREF_PATTERN.test(value);
+  if (value.includes("@")) return EMAIL_PATTERN.test(value);
+  return true;
+}
+
+// Keep clicks inert, and restrict typed and pasted automatic links to hrefs allowed by
+// the contract.
 const LinkMark = Link.configure({
   openOnClick: false,
-  autolink: false,
+  autolink: true,
+  linkOnPaste: true,
+  shouldAutoLink: hasContractAutoLinkHref,
 });
 
 const baseTextExtensions: Extensions = [

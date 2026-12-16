@@ -126,6 +126,71 @@ describe("toDocument", () => {
     expect(roundTrip(documentExample)).toEqual(documentExample);
   });
 
+  it("merges adjacent text nodes with identical marks", () => {
+    const marks = [{ type: "bold" }];
+    const input = doc(
+      para("b_merge00001", [
+        { type: "text", text: "same ", marks },
+        { type: "text", text: "marks", marks },
+      ]),
+    );
+
+    expect(toDocument(input)).toEqual(
+      doc(para("b_merge00001", [{ type: "text", text: "same marks", marks }])),
+    );
+  });
+
+  it("keeps adjacent text nodes with different marks or link attrs separate", () => {
+    const input = doc(
+      para("b_merge00002", [
+        { type: "text", text: "bold", marks: [{ type: "bold" }] },
+        { type: "text", text: "italic", marks: [{ type: "italic" }] },
+        {
+          type: "text",
+          text: "first",
+          marks: [{ type: "link", attrs: { href: "https://example.com/first" } }],
+        },
+        {
+          type: "text",
+          text: "second",
+          marks: [{ type: "link", attrs: { href: "https://example.com/second" } }],
+        },
+      ]),
+    );
+
+    expect(toDocument(input)).toEqual(input);
+  });
+
+  it("merges text nodes whose marks have different orders", () => {
+    const marks = [
+      { type: "bold" },
+      { type: "link", attrs: { href: "https://example.com", title: "Example" } },
+    ];
+    const input = doc(
+      para("b_merge00003", [
+        { type: "text", text: "ordered ", marks },
+        { type: "text", text: "marks", marks: [...marks].reverse() },
+      ]),
+    );
+
+    expect(toDocument(input)).toEqual(
+      doc(para("b_merge00003", [{ type: "text", text: "ordered marks", marks }])),
+    );
+  });
+
+  it("does not merge text nodes across a hardBreak", () => {
+    const marks = [{ type: "bold" }];
+    const input = doc(
+      para("b_merge00004", [
+        { type: "text", text: "before", marks },
+        { type: "hardBreak" },
+        { type: "text", text: "after", marks },
+      ]),
+    );
+
+    expect(toDocument(input)).toEqual(input);
+  });
+
   it("round trips headers, valid merges, widths, and multiple cell paragraphs", () => {
     const input = doc(
       table(
@@ -163,6 +228,24 @@ describe("toDocument", () => {
       colwidth: [],
     });
   });
+
+  it.each(["tableCell", "tableHeader"] as const)(
+    "omits default spans and retains colspan 2 on %s",
+    (cellType) => {
+      const defaultCell = tableCell(cellType, { colspan: 1, rowspan: 1 });
+      const spanningCell = tableCell(cellType, { colspan: 2, rowspan: 1 });
+      const output = roundTrip(doc(table(tableRow(defaultCell, spanningCell)))) as JSONContent;
+      const cells = output.content?.[0]?.content?.[0]?.content;
+
+      expect(cells?.[0]?.attrs).toEqual({
+        blockId: (defaultCell.attrs as JsonNode).blockId,
+      });
+      expect(cells?.[1]?.attrs).toEqual({
+        blockId: (spanningCell.attrs as JsonNode).blockId,
+        colspan: 2,
+      });
+    },
+  );
 
   it("round trips the valid table subtree from bad-block-ids-nested.json", () => {
     const fixture = JSON.parse(badBlockIdsNestedRaw) as { content: JsonNode[] };
