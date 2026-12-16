@@ -99,6 +99,27 @@ function serializeMarks(marks: JsonMarks, pointer: string): JsonMarks {
   return result;
 }
 
+function canonicalMarks(marks: JsonMarks | undefined): string {
+  return JSON.stringify((marks ?? []).map((mark) => JSON.stringify(mark)).sort());
+}
+
+function mergeAdjacentTextNodes(content: JSONContent[]): JSONContent[] {
+  const merged: JSONContent[] = [];
+  for (const node of content) {
+    const previous = merged[merged.length - 1];
+    if (
+      previous?.type === "text" &&
+      node.type === "text" &&
+      canonicalMarks(previous.marks) === canonicalMarks(node.marks)
+    ) {
+      previous.text = `${previous.text ?? ""}${node.text ?? ""}`;
+    } else {
+      merged.push(node);
+    }
+  }
+  return merged;
+}
+
 function serializeNode(node: JSONContent, pointer: string): JSONContent {
   const type = node.type ?? "";
   if (type === "text") {
@@ -144,7 +165,7 @@ function serializeNode(node: JSONContent, pointer: string): JSONContent {
   }
 
   const content = node.content?.map((child, index) => serializeNode(child, `${pointer}/content/${index}`));
-  if (content && content.length > 0) result.content = content;
+  if (content && content.length > 0) result.content = mergeAdjacentTextNodes(content);
   return result;
 }
 
