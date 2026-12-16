@@ -66,7 +66,8 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(button(editorPanel, "close-meaning").get("enabled").asBoolean()).isTrue();
         assertThat(button(editorPanel, "return").get("enabled").asBoolean()).isTrue();
 
-        HttpResponse<String> closed = client.postJson(actionPath(article, "close-meaning"), editorToken, "{}");
+        HttpResponse<String> closed = client.postJson(
+                actionPath(article, "close-meaning"), editorToken, "{\"comment\":\"accepted\"}");
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "close-meaning")), closed);
         assertThat(closed.statusCode()).isEqualTo(200);
         JsonNode done = json(closed);
@@ -82,6 +83,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
             assertThat(v.getReason()).isEqualTo(VersionReason.HANDOVER);
             assertThat(v.getHandoverFrom().getId()).isEqualTo(authorMembership.getId());
             assertThat(v.getHandoverTo().getId()).isEqualTo(editorMembership.getId());
+            assertThat(v.getComment()).isEqualTo("accepted");
         });
     }
 
@@ -161,6 +163,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(handovers).hasSize(2);
         assertThat(handovers.get(0).getHandoverFrom().getId()).isEqualTo(authorMembership.getId());
         assertThat(handovers.get(0).getHandoverTo().getId()).isEqualTo(editorMembership.getId());
+        assertThat(handovers.get(0).getComment()).isNull();
         assertThat(handovers.get(1).getHandoverFrom().getId()).isEqualTo(editorMembership.getId());
         assertThat(handovers.get(1).getHandoverTo().getId()).isEqualTo(authorMembership.getId());
         assertThat(handovers.get(1).getComment()).isEqualTo("rework");

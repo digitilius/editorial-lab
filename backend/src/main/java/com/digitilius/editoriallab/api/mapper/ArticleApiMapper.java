@@ -104,6 +104,8 @@ public class ArticleApiMapper {
             summary.setComment(JsonNullable.of(version.getComment()));
         }
         summary.setCommittedBy(toMemberRef(version.getCommittedBy()));
+        summary.setHandoverFrom(JsonNullable.of(toMemberRef(version.getHandoverFrom())));
+        summary.setHandoverTo(JsonNullable.of(toMemberRef(version.getHandoverTo())));
         summary.setHash(version.getHash());
         return summary;
     }
@@ -123,6 +125,8 @@ public class ArticleApiMapper {
         if (summary.getComment() != null && summary.getComment().isPresent()) {
             model.setComment(summary.getComment());
         }
+        model.setHandoverFrom(summary.getHandoverFrom());
+        model.setHandoverTo(summary.getHandoverTo());
         model.setCommittedBy(summary.getCommittedBy());
         model.setHash(summary.getHash());
         return model;

@@ -38,6 +38,9 @@
 | POST | `/media` | загрузить картинку → `mediaId` для блока |
 | POST | `/versions/{id}/exports` | экспорт `docx` / `md` → файл |
 
+Сводка версии (`TextVersionSummary`) для `reason = handover` содержит `handoverFrom` и `handoverTo`
+(`MemberRef`): кто и кому передал материал. Для остальных версий оба поля равны `null`.
+
 ## Писатель (2026-11-03)
 | Метод | Путь | Что |
 |---|---|---|

@@ -568,6 +568,59 @@ describe("ArticlePage", () => {
     expect(screen.queryByRole("button", { name: "Зафиксировать версию" })).not.toBeInTheDocument();
   });
 
+  it("shows both handover directions in the versions list", async () => {
+    const anna = { membershipId: "m-anna", userId: "u-anna", fullName: "Анна", role: "author" };
+    const masha = { membershipId: "m-masha", userId: "u-masha", fullName: "Маша", role: "editor" };
+    stubArticleResponses({
+      versions: [
+        versionSummary({
+          id: "v-1",
+          number: 1,
+          reason: "handover",
+          comment: null,
+          handoverFrom: anna,
+          handoverTo: masha,
+        }),
+        versionSummary({
+          id: "v-2",
+          number: 2,
+          reason: "handover",
+          comment: "Доработать",
+          handoverFrom: masha,
+          handoverTo: anna,
+        }),
+      ],
+    });
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
+
+    expect(await screen.findByText("Анна → Маша")).toBeInTheDocument();
+    expect(screen.getByText("Маша → Анна")).toBeInTheDocument();
+  });
+
+  it("does not show handover direction for a manual version", async () => {
+    stubArticleResponses({
+      versions: [
+        versionSummary({
+          id: "v-1",
+          number: 1,
+          reason: "manual",
+          handoverFrom: null,
+          handoverTo: null,
+        }),
+      ],
+    });
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Версии" }));
+
+    expect(await screen.findByText("Версия 1")).toBeInTheDocument();
+    expect(screen.queryByText(/→/)).not.toBeInTheDocument();
+  });
+
   it("renders versions and opens a selected version read-only", async () => {
     const fetchMock = vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname;
