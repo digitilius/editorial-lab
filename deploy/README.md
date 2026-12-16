@@ -70,6 +70,6 @@ For Gradle builds on the host, the same token can live in `~/.gradle/gradle.prop
 
 ## SPA (web)
 
-`web.Dockerfile` builds `frontend/` with Node.js 22 and serves `dist` with unprivileged nginx on port 8080 inside the container. `nginx.conf` proxies `/api`, `/oauth2` (except the SPA route `/oauth2/callback`), `/.well-known` and `/as-login` to `app:8090` with the browser's `Host` header, so the API and the Authorization Server share the SPA origin and the core needs no CORS. Event streams (`/api/v1/.../events`) are not buffered. Hashed files under `/assets/` are cached for a year; `index.html` is never cached.
+`web.Dockerfile` builds `frontend/` with Node.js 22 and serves `dist` with unprivileged nginx on port 8080 inside the container. `nginx.conf` proxies `/api`, `/oauth2` (except the SPA route `/oauth2/callback`), `/.well-known` and `/as-login` plus its stylesheets under `/aslogin/` to `app:8090` with the browser's `Host` header, so the API and the Authorization Server share the SPA origin and the core needs no CORS. Event streams (`/api/v1/.../events`) are not buffered. Hashed files under `/assets/` are cached for a year; `index.html` is never cached.
 
 The app's `EDITORIAL_SPA_REDIRECT_URIS` and `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` are set in `compose.yaml` to the web port and to the Vite dev server (`http://localhost:5173`), so both work against the same stack.
