@@ -14,11 +14,13 @@ import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.OwnArticlesRole;
+import com.digitilius.editoriallab.service.VersionService;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import com.digitilius.editoriallab.test_support.PkceTestClient;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
+import io.jmix.core.security.SystemAuthenticator;
 import io.jmix.data.PersistenceHints;
 import io.jmix.security.role.assignment.RoleAssignmentRoleType;
 import io.jmix.securitydata.entity.RoleAssignmentEntity;
@@ -56,6 +58,12 @@ class ArticlesApiIntegrationTest {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    @Autowired
+    VersionService versionService;
+
+    @Autowired
+    SystemAuthenticator systemAuthenticator;
 
     @Value("${local.server.port}")
     int port;
@@ -169,6 +177,55 @@ class ArticlesApiIntegrationTest {
         String outsiderToken = client.obtainAccessToken(outsiderUser.getUsername(), PASSWORD);
         HttpResponse<String> foreignGet = client.get("/api/v1/articles/" + articleId, outsiderToken);
         assertThat(foreignGet.statusCode()).isIn(403, 404);
+    }
+
+    @Test
+    void versionsExposeHandoverDirectionAndExplicitNullForManualVersions() throws Exception {
+        authorUser.setFirstName("Анна");
+        authorUser.setLastName("Авторова");
+        authorUser = dataManager.save(authorUser);
+        User editorUser = createApiUser("editor");
+        editorUser.setFirstName("Маша");
+        editorUser.setLastName("Редакторова");
+        editorUser = dataManager.save(editorUser);
+        assignRole(editorUser.getUsername(), EditorRole.CODE, RoleAssignmentRoleType.RESOURCE);
+        Membership authorMembership = memberships.getFirst();
+        Membership editorMembership = createMembership(editorUser, memberOffice, MembershipRole.EDITOR, true);
+        memberships.add(editorMembership);
+
+        String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Handover direction", "paste", "Versioned text");
+        HttpResponse<String> manualResponse = client.postJson(
+                "/api/v1/articles/" + articleId + "/versions", token, "{}");
+        assertThat(manualResponse.statusCode()).isEqualTo(201);
+        UUID manualVersionId = UUID.fromString(objectMapper.readTree(manualResponse.body()).path("id").asString());
+
+        HttpResponse<String> manualArticleResponse = client.get("/api/v1/articles/" + articleId, token);
+        assertThat(manualArticleResponse.statusCode()).isEqualTo(200);
+        assertManualHandover(objectMapper.readTree(manualArticleResponse.body()).path("currentVersion"));
+        HttpResponse<String> manualVersionResponse = client.get("/api/v1/versions/" + manualVersionId, token);
+        assertThat(manualVersionResponse.statusCode()).isEqualTo(200);
+        assertManualHandover(objectMapper.readTree(manualVersionResponse.body()));
+
+        TextVersion handoverVersion = systemAuthenticator.withUser(authorUser.getUsername(),
+                () -> versionService.commitHandover(
+                        articleId, authorMembership.getId(), editorMembership.getId(), "handover"));
+
+        HttpResponse<String> listResponse = client.get("/api/v1/articles/" + articleId + "/versions", token);
+        assertThat(listResponse.statusCode()).isEqualTo(200);
+        JsonNode versions = objectMapper.readTree(listResponse.body());
+        assertThat(versions).hasSize(2);
+        assertHandoverDirection(versions.get(0), authorMembership, editorMembership);
+        assertManualHandover(versions.get(1));
+
+        HttpResponse<String> handoverResponse = client.get("/api/v1/versions/" + handoverVersion.getId(), token);
+        assertThat(handoverResponse.statusCode()).isEqualTo(200);
+        assertHandoverDirection(objectMapper.readTree(handoverResponse.body()), authorMembership, editorMembership);
+
+        HttpResponse<String> articleResponse = client.get("/api/v1/articles/" + articleId, token);
+        assertThat(articleResponse.statusCode()).isEqualTo(200);
+        assertHandoverDirection(objectMapper.readTree(articleResponse.body()).path("currentVersion"),
+                authorMembership, editorMembership);
     }
 
     @Test
@@ -352,6 +409,26 @@ class ArticlesApiIntegrationTest {
         assertThat(plainTypes).containsOnly("paragraph");
         assertThat(plainDoc.toString()).contains("# not_a_heading", "1. snake_case **stays**")
                 .doesNotContain("\"marks\"");
+    }
+
+    private static void assertManualHandover(JsonNode version) {
+        assertThat(version.has("handoverFrom")).isTrue();
+        assertThat(version.path("handoverFrom").isNull()).isTrue();
+        assertThat(version.has("handoverTo")).isTrue();
+        assertThat(version.path("handoverTo").isNull()).isTrue();
+    }
+
+    private void assertHandoverDirection(JsonNode version, Membership from, Membership to) {
+        assertMemberRef(version.path("handoverFrom"), from);
+        assertMemberRef(version.path("handoverTo"), to);
+    }
+
+    private void assertMemberRef(JsonNode ref, Membership membership) {
+        User user = dataManager.load(User.class).id(membership.getUser().getId()).one();
+        assertThat(ref.path("membershipId").asString()).isEqualTo(membership.getId().toString());
+        assertThat(ref.path("userId").asString()).isEqualTo(user.getId().toString());
+        assertThat(ref.path("fullName").asString()).isEqualTo(user.getFirstName() + " " + user.getLastName());
+        assertThat(ref.path("role").asString()).isEqualTo(membership.getRole().getId());
     }
 
     private UUID createArticleViaApi(String token, String title, String source, String text) throws Exception {

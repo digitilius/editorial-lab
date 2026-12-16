@@ -131,7 +131,8 @@ public class ArticleActionService {
                 requireTask(task, FirstSliceProcess.TASK_REVIEW, action);
                 membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
                 if (claimIfFree(task, callerId)) {
-                    recordHandoverToEditor(article, caller, comment);
+                    // The return comment belongs only to the subsequent editor-to-author handover.
+                    recordHandoverToEditor(article, caller, RETURN.equals(action) ? null : comment);
                 }
                 complete(task, Map.of(FirstSliceProcess.VAR_REVIEW_DECISION,
                         CLOSE_MEANING.equals(action) ? "closeMeaning" : "return"));

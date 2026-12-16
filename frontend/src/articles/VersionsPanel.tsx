@@ -54,6 +54,11 @@ function VersionMeta({ version }: { version: VersionSummary }) {
       {version.committedBy?.fullName && (
         <Text size="sm">Автор: {version.committedBy.fullName}</Text>
       )}
+      {version.reason === "handover" && version.handoverFrom && version.handoverTo && (
+        <Text size="sm">
+          {version.handoverFrom.fullName} → {version.handoverTo.fullName}
+        </Text>
+      )}
       {version.comment && <Text size="sm">{version.comment}</Text>}
     </Stack>
   );

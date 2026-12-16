@@ -960,6 +960,10 @@ export interface components {
             model?: string | null;
             comment?: string | null;
             committedBy?: components["schemas"]["MemberRef"];
+            /** @description Membership the article was handed over from; null for non-handover versions. */
+            handoverFrom?: components["schemas"]["MemberRef"] | null;
+            /** @description Membership the article was handed over to; null for non-handover versions. */
+            handoverTo?: components["schemas"]["MemberRef"] | null;
             /** Format: date-time */
             createdAt: string;
             hash?: string;

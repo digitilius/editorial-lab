@@ -82,23 +82,6 @@ images.
 
 ## Known open items
 
-- **Two "при передаче" versions after a return.** Already right after Masha returns the article,
-  the versions list shows two handover versions (`reason: handover`) by Masha with the same comment
-  and the same hash; a later accept adds none. They are two different handovers, not a duplicate:
-  the database shows version 2 as author → editor and version 3 as editor → author. The review task
-  is a candidate-group task (`tReview` in `backend/src/main/resources/processes/first-slice.bpmn`,
-  `candidateGroups=${officeId}:editor`) with no assignee, so the editor takes it only when acting.
-  In `ArticleActionService.perform` (`backend/src/main/java/com/digitilius/editoriallab/process/ArticleActionService.java`,
-  lines 130–140) a return from an unclaimed review first claims the task and records the handover
-  "author → editor" (`recordHandoverToEditor`, lines 133–135 and 180–193), then completes the task
-  and records the handover "editor → author" (`recordHandoverToAuthor`, lines 138–140 and 196–199).
-  Both get the return comment. Accepting without a return records only "author → editor". The API
-  (`TextVersionSummary`) does not expose `handoverFrom`/`handoverTo`, so the list shows both as
-  "при передаче" by Masha. The cause is in the backend; the frontend only lists the versions.
-  Proposed backend fixes, for Stanislav to choose: (a) expose `handoverFrom`/`handoverTo` in
-  `TextVersionSummary` (contract change) and show "Анна → Маша" / "Маша → Анна" in the list; or
-  (b) on a return, do not put the return comment on the "author → editor" version, and record that
-  handover only once per review. No backend, BPMN or contract change was made.
 - **"My actions" placeholder until #117.** The home page shows "Мои действия появятся здесь". The
   list, the articles list and live SSE updates come with 1.8.3 (#117), which also refreshes the
   card panel on `article.changed`.
@@ -107,6 +90,10 @@ images.
 
 ## Decisions after the check (2026-12-16)
 
+- **Two handover versions after a return (#158):** Stanislav approved option (a). `TextVersionSummary`
+  exposes nullable `handoverFrom` and `handoverTo`, and the versions list shows the direction, for
+  example "Анна → Маша" and "Маша → Анна". The return comment stays only on the editor → author
+  version; the preceding author → editor handover has no return comment.
 - **Adjacent text nodes with identical marks** are merged, so the saved JSON is canonical.
   `toDocument` merges them (#157).
 - **`colspan`/`rowspan` = 1** written by the backend reader are dropped on save: `toDocument`

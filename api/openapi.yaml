@@ -2191,6 +2191,16 @@ components:
           - 'null'
         committedBy:
           $ref: '#/components/schemas/MemberRef'
+        handoverFrom:
+          description: Membership the article was handed over from; null for non-handover versions.
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        handoverTo:
+          description: Membership the article was handed over to; null for non-handover versions.
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
         createdAt: *id006
         hash:
           type: string
