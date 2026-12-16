@@ -37,7 +37,9 @@ docker compose up -d --build --wait
 
 Скопировать `.env.example` нужно обязательно: у `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` нет значений по умолчанию, и без них `docker compose` останавливается.
 
-Затем откройте <http://127.0.0.1:8090> и войдите как `admin` / `admin` (пользователь только для разработки). Проверить состояние сервисов можно так:
+Редакционное приложение (SPA) доступно на <http://localhost:3000>; входите пользователями сида `anna` или `masha`. Проверка первого среза описана в [docs/step-1.8-status.ru.md](docs/step-1.8-status.ru.md).
+
+Админка Jmix доступна на <http://127.0.0.1:8090>; войдите как `admin` / `admin` (пользователь только для разработки). Проверить состояние сервисов можно так:
 
 ```bash
 curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"],"status":"UP"}

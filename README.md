@@ -37,7 +37,9 @@ docker compose up -d --build --wait
 
 The copy of `.env.example` is required: `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default, and `docker compose` stops if they are not set.
 
-Then open <http://127.0.0.1:8090> and log in as `admin` / `admin` (a development-only seed user). Check the health endpoints:
+The editorial app (SPA) is at <http://localhost:3000>; sign in as the seed users `anna` or `masha`. The first-slice check is described in [docs/step-1.8-status.md](docs/step-1.8-status.md).
+
+The Jmix admin UI is at <http://127.0.0.1:8090>; log in as `admin` / `admin` (a development-only seed user). Check the health endpoints:
 
 ```bash
 curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"],"status":"UP"}
