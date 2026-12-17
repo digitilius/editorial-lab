@@ -39,8 +39,13 @@ Run from `frontend/`:
 
 ## Dev prototype
 
-With `npm run dev`, open <http://localhost:5173/__dev/findings> for a mock findings layout
-(synthetic document + mock findings, no login). The route is omitted from production bundles.
+With `npm run dev`, open <http://localhost:5173/__dev/findings> — a **dev-only** mock findings layout
+(synthetic document and mock findings, no login). The route is stripped from production bundles.
+The page prototypes **margin-aligned finding cards** beside the editor and live anchor tracking; it
+is **not** the full **tabbed right panel** from [`docs/service/screens.md`](../docs/service/screens.md)
+(Findings / Requirements / Checks / Discussion / Participants). That UI ships on the real article
+screen later. Wiring into **`ArticlePage`** waits for **Track 3** and **`GET /articles/{id}/findings`**.
+Use the **«Режим правок»** switch to preview read-only vs editable editing on mocks.
 
 ## Backend proxy
 

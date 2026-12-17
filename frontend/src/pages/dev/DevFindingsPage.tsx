@@ -23,6 +23,7 @@ import { FindingsPrototypeEditor } from "./FindingsPrototypeEditor";
 
 export function DevFindingsPage() {
   const [showAllStatuses, setShowAllStatuses] = useState(false);
+  const [editorEditable, setEditorEditable] = useState(true);
   const [livePresentation, setLivePresentation] = useState<ReadonlyMap<string, FindingLivePresentation>>(
     () => new Map(),
   );
@@ -112,16 +113,24 @@ export function DevFindingsPage() {
   return (
     <Stack gap="md">
       <Alert color="yellow">Прототип на моках — изменения не сохраняются</Alert>
-      <Switch
-        label="Показать все статусы"
-        checked={showAllStatuses}
-        onChange={(event) => setShowAllStatuses(event.currentTarget.checked)}
-      />
+      <Group gap="lg">
+        <Switch
+          label="Показать все статусы"
+          checked={showAllStatuses}
+          onChange={(event) => setShowAllStatuses(event.currentTarget.checked)}
+        />
+        <Switch
+          label="Режим правок"
+          checked={editorEditable}
+          onChange={(event) => setEditorEditable(event.currentTarget.checked)}
+        />
+      </Group>
       <Box ref={setLayoutRef} data-testid="findings-layout" data-layout-mode={layoutMode}>
         {narrow ? (
           <Stack gap="md">
             <FindingsPrototypeEditor
               findings={visibleFindings}
+              editable={editorEditable}
               onPresentationChange={onPresentationChange}
               onEditorReady={setEditor}
             />
@@ -132,6 +141,7 @@ export function DevFindingsPage() {
             <Box flex={1} miw={0}>
               <FindingsPrototypeEditor
                 findings={visibleFindings}
+                editable={editorEditable}
                 onPresentationChange={onPresentationChange}
                 onEditorReady={setEditor}
               />
