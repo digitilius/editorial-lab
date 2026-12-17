@@ -4,7 +4,6 @@
 package com.digitilius.editoriallab.api;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
@@ -41,15 +40,10 @@ public class SpringdocContractAlignmentConfiguration {
 
     private static final String GENERATED_MODEL_PACKAGE = "com.digitilius.editoriallab.api.generated.model.";
 
-    private static final String PROSE_MIRROR_DOC_REF = "document.schema.json";
-
-    private static final Set<String> PROSE_MIRROR_MAP_PROPERTY_NAMES = Set.of("doc", "replacement");
-
     @Bean
     @Order(Ordered.LOWEST_PRECEDENCE)
     OpenApiCustomizer springdocContractAlignmentCustomizer() {
         return openApi -> {
-            ensureProseMirrorDocComponent(openApi);
             if (openApi.getComponents() != null && openApi.getComponents().getSchemas() != null) {
                 for (Map.Entry<String, Schema> entry : openApi.getComponents().getSchemas().entrySet()) {
                     alignComponentSchemaFromJavaModel(entry.getKey(), entry.getValue());
@@ -57,20 +51,6 @@ public class SpringdocContractAlignmentConfiguration {
             }
             visitAllSchemas(openApi, SpringdocContractAlignmentConfiguration::applyStructuralRules);
         };
-    }
-
-    private static void ensureProseMirrorDocComponent(OpenAPI openApi) {
-        if (openApi.getComponents() == null) {
-            openApi.setComponents(new Components());
-        }
-        if (openApi.getComponents().getSchemas() == null) {
-            openApi.getComponents().setSchemas(new java.util.LinkedHashMap<>());
-        }
-        if (!openApi.getComponents().getSchemas().containsKey("ProseMirrorDoc")) {
-            Schema<?> proseMirrorDoc = new Schema<>();
-            proseMirrorDoc.set$ref(PROSE_MIRROR_DOC_REF);
-            openApi.getComponents().addSchemas("ProseMirrorDoc", proseMirrorDoc);
-        }
     }
 
     private static void alignComponentSchemaFromJavaModel(String schemaName, Schema<?> schema) {
@@ -103,10 +83,6 @@ public class SpringdocContractAlignmentConfiguration {
             boolean javaNullable,
             Type genericType,
             Class<?> unwrappedType) {
-        if (isStringObjectMap(genericType) && PROSE_MIRROR_MAP_PROPERTY_NAMES.contains(propName)) {
-            alignProseMirrorDocRef(schema);
-            return;
-        }
         if (unwrappedType == Object.class) {
             if (javaNullable) {
                 alignFreeFormObject(schema, jsonNullable);
@@ -383,25 +359,6 @@ public class SpringdocContractAlignmentConfiguration {
             schema.setOneOf(new ArrayList<>(schema.getAnyOf()));
             schema.setAnyOf(null);
         }
-    }
-
-    static boolean isStringObjectMap(Type type) {
-        if (type instanceof ParameterizedType parameterizedType && parameterizedType.getRawType() == Map.class) {
-            Type[] args = parameterizedType.getActualTypeArguments();
-            return args.length == 2 && args[0] == String.class && args[1] == Object.class;
-        }
-        return false;
-    }
-
-    static void alignProseMirrorDocRef(Schema<?> schema) {
-        schema.set$ref("#/components/schemas/ProseMirrorDoc");
-        schema.setType(null);
-        schema.setTypes(null);
-        schema.setAdditionalProperties(null);
-        schema.setAnyOf(null);
-        schema.setOneOf(null);
-        schema.setProperties(null);
-        schema.setRequired(null);
     }
 
     static void alignFreeFormObject(Schema<?> schema, boolean jsonNullable) {

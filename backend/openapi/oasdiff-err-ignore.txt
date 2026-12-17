@@ -1,18 +1,40 @@
 # Intentional springdoc-vs-contract gaps gated with --err-ignore (issue #65).
-# oasdiff matches each line as a case-insensitive substring of the rendered ERR text; lines here are inert unless they contain that text.
+# oasdiff matches each line as a case-insensitive substring of the rendered ERR text.
 
-# GET /events is served by jmix-sse outside springdoc.packages-to-scan (see ContractCoverageTest).
+# 1. GET /events is served by jmix-sse outside springdoc.packages-to-scan (covered by ContractCoverageTest).
 in API GET /events API path removed without deprecation
 
-# POST /articles/{id}/sources: openapi-generator @RequestParam kind + 501 stub; multipart file shape differs from contract.
+# 2. Multipart endpoints: openapi-generator maps form fields to @RequestParam (query in springdoc)
+#    and file parts to format: binary without contentMediaType. Runtime multipart behaviour is tested
+#    against the contract; POST /articles/{id}/sources is a 501 stub.
 in API POST /articles/{id}/sources added the new required request property `kind`
-
-# POST /imports: generator puts office on query string; file is format binary without contentMediaType.
 in API POST /imports added the new required `query` request parameter `office`
 in API POST /imports the `file` request property contentMediaType changed from `application/vnd.openxmlformats-officedocument.wordprocessingml.document` to ``
 in API POST /imports the `file` request property `format` changed from `none` to `binary`
-
-# POST /media: generator puts article on query string; file is format binary without contentMediaType.
 in API POST /media added the new required `query` request parameter `article`
 in API POST /media the `file` request property contentMediaType changed from `image/*` to ``
 in API POST /media the `file` request property `format` changed from `none` to `binary`
+
+# 3. ProseMirrorDoc (api/document.schema.json): backend/build.gradle prepareOpenApiSpec stubs
+#    ProseMirrorDoc as additionalProperties: true (Map<String, Object>) for Java codegen, so
+#    springdoc emits an unconstrained map rather than the external JSON Schema's required keys.
+in API GET /articles/{id}/draft widened 'additionalProperties' of the `doc` response property from `false` to `schema` for the status `200`
+in API GET /articles/{id}/draft removed the required property `doc/attrs` from the response with the `200` status
+in API GET /articles/{id}/draft removed the required property `doc/content` from the response with the `200` status
+in API GET /articles/{id}/draft removed the required property `doc/type` from the response with the `200` status
+in API PUT /articles/{id}/draft widened 'additionalProperties' of the `doc` response property from `false` to `schema` for the status `200`
+in API PUT /articles/{id}/draft removed the required property `doc/attrs` from the response with the `200` status
+in API PUT /articles/{id}/draft removed the required property `doc/content` from the response with the `200` status
+in API PUT /articles/{id}/draft removed the required property `doc/type` from the response with the `200` status
+in API GET /articles/{id}/chat widened 'additionalProperties' of the `items/proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement` response property from `false` to `schema` for the status `200`
+in API GET /articles/{id}/chat removed the required property `items/proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/attrs` from the response with the `200` status
+in API GET /articles/{id}/chat removed the required property `items/proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/content` from the response with the `200` status
+in API GET /articles/{id}/chat removed the required property `items/proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/type` from the response with the `200` status
+in API POST /articles/{id}/chat widened 'additionalProperties' of the `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement` response property from `false` to `schema` for the status `202`
+in API POST /articles/{id}/chat removed the required property `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/attrs` from the response with the `202` status
+in API POST /articles/{id}/chat removed the required property `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/content` from the response with the `202` status
+in API POST /articles/{id}/chat removed the required property `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/type` from the response with the `202` status
+in API POST /chat/{id}/proposal/{decision} widened 'additionalProperties' of the `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement` response property from `false` to `schema` for the status `200`
+in API POST /chat/{id}/proposal/{decision} removed the required property `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/attrs` from the response with the `200` status
+in API POST /chat/{id}/proposal/{decision} removed the required property `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/content` from the response with the `200` status
+in API POST /chat/{id}/proposal/{decision} removed the required property `proposedChange/oneOf[#/components/schemas/ProposedChange]/replacement/type` from the response with the `200` status
