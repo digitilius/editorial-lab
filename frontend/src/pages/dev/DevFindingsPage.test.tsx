@@ -46,6 +46,9 @@ describe("DevFindingsPage", () => {
     await waitFor(() => expect(screen.getByText("Nested target")).toBeInTheDocument());
     for (const title of activeTitles) expect(screen.getByText(title)).toBeInTheDocument();
     for (const title of hiddenTitles) expect(screen.queryByText(title)).not.toBeInTheDocument();
+    expect(screen.getByTestId("margin-section-document")).toBeInTheDocument();
+    expect(screen.queryByTestId("margin-section-place-not-found")).not.toBeInTheDocument();
+    expect(screen.getByText("Сигнал относится ко всему документу, а не к отдельному фрагменту.")).toBeInTheDocument();
     await waitFor(() => {
       expect(document.querySelectorAll("[data-finding]").length).toBeGreaterThan(0);
       expect(findingIdsInDom()).toEqual([
@@ -63,8 +66,18 @@ describe("DevFindingsPage", () => {
     for (const title of [...activeTitles, ...hiddenTitles]) expect(screen.getByText(title)).toBeInTheDocument();
     expect(screen.getByText("Якорь перепривязан")).toBeInTheDocument();
     expect(screen.getByText("Исходное место утрачено")).toBeInTheDocument();
+    expect(screen.getByText("Требует перепроверки")).toBeInTheDocument();
     expect(screen.getAllByText("К тексту в целом")).toHaveLength(1);
-    expect(screen.getByText("Место не найдено")).toBeInTheDocument();
+    expect(screen.getAllByText("Место не найдено")).toHaveLength(1);
+    expect(
+      screen.getByTestId("margin-section-document").compareDocumentPosition(screen.getByTestId("finding-card-107")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByTestId("margin-section-place-not-found")
+        .compareDocumentPosition(screen.getByTestId("finding-card-108")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await waitFor(() => {
       expect(findingIdsInDom()).toEqual([
         "00000000-0000-4000-8000-000000000101",
