@@ -15,7 +15,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springdoc.core.customizers.OpenApiCustomizer;
-import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -33,9 +33,9 @@ import java.util.Set;
 
 /**
  * Aligns springdoc output with the API contract for CI oasdiff comparison (springdoc-openapi 3.2).
- * Loaded only in {@link SpringdocOpenApiContractTest}; production keeps springdoc disabled.
+ * Test-only configuration; production keeps springdoc disabled.
  */
-@TestConfiguration
+@Configuration(proxyBeanMethods = false)
 public class SpringdocContractAlignmentConfiguration {
 
     private static final String GENERATED_MODEL_PACKAGE = "com.digitilius.editoriallab.api.generated.model.";
