@@ -1,17 +1,97 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Editor } from "@tiptap/core";
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { FindingLivePresentation } from "../../findings/findingDecorations";
+import { FindingMarginList } from "../../findings/FindingMarginList";
+import { activateFindingInEditor, isFindingNavigable } from "../../findings/findingSelection";
+import { mockFindings } from "../../findings/mockFindings";
+import type { TrackedAnchor } from "../../findings/liveAnchorTracking";
+import { filterPrototypeFindings } from "../../findings/prototypeFindingsFilter";
 import { DevFindingsPage } from "./DevFindingsPage";
+import { FindingsPrototypeEditor } from "./FindingsPrototypeEditor";
 
 function renderPage() {
   return render(
     <MantineProvider>
       <DevFindingsPage />
     </MantineProvider>,
+  );
+}
+
+function TwoWaySelectionFixture({ onEditorReady }: { onEditorReady?: (editor: Editor | null) => void }) {
+  const [livePresentation, setLivePresentation] = useState<ReadonlyMap<string, FindingLivePresentation>>(() => new Map());
+  const [tracked, setTracked] = useState<readonly TrackedAnchor[]>([]);
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const findings = useMemo(() => filterPrototypeFindings(mockFindings, false), []);
+
+  const onPresentationChange = useCallback(
+    (snapshot: {
+      livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+      tracked: TrackedAnchor[];
+      selectedFindingId: string | null;
+    }) => {
+      setLivePresentation(snapshot.livePresentation);
+      setTracked(snapshot.tracked);
+      setSelectedFindingId(snapshot.selectedFindingId);
+    },
+    [],
+  );
+
+  const handleEditorReady = useCallback(
+    (instance: Editor | null) => {
+      setEditor(instance);
+      onEditorReady?.(instance);
+    },
+    [onEditorReady],
+  );
+
+  const handleCardActivate = useCallback(
+    (findingId: string) => {
+      if (!editor) return;
+      const finding = findings.find((entry) => entry.id === findingId);
+      if (!finding || !isFindingNavigable(finding, tracked)) return;
+      activateFindingInEditor(editor, findingId, tracked);
+    },
+    [editor, findings, tracked],
+  );
+
+  useLayoutEffect(() => {
+    if (!selectedFindingId) return;
+    const card = document.querySelector<HTMLElement>(`[data-testid="finding-card-${selectedFindingId.slice(-3)}"]`);
+    card?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedFindingId]);
+
+  const advisoryId = mockFindings.find((finding) => finding.id.endsWith("102"))!.id;
+
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="editor-select-102"
+        onClick={() => editor?.commands.selectFinding(advisoryId)}
+      >
+        Select 102
+      </button>
+      <FindingsPrototypeEditor
+        findings={findings}
+        onPresentationChange={onPresentationChange}
+        onEditorReady={handleEditorReady}
+      />
+      <FindingMarginList
+        findings={findings}
+        livePresentation={livePresentation}
+        tracked={tracked}
+        selectedFindingId={selectedFindingId}
+        onCardActivate={handleCardActivate}
+      />
+    </>
   );
 }
 
@@ -112,5 +192,67 @@ describe("DevFindingsPage", () => {
       ]);
       expect(document.querySelectorAll('[data-finding="00000000-0000-4000-8000-000000000104"]').length).toBe(3);
     });
+  });
+
+  it("syncs highlight selection to the margin card and card activation to the editor highlight", async () => {
+    const scrollSpy = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    try {
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Nested target")).toBeInTheDocument());
+
+      const advisory = mockFindings.find((finding) => finding.id.endsWith("102"))!;
+      const proseMirror = document.querySelector(".ProseMirror");
+      expect(proseMirror).toBeTruthy();
+
+      await waitFor(() => {
+        const card = screen.getByTestId("finding-card-102");
+        expect(card).toHaveAttribute("role", "button");
+      });
+
+      fireEvent.click(screen.getByTestId("finding-card-102"));
+      await waitFor(() => {
+        const selected = document.querySelector(`[data-finding="${advisory.id}"].finding--selected`);
+        expect(selected).toBeTruthy();
+      });
+      expect(screen.getByTestId("finding-card-102")).toHaveAttribute("aria-pressed", "true");
+      expect(scrollSpy).toHaveBeenCalled();
+
+      const documentCard = screen.getByTestId("finding-card-107");
+      const beforeDoc = proseMirror?.querySelectorAll(".finding--selected").length ?? 0;
+      fireEvent.click(documentCard);
+      expect(documentCard).not.toHaveAttribute("role", "button");
+      expect(proseMirror?.querySelectorAll(".finding--selected").length ?? 0).toBe(beforeDoc);
+
+      await waitFor(() => expect(proseMirror?.contains(document.activeElement)).toBe(true));
+    } finally {
+      scrollSpy.mockRestore();
+    }
+  });
+
+  it("selects the margin card when the editor finding selection changes", async () => {
+    const scrollSpy = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    let capturedEditor: Editor | null = null;
+    try {
+      render(
+        <MantineProvider>
+          <TwoWaySelectionFixture onEditorReady={(editor) => { capturedEditor = editor; }} />
+        </MantineProvider>,
+      );
+      await waitFor(() => expect(screen.getByText("Nested target")).toBeInTheDocument());
+      await waitFor(() => expect(capturedEditor).not.toBeNull());
+      await waitFor(() => expect(screen.getByTestId("finding-card-102")).toHaveAttribute("role", "button"));
+
+      const before = capturedEditor!.getJSON();
+      let updates = 0;
+      capturedEditor!.on("update", () => updates++);
+      fireEvent.click(screen.getByTestId("editor-select-102"));
+      expect(capturedEditor!.getJSON()).toEqual(before);
+      expect(updates).toBe(0);
+
+      await waitFor(() => expect(screen.getByTestId("finding-card-102")).toHaveAttribute("aria-pressed", "true"));
+      expect(scrollSpy).toHaveBeenCalled();
+    } finally {
+      scrollSpy.mockRestore();
+    }
   });
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Badge, Box, Group, Paper, Stack, Text } from "@mantine/core";
-import { type CSSProperties, type Ref, useCallback, useMemo } from "react";
+import { type CSSProperties, type KeyboardEvent, type Ref, useCallback, useMemo } from "react";
 
 import { partitionAnchoredMarginFindings } from "./marginCardLayout";
 import type { FindingLivePresentation } from "./findingDecorations";
@@ -12,7 +12,13 @@ import {
   labelFindingType,
 } from "./findingLabels";
 import type { Finding } from "./findingsSource";
+import { isFindingNavigable } from "./findingSelection";
 import type { TrackedAnchor } from "./liveAnchorTracking";
+
+const SELECTED_CARD_OUTLINE: CSSProperties = {
+  outline: "2px solid #1976d2",
+  outlineOffset: 1,
+};
 
 export type MarginFindingGroups = {
   anchored: Finding[];
@@ -45,21 +51,40 @@ export function marginCardNotes(finding: Finding, live: FindingLivePresentation 
 function FindingMarginCard({
   finding,
   live,
+  tracked,
+  selectedFindingId,
+  onCardActivate,
   onElement,
   style,
 }: {
   finding: Finding;
   live?: FindingLivePresentation;
+  tracked: readonly TrackedAnchor[];
+  selectedFindingId?: string | null;
+  onCardActivate?: (id: string) => void;
   onElement?: (id: string, el: HTMLDivElement | null) => void;
   style?: CSSProperties;
 }) {
   const notes = marginCardNotes(finding, live);
   const faded = live === "changed";
+  const navigable = isFindingNavigable(finding, tracked);
+  const selected = selectedFindingId === finding.id;
+  const mergedStyle = selected ? { ...style, ...SELECTED_CARD_OUTLINE } : style;
   // Stable ref callback: an inline one is re-attached on every render and restarts height observation.
   const findingId = finding.id;
   const setElement = useCallback(
     (el: HTMLDivElement | null) => onElement?.(findingId, el),
     [onElement, findingId],
+  );
+  const activate = useCallback(() => onCardActivate?.(findingId), [onCardActivate, findingId]);
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        activate();
+      }
+    },
+    [activate],
   );
   return (
     <Paper
@@ -67,9 +92,16 @@ function FindingMarginCard({
       withBorder
       p="sm"
       opacity={faded ? 0.55 : 1}
-      style={style}
+      style={mergedStyle}
       data-testid={`finding-card-${finding.id.slice(-3)}`}
       data-faded={faded ? "true" : "false"}
+      data-selected={selected ? "true" : undefined}
+      role={navigable ? "button" : undefined}
+      tabIndex={navigable ? 0 : undefined}
+      aria-pressed={navigable ? selected : undefined}
+      aria-label={navigable ? `Находка: ${finding.title}` : undefined}
+      onClick={navigable ? activate : undefined}
+      onKeyDown={navigable ? onKeyDown : undefined}
     >
       <Stack gap={4}>
         <Text fw={600}>{finding.title}</Text>
@@ -96,11 +128,17 @@ function MarginSection({
   testId,
   findings,
   livePresentation,
+  tracked,
+  selectedFindingId,
+  onCardActivate,
 }: {
   title: string;
   testId: string;
   findings: Finding[];
   livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+  tracked: readonly TrackedAnchor[];
+  selectedFindingId?: string | null;
+  onCardActivate?: (id: string) => void;
 }) {
   if (findings.length === 0) return null;
   return (
@@ -113,6 +151,9 @@ function MarginSection({
           key={finding.id}
           finding={finding}
           live={livePresentation.get(finding.id)}
+          tracked={tracked}
+          selectedFindingId={selectedFindingId}
+          onCardActivate={onCardActivate}
         />
       ))}
     </Stack>
@@ -124,6 +165,8 @@ export type FindingMarginListProps = {
   livePresentation: ReadonlyMap<string, FindingLivePresentation>;
   mode?: "flow" | "aligned";
   tracked?: readonly TrackedAnchor[];
+  selectedFindingId?: string | null;
+  onCardActivate?: (id: string) => void;
   cardTops?: ReadonlyMap<string, number>;
   laneMinHeight?: number;
   laneRef?: Ref<HTMLDivElement>;
@@ -135,6 +178,8 @@ export function FindingMarginList({
   livePresentation,
   mode = "flow",
   tracked = [],
+  selectedFindingId = null,
+  onCardActivate,
   cardTops,
   laneMinHeight = 0,
   laneRef,
@@ -154,6 +199,9 @@ export function FindingMarginList({
             key={finding.id}
             finding={finding}
             live={livePresentation.get(finding.id)}
+            tracked={tracked}
+            selectedFindingId={selectedFindingId}
+            onCardActivate={onCardActivate}
           />
         ))}
         <MarginSection
@@ -161,12 +209,18 @@ export function FindingMarginList({
           testId="margin-section-document"
           findings={groups.documentScope}
           livePresentation={livePresentation}
+          tracked={tracked}
+          selectedFindingId={selectedFindingId}
+          onCardActivate={onCardActivate}
         />
         <MarginSection
           title="Место не найдено"
           testId="margin-section-place-not-found"
           findings={groups.placeNotFound}
           livePresentation={livePresentation}
+          tracked={tracked}
+          selectedFindingId={selectedFindingId}
+          onCardActivate={onCardActivate}
         />
       </Stack>
     );
@@ -184,6 +238,9 @@ export function FindingMarginList({
             key={finding.id}
             finding={finding}
             live={livePresentation.get(finding.id)}
+            tracked={tracked}
+            selectedFindingId={selectedFindingId}
+            onCardActivate={onCardActivate}
             onElement={onCardElement}
             style={{
               position: "absolute",
@@ -199,6 +256,9 @@ export function FindingMarginList({
           key={finding.id}
           finding={finding}
           live={livePresentation.get(finding.id)}
+          tracked={tracked}
+          selectedFindingId={selectedFindingId}
+          onCardActivate={onCardActivate}
         />
       ))}
       <MarginSection
@@ -206,12 +266,18 @@ export function FindingMarginList({
         testId="margin-section-document"
         findings={groups.documentScope}
         livePresentation={livePresentation}
+        tracked={tracked}
+        selectedFindingId={selectedFindingId}
+        onCardActivate={onCardActivate}
       />
       <MarginSection
         title="Место не найдено"
         testId="margin-section-place-not-found"
         findings={groups.placeNotFound}
         livePresentation={livePresentation}
+        tracked={tracked}
+        selectedFindingId={selectedFindingId}
+        onCardActivate={onCardActivate}
       />
     </Stack>
   );

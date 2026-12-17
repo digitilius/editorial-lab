@@ -61,7 +61,7 @@ function buildDecorations(doc: ProseMirrorNode, findings: readonly Finding[], re
         span.setAttribute("data-finding", hit.findingId);
         return span;
       };
-      decorations.push(Decoration.widget(hit.from, toDOM, { key: `${hit.findingId}:${hit.order}`, side: 1, ...spec }));
+      decorations.push(Decoration.widget(hit.from, toDOM, { key: `${hit.findingId}:${hit.order}:${hit.findingId === selectedFindingId ? "selected" : ""}`, side: 1, ...spec }));
     } else {
       decorations.push(Decoration.inline(hit.from, hit.to, { class: className, "data-finding": hit.findingId }, spec));
     }
