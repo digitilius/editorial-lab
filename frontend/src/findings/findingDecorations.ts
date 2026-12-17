@@ -35,6 +35,9 @@ export function getSelectedFindingId(state: EditorState): string | null {
 export function getFindingLivePresentation(state: EditorState): ReadonlyMap<string, FindingLivePresentation> {
   return findingDecorationsPluginKey.getState(state)?.livePresentation ?? new Map();
 }
+export function getFindingTrackedAnchors(state: EditorState): TrackedAnchor[] {
+  return findingDecorationsPluginKey.getState(state)?.tracked ?? [];
+}
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     findingDecorations: { selectFinding: (findingId: string | null) => ReturnType };

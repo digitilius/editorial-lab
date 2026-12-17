@@ -1,6 +1,7 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Editor } from "@tiptap/core";
 import { Paper } from "@mantine/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useMemo } from "react";
@@ -10,17 +11,26 @@ import { MediaImageWithView, MediaUrlContext } from "../../editor/mediaImageView
 import {
   FindingDecorations,
   getFindingLivePresentation,
+  getFindingTrackedAnchors,
   type FindingLivePresentation,
 } from "../../findings/findingDecorations";
 import type { Finding } from "../../findings/findingsSource";
+import type { TrackedAnchor } from "../../findings/liveAnchorTracking";
 import { syntheticDocument } from "../../findings/mockFindings";
+
+export type FindingsPresentationSnapshot = {
+  livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+  tracked: TrackedAnchor[];
+};
 
 export function FindingsPrototypeEditor({
   findings,
-  onLivePresentationChange,
+  onPresentationChange,
+  onEditorReady,
 }: {
   findings: readonly Finding[];
-  onLivePresentationChange?: (map: ReadonlyMap<string, FindingLivePresentation>) => void;
+  onPresentationChange?: (snapshot: FindingsPresentationSnapshot) => void;
+  onEditorReady?: (editor: Editor | null) => void;
 }) {
   const content = useMemo(() => fromDocument(syntheticDocument), []);
   const extensions = useMemo(
@@ -42,14 +52,23 @@ export function FindingsPrototypeEditor({
   );
 
   useEffect(() => {
+    onEditorReady?.(editor ?? null);
+    return () => onEditorReady?.(null);
+  }, [editor, onEditorReady]);
+
+  useEffect(() => {
     if (!editor) return;
-    const notify = () => onLivePresentationChange?.(getFindingLivePresentation(editor.state));
+    const notify = () =>
+      onPresentationChange?.({
+        livePresentation: getFindingLivePresentation(editor.state),
+        tracked: getFindingTrackedAnchors(editor.state),
+      });
     notify();
     editor.on("transaction", notify);
     return () => {
       editor.off("transaction", notify);
     };
-  }, [editor, onLivePresentationChange]);
+  }, [editor, onPresentationChange]);
 
   return (
     <Paper withBorder p="md">

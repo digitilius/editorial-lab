@@ -3,7 +3,7 @@
 
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DevFindingsPage } from "./DevFindingsPage";
 
@@ -57,6 +57,30 @@ describe("DevFindingsPage", () => {
         "00000000-0000-4000-8000-000000000103",
       ]);
     });
+  });
+
+  it("uses flow layout below the narrow breakpoint", async () => {
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    try {
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Nested target")).toBeInTheDocument());
+      const layout = screen.getByTestId("findings-layout");
+      expect(layout).toHaveAttribute("data-layout-mode", "flow");
+      expect(screen.queryByTestId("findings-margin-lane")).not.toBeInTheDocument();
+      const card = screen.getByTestId("finding-card-101");
+      expect(card).not.toHaveStyle({ position: "absolute" });
+    } finally {
+      matchMedia.mockRestore();
+    }
   });
 
   it("shows every status and note variants when the toggle is on", async () => {
