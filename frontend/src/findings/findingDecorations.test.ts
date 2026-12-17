@@ -234,4 +234,13 @@ describe("finding decorations", () => {
     expect(allFor(editor, multi.id)).toHaveLength(3);
     expect(live(editor, multi.id)).toBe("valid");
   });
+  it("redraws a selected point widget with the selected class", () => {
+    const editor = createEditor();
+    const widget = () => editor.view.dom.querySelector('[data-finding="' + point.id + '"]');
+    expect(widget()?.className).not.toContain("finding--selected");
+    editor.commands.selectFinding(point.id);
+    expect(widget()?.className).toContain("finding--selected");
+    editor.commands.selectFinding(null);
+    expect(widget()?.className).not.toContain("finding--selected");
+  });
 });

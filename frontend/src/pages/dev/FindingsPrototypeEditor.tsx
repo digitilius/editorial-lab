@@ -12,6 +12,7 @@ import {
   FindingDecorations,
   getFindingLivePresentation,
   getFindingTrackedAnchors,
+  getSelectedFindingId,
   type FindingLivePresentation,
 } from "../../findings/findingDecorations";
 import type { Finding } from "../../findings/findingsSource";
@@ -21,6 +22,7 @@ import { syntheticDocument } from "../../findings/mockFindings";
 export type FindingsPresentationSnapshot = {
   livePresentation: ReadonlyMap<string, FindingLivePresentation>;
   tracked: TrackedAnchor[];
+  selectedFindingId: string | null;
 };
 
 export function FindingsPrototypeEditor({
@@ -62,6 +64,7 @@ export function FindingsPrototypeEditor({
       onPresentationChange?.({
         livePresentation: getFindingLivePresentation(editor.state),
         tracked: getFindingTrackedAnchors(editor.state),
+        selectedFindingId: getSelectedFindingId(editor.state),
       });
     notify();
     editor.on("transaction", notify);

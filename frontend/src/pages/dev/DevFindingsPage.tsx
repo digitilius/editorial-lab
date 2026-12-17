@@ -4,7 +4,9 @@
 import { Alert, Box, Group, Stack, Switch } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import type { Editor } from "@tiptap/core";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+
+import { activateFindingInEditor, isFindingNavigable } from "../../findings/findingSelection";
 
 import type { FindingLivePresentation } from "../../findings/findingDecorations";
 import { FindingMarginList, groupMarginFindings } from "../../findings/FindingMarginList";
@@ -25,6 +27,7 @@ export function DevFindingsPage() {
     () => new Map(),
   );
   const [tracked, setTracked] = useState<readonly TrackedAnchor[]>([]);
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [layoutRoot, setLayoutRoot] = useState<HTMLDivElement | null>(null);
   const [laneRoot, setLaneRoot] = useState<HTMLDivElement | null>(null);
@@ -52,12 +55,33 @@ export function DevFindingsPage() {
   });
 
   const onPresentationChange = useCallback(
-    (snapshot: { livePresentation: ReadonlyMap<string, FindingLivePresentation>; tracked: TrackedAnchor[] }) => {
+    (snapshot: {
+      livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+      tracked: TrackedAnchor[];
+      selectedFindingId: string | null;
+    }) => {
       setLivePresentation(snapshot.livePresentation);
       setTracked(snapshot.tracked);
+      setSelectedFindingId(snapshot.selectedFindingId);
     },
     [],
   );
+
+  const handleCardActivate = useCallback(
+    (findingId: string) => {
+      if (!editor) return;
+      const finding = visibleFindings.find((entry) => entry.id === findingId);
+      if (!finding || !isFindingNavigable(finding, tracked)) return;
+      activateFindingInEditor(editor, findingId, tracked);
+    },
+    [editor, visibleFindings, tracked],
+  );
+
+  useLayoutEffect(() => {
+    if (!selectedFindingId) return;
+    const card = document.querySelector<HTMLElement>(`[data-testid="finding-card-${selectedFindingId.slice(-3)}"]`);
+    card?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedFindingId]);
 
   const setLayoutRef = useCallback((node: HTMLDivElement | null) => {
     setLayoutRoot(node);
@@ -72,6 +96,8 @@ export function DevFindingsPage() {
     findings: visibleFindings,
     livePresentation,
     tracked,
+    selectedFindingId,
+    onCardActivate: handleCardActivate,
     mode: layoutMode as "flow" | "aligned",
     ...(layoutMode === "aligned"
       ? {

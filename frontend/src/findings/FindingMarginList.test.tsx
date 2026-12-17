@@ -1,22 +1,55 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Editor } from "@tiptap/core";
 import { MantineProvider } from "@mantine/core";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { fromDocument, getTextEditorExtensions } from "../editor";
+import { FindingDecorations, getFindingTrackedAnchors } from "./findingDecorations";
 
 import {
   FindingMarginList,
   groupMarginFindings,
   marginCardNotes,
 } from "./FindingMarginList";
-import { mockFindings } from "./mockFindings";
+import { mockFindings, syntheticDocument } from "./mockFindings";
 import { filterPrototypeFindings } from "./prototypeFindingsFilter";
 
-function renderList(findings = mockFindings, live = new Map<string, "valid" | "partial" | "changed">()) {
+const editors: Editor[] = [];
+
+function trackedFromFixture(): ReturnType<typeof getFindingTrackedAnchors> {
+  const editor = new Editor({
+    extensions: [
+      ...getTextEditorExtensions({ undoRedo: true, uniqueBlockId: false }),
+      FindingDecorations.configure({ findings: mockFindings }),
+    ],
+    content: fromDocument(syntheticDocument),
+  });
+  editors.push(editor);
+  return getFindingTrackedAnchors(editor.state);
+}
+
+afterEach(() => {
+  for (const editor of editors.splice(0)) editor.destroy();
+});
+
+function renderList(
+  findings = mockFindings,
+  live = new Map<string, "valid" | "partial" | "changed">(),
+  extras: { tracked?: ReturnType<typeof getFindingTrackedAnchors>; selectedFindingId?: string | null; onCardActivate?: (id: string) => void } = {},
+) {
+  const tracked = extras.tracked ?? [];
   return render(
     <MantineProvider>
-      <FindingMarginList findings={findings} livePresentation={live} />
+      <FindingMarginList
+        findings={findings}
+        livePresentation={live}
+        tracked={tracked}
+        selectedFindingId={extras.selectedFindingId ?? null}
+        onCardActivate={extras.onCardActivate}
+      />
     </MantineProvider>,
   );
 }
@@ -66,6 +99,34 @@ describe("FindingMarginList", () => {
     const placeSection = screen.getByTestId("margin-section-place-not-found");
     expect(section.compareDocumentPosition(placeSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(placeSection.compareDocumentPosition(screen.getByTestId("finding-card-108")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("marks navigable cards as buttons with aria-pressed and activates via click and keyboard", () => {
+    const tracked = trackedFromFixture();
+    const advisory = mockFindings.find((finding) => finding.id.endsWith("102"))!;
+    const activate = vi.fn();
+    renderList(filterPrototypeFindings(mockFindings, false), new Map(), {
+      tracked,
+      selectedFindingId: advisory.id,
+      onCardActivate: activate,
+    });
+    const card = screen.getByTestId("finding-card-102");
+    expect(card).toHaveAttribute("role", "button");
+    expect(card).toHaveAttribute("aria-pressed", "true");
+    expect(card).toHaveAttribute("aria-label", `Находка: ${advisory.title}`);
+    expect(card).toHaveAttribute("data-selected", "true");
+    const documentCard = screen.getByTestId("finding-card-107");
+    expect(documentCard).not.toHaveAttribute("role", "button");
+    expect(documentCard).not.toHaveAttribute("tabindex");
+
+    fireEvent.click(card);
+    expect(activate).toHaveBeenCalledWith(advisory.id);
+    activate.mockClear();
+    fireEvent.keyDown(card, { key: "Enter" });
+    expect(activate).toHaveBeenCalledWith(advisory.id);
+    activate.mockClear();
+    fireEvent.keyDown(card, { key: " " });
+    expect(activate).toHaveBeenCalledWith(advisory.id);
   });
 
   it("fades only cards with live changed, not partial or valid", () => {
