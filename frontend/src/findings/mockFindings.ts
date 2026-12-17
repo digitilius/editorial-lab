@@ -66,7 +66,7 @@ export const mockFindings: Finding[] = [
     title: "Уточнить термин", explanation: "Фрагмент был перемещён, поэтому якорь перепривязан.", autoFix: false,
     anchors: [anchor("b_para000002", 6, 10, "relocated")] },
   { id: "00000000-0000-4000-8000-000000000106", type: "fact", severity: "advisory", status: "outdated",
-    title: "Проверить удалённый факт", explanation: "Исходный блок удалён, а место утверждения потеряно.", autoFix: false,
+    title: "Проверить удалённый факт", explanation: "Исходный блок удалён, а место утверждения потеряно.", autoFix: false, needsRecheck: true,
     anchors: [{ versionId: SYNTHETIC_VERSION_ID, blockId: "b_lost000001", start: 0, end: 6, quote: "Absent", prefix: "", suffix: "", status: "lost" }] },
   { id: "00000000-0000-4000-8000-000000000107", type: "ai_signal", severity: "advisory", status: "open",
     title: "Оценить текст в целом", explanation: "Сигнал относится ко всему документу, а не к отдельному фрагменту.", autoFix: false,
