@@ -37,6 +37,11 @@ Run from `frontend/`:
 | `npm run generate:api` | Regenerate `src/api/schema.d.ts` from `../api/openapi.yaml`. |
 | `npm run check:headers` | Verify the license header in every hand-written source file. |
 
+## Dev prototype
+
+With `npm run dev`, open <http://localhost:5173/__dev/findings> for a mock findings layout
+(synthetic document + mock findings, no login). The route is omitted from production bundles.
+
 ## Backend proxy
 
 The dev server proxies `/api`, `/oauth2`, `/.well-known`, and `/as-login` to the backend. The SPA

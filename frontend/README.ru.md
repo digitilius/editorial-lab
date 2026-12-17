@@ -38,6 +38,11 @@ SPA Editorial Lab: React + TypeScript на Vite, компоненты Mantine, �
 | `npm run generate:api` | Пересобирает `src/api/schema.d.ts` из `../api/openapi.yaml`. |
 | `npm run check:headers` | Проверяет лицензионный заголовок в каждом рукописном файле. |
 
+## Dev-прототип
+
+При `npm run dev` откройте <http://localhost:5173/__dev/findings> — макет находок на моках
+(синтетический документ и mock findings, без входа). Маршрут не попадает в production-сборку.
+
 ## Прокси к бэкенду
 
 Дев-сервер проксирует `/api`, `/oauth2`, `/.well-known` и `/as-login` на бэкенд. Маршрут SPA

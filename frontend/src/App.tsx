@@ -2,7 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { AppShell, Group, Text } from "@mantine/core";
+import { lazy, Suspense } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
+
+const DevFindingsPage = import.meta.env.DEV
+  ? lazy(() =>
+      import("./pages/dev/DevFindingsPage").then((module) => ({
+        default: module.DevFindingsPage,
+      })),
+    )
+  : null;
 
 import { AuthProvider, CallbackPage, ProtectedRoute, SignedOutPage, UserMenu } from "./auth";
 import { ArticlePage } from "./pages/ArticlePage";
@@ -37,6 +46,16 @@ export function App() {
         <Route element={<PublicLayout />}>
           <Route path="/oauth2/callback" element={<CallbackPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
+          {import.meta.env.DEV && DevFindingsPage ? (
+            <Route
+              path="/__dev/findings"
+              element={
+                <Suspense fallback={null}>
+                  <DevFindingsPage />
+                </Suspense>
+              }
+            />
+          ) : null}
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
