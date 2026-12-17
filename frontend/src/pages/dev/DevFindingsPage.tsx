@@ -12,10 +12,13 @@ import {
 import type { Finding } from "../../findings/findingsSource";
 import { mockFindings } from "../../findings/mockFindings";
 import { filterPrototypeFindings } from "../../findings/prototypeFindingsFilter";
+import type { FindingLivePresentation } from "../../findings/findingDecorations";
 import { FindingsPrototypeEditor } from "./FindingsPrototypeEditor";
 
-function cardNotes(finding: Finding): string[] {
+function cardNotes(finding: Finding, live: FindingLivePresentation | undefined): string[] {
   const notes: string[] = [];
+  if (live === "changed") notes.push("Фрагмент изменён");
+  else if (live === "partial") notes.push("Изменена часть фрагментов");
   if (finding.anchors.some((anchor) => anchor.status === "lost")) notes.push("Исходное место утрачено");
   if (finding.anchors.some((anchor) => anchor.status === "relocated")) notes.push("Якорь перепривязан");
   if (finding.placeNotFound) notes.push("Место не найдено");
@@ -23,10 +26,11 @@ function cardNotes(finding: Finding): string[] {
   return notes;
 }
 
-function FindingCard({ finding }: { finding: Finding }) {
-  const notes = cardNotes(finding);
+function FindingCard({ finding, live }: { finding: Finding; live?: FindingLivePresentation }) {
+  const notes = cardNotes(finding, live);
+  const faded = live === "changed";
   return (
-    <Paper withBorder p="sm" data-testid={`finding-card-${finding.id.slice(-3)}`}>
+    <Paper withBorder p="sm" opacity={faded ? 0.55 : 1} data-testid={`finding-card-${finding.id.slice(-3)}`}>
       <Stack gap={4}>
         <Text fw={600}>{finding.title}</Text>
         <Group gap="xs">
@@ -46,6 +50,9 @@ function FindingCard({ finding }: { finding: Finding }) {
 
 export function DevFindingsPage() {
   const [showAllStatuses, setShowAllStatuses] = useState(false);
+  const [livePresentation, setLivePresentation] = useState<ReadonlyMap<string, FindingLivePresentation>>(
+    () => new Map(),
+  );
   const visibleFindings = useMemo(
     () => filterPrototypeFindings(mockFindings, showAllStatuses),
     [showAllStatuses],
@@ -61,11 +68,14 @@ export function DevFindingsPage() {
       />
       <Group align="flex-start" wrap="nowrap" gap="md">
         <Box flex={1} miw={0}>
-          <FindingsPrototypeEditor findings={visibleFindings} />
+          <FindingsPrototypeEditor
+            findings={visibleFindings}
+            onLivePresentationChange={setLivePresentation}
+          />
         </Box>
         <Stack flex={1} miw={0} gap="sm">
           {visibleFindings.map((finding) => (
-            <FindingCard key={finding.id} finding={finding} />
+            <FindingCard key={finding.id} finding={finding} live={livePresentation.get(finding.id)} />
           ))}
         </Stack>
       </Group>

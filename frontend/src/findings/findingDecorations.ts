@@ -1,15 +1,30 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./findingDecorations.css";
-import { Extension, type JSONContent } from "@tiptap/core";
+import { Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { buildAnchorIndex, resolveAnchor } from "./anchorPositions";
+import {
+  applyLiveTracking,
+  computeLivePresentation,
+  seedTrackedAnchors,
+  trackedToResolvedHits,
+  type TrackedAnchor,
+} from "./liveAnchorTracking";
+export type { FindingLivePresentation } from "./liveAnchorTracking";
+import type { FindingLivePresentation } from "./liveAnchorTracking";
 import type { Finding, FindingSeverity } from "./findingsSource";
 
 export interface ResolvedAnchorHit { from: number; to: number; point: boolean; findingId: string; severity: FindingSeverity; order: number; }
-export interface FindingDecorationsState { findings: readonly Finding[]; selectedFindingId: string | null; resolved: ResolvedAnchorHit[]; decorations: DecorationSet; }
+export interface FindingDecorationsState {
+  findings: readonly Finding[];
+  selectedFindingId: string | null;
+  tracked: TrackedAnchor[];
+  resolved: ResolvedAnchorHit[];
+  livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+  decorations: DecorationSet;
+}
 export interface FindingDecorationsOptions { findings: readonly Finding[]; }
 
 export const FINDING_SELECTION_META = "findingDecorations.selection";
@@ -17,26 +32,15 @@ export const findingDecorationsPluginKey = new PluginKey<FindingDecorationsState
 export function getSelectedFindingId(state: EditorState): string | null {
   return findingDecorationsPluginKey.getState(state)?.selectedFindingId ?? null;
 }
+export function getFindingLivePresentation(state: EditorState): ReadonlyMap<string, FindingLivePresentation> {
+  return findingDecorationsPluginKey.getState(state)?.livePresentation ?? new Map();
+}
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     findingDecorations: { selectFinding: (findingId: string | null) => ReturnType };
   }
 }
 
-function resolveFindingAnchors(findings: readonly Finding[], doc: ProseMirrorNode): ResolvedAnchorHit[] {
-  const index = buildAnchorIndex(doc.toJSON() as JSONContent);
-  const hits: ResolvedAnchorHit[] = [];
-  let order = 0;
-  for (const finding of findings) for (const anchor of finding.anchors) {
-    const resolution = resolveAnchor(index, anchor);
-    if (resolution.status === "resolved") {
-      hits.push({ from: resolution.from, to: resolution.to, point: resolution.point,
-        findingId: finding.id, severity: finding.severity, order });
-    }
-    order++;
-  }
-  return hits;
-}
 function buildDecorations(doc: ProseMirrorNode, findings: readonly Finding[], resolved: readonly ResolvedAnchorHit[], selectedFindingId: string | null): DecorationSet {
   const byId = new Map(findings.map((finding) => [finding.id, finding]));
   const decorations: Decoration[] = [];
@@ -79,22 +83,36 @@ function pickFinding(state: FindingDecorationsState, pos: number, event: MouseEv
   return best?.findingId ?? null;
 }
 
+function stateFrom(
+  findings: readonly Finding[],
+  doc: ProseMirrorNode,
+  tracked: TrackedAnchor[],
+  selectedFindingId: string | null,
+): FindingDecorationsState {
+  const resolved = trackedToResolvedHits(tracked);
+  return {
+    findings,
+    selectedFindingId,
+    tracked,
+    resolved,
+    livePresentation: computeLivePresentation(findings, tracked),
+    decorations: buildDecorations(doc, findings, resolved, selectedFindingId),
+  };
+}
+
 function createPlugin(findings: readonly Finding[]): Plugin<FindingDecorationsState> {
   return new Plugin<FindingDecorationsState>({
     key: findingDecorationsPluginKey,
     state: {
       init(_config, state) {
-        const resolved = resolveFindingAnchors(findings, state.doc);
-        return { findings, selectedFindingId: null, resolved,
-          decorations: buildDecorations(state.doc, findings, resolved, null) };
+        return stateFrom(findings, state.doc, seedTrackedAnchors(findings, state.doc), null);
       },
       apply(tr, prev, _oldState, newState) {
         const meta = tr.getMeta(FINDING_SELECTION_META) as string | null | undefined;
         if (meta === undefined && !tr.docChanged) return prev;
         const selectedFindingId = meta === undefined ? prev.selectedFindingId : meta;
-        const resolved = tr.docChanged ? resolveFindingAnchors(prev.findings, newState.doc) : prev.resolved;
-        return { ...prev, selectedFindingId, resolved,
-          decorations: buildDecorations(newState.doc, prev.findings, resolved, selectedFindingId) };
+        const tracked = tr.docChanged ? applyLiveTracking(tr, prev.tracked, newState.doc) : prev.tracked;
+        return stateFrom(prev.findings, newState.doc, tracked, selectedFindingId);
       },
     },
     props: {
