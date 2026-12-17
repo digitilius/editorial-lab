@@ -3,7 +3,13 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { fromDocument, getTextEditorExtensions } from "../editor";
-import { FINDING_SELECTION_META, findingDecorationsPluginKey, FindingDecorations, getSelectedFindingId } from "./findingDecorations";
+import {
+  FINDING_SELECTION_META,
+  findingDecorationsPluginKey,
+  FindingDecorations,
+  getFindingLivePresentation,
+  getSelectedFindingId,
+} from "./findingDecorations";
 import { mockFindings, syntheticDocument } from "./mockFindings";
 
 const editors: Editor[] = [];
@@ -12,9 +18,14 @@ const mandatory = bySuffix("101");
 const advisory = bySuffix("102");
 const point = bySuffix("103");
 const multi = bySuffix("104");
+const lost = bySuffix("106");
+
 function createEditor(): Editor {
   const editor = new Editor({
-    extensions: [...getTextEditorExtensions({ uniqueBlockId: false }), FindingDecorations.configure({ findings: mockFindings })],
+    extensions: [
+      ...getTextEditorExtensions({ undoRedo: true, uniqueBlockId: false }),
+      FindingDecorations.configure({ findings: mockFindings }),
+    ],
     content: fromDocument(syntheticDocument),
   });
   editors.push(editor);
@@ -28,6 +39,7 @@ const cls = (deco: Deco) => deco.type.attrs?.class ?? "";
 const decorations = (editor: Editor) =>
   findingDecorationsPluginKey.getState(editor.state)!.decorations.find() as unknown as Deco[];
 const allFor = (editor: Editor, id: string) => decorations(editor).filter((deco) => deco.spec.findingId === id);
+const live = (editor: Editor, id: string) => getFindingLivePresentation(editor.state).get(id);
 function only(editor: Editor, id: string): Deco {
   const hits = allFor(editor, id);
   expect(hits).toHaveLength(1);
@@ -37,6 +49,20 @@ function click(editor: Editor, pos: number, target?: Element): boolean {
   const plugin = findingDecorationsPluginKey.get(editor.state)!;
   const event = { target: target ?? editor.view.dom } as unknown as MouseEvent;
   return plugin.props.handleClick!.call(plugin, editor.view, pos, event) === true;
+}
+function insertText(editor: Editor, pos: number, text: string) {
+  editor.view.dispatch(editor.state.tr.insertText(text, pos));
+}
+function deleteRange(editor: Editor, from: number, to: number) {
+  editor.view.dispatch(editor.state.tr.delete(from, to));
+}
+function deleteBlock(editor: Editor, blockId: string) {
+  let range: { from: number; to: number } | undefined;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.attrs.blockId === blockId && !range) range = { from: pos, to: pos + node.nodeSize };
+  });
+  if (!range) throw new Error(`Missing block ${blockId}`);
+  editor.view.dispatch(editor.state.tr.delete(range.from, range.to));
 }
 afterEach(() => { for (const editor of editors.splice(0)) editor.destroy(); });
 
@@ -49,6 +75,7 @@ describe("finding decorations", () => {
     expect(hit.type.attrs).toEqual({ class: "finding finding--typography finding--mandatory", "data-finding": mandatory.id });
     const unresolved = [bySuffix("106").id, bySuffix("107").id, bySuffix("108").id];
     expect(decorations(editor).some((deco) => unresolved.includes(deco.spec.findingId ?? ""))).toBe(false);
+    expect(live(editor, lost.id)).toBe("valid");
   });
   it("renders point widgets without changing the document and selects them by position or fallback", () => {
     const editor = createEditor();
@@ -101,6 +128,29 @@ describe("finding decorations", () => {
     expect(editor.getJSON()).toEqual(before);
     expect(updates).toBe(0);
   });
+  it("shifts highlights on insert before the quote and keeps boundary inserts outside the range", () => {
+    const editor = createEditor();
+    const before = only(editor, mandatory.id);
+    insertText(editor, 1, "!");
+    expect(only(editor, mandatory.id).from).toBe(before.from + 1);
+    expect(live(editor, mandatory.id)).toBe("valid");
+
+    const atStart = createEditor();
+    insertText(atStart, only(atStart, mandatory.id).from, "?");
+    expect(allFor(atStart, mandatory.id)).toHaveLength(1);
+    expect(live(atStart, mandatory.id)).toBe("valid");
+
+    const atEnd = createEditor();
+    insertText(atEnd, only(atEnd, mandatory.id).to, ".");
+    expect(allFor(atEnd, mandatory.id)).toHaveLength(1);
+    expect(live(atEnd, mandatory.id)).toBe("valid");
+  });
+  it("marks a finding changed when text is inserted inside the quoted range", () => {
+    const editor = createEditor();
+    insertText(editor, 10, "X");
+    expect(allFor(editor, mandatory.id)).toHaveLength(0);
+    expect(live(editor, mandatory.id)).toBe("changed");
+  });
   it("rebuilds decorations from the new document after doc-changing transactions", () => {
     const editor = createEditor();
     editor.commands.selectFinding(multi.id);
@@ -109,5 +159,71 @@ describe("finding decorations", () => {
     const after = allFor(editor, multi.id);
     expect(after.map((deco) => deco.from)).toEqual(before.map((from) => from + 1));
     expect(after.every((deco) => cls(deco).includes("finding--selected"))).toBe(true);
+  });
+  it("invalidates highlights on partial or full quote deletion and block removal", () => {
+    const editor = createEditor();
+    deleteRange(editor, 10, 11);
+    expect(allFor(editor, mandatory.id)).toHaveLength(0);
+    expect(live(editor, mandatory.id)).toBe("changed");
+
+    const editor2 = createEditor();
+    deleteRange(editor2, 8, 17);
+    expect(allFor(editor2, mandatory.id)).toHaveLength(0);
+    expect(live(editor2, mandatory.id)).toBe("changed");
+
+    const editor3 = createEditor();
+    deleteBlock(editor3, "b_para000001");
+    expect(allFor(editor3, mandatory.id)).toHaveLength(0);
+    expect(allFor(editor3, advisory.id)).toHaveLength(0);
+    expect(allFor(editor3, point.id)).toHaveLength(0);
+    expect(live(editor3, mandatory.id)).toBe("changed");
+  });
+  it("restores highlights after undo and invalidates again on redo", () => {
+    const editor = createEditor();
+    insertText(editor, 10, "X");
+    expect(allFor(editor, mandatory.id)).toHaveLength(0);
+    editor.commands.undo();
+    expect(allFor(editor, mandatory.id)).toHaveLength(1);
+    expect(live(editor, mandatory.id)).toBe("valid");
+    editor.commands.redo();
+    expect(allFor(editor, mandatory.id)).toHaveLength(0);
+    expect(live(editor, mandatory.id)).toBe("changed");
+  });
+  it("reports partial live presentation when only some multi-anchor fragments change", () => {
+    const editor = createEditor();
+    insertText(editor, 66, "!");
+    expect(allFor(editor, multi.id)).toHaveLength(2);
+    expect(live(editor, multi.id)).toBe("partial");
+  });
+  it("reports changed when every anchor of a multi-anchor finding is invalidated", () => {
+    const editor = createEditor();
+    const spans = allFor(editor, multi.id).map((deco) => [deco.from, deco.to] as const).sort((a, b) => b[0] - a[0]);
+    for (const [from, to] of spans) deleteRange(editor, from, to);
+    expect(allFor(editor, multi.id)).toHaveLength(0);
+    expect(live(editor, multi.id)).toBe("changed");
+  });
+  it("marks anchors changed after a split (duplicate blockId) and restores them on undo", () => {
+    const editor = createEditor();
+    editor.view.dispatch(editor.state.tr.split(10));
+    expect(allFor(editor, mandatory.id)).toHaveLength(0);
+    expect(live(editor, mandatory.id)).toBe("changed");
+    editor.commands.undo();
+    expect(allFor(editor, mandatory.id)).toHaveLength(1);
+    expect(live(editor, mandatory.id)).toBe("valid");
+  });
+  it("reports partial change when a merge removes one block of a multi-block finding", () => {
+    const editor = createEditor();
+    let outer: { pos: number; size: number } | undefined;
+    let nested: { pos: number; size: number } | undefined;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.attrs.blockId === "b_para000002") outer = { pos, size: node.nodeSize };
+      if (node.attrs.blockId === "b_para000003") nested = { pos, size: node.nodeSize };
+    });
+    editor.view.dispatch(editor.state.tr.delete(outer!.pos + outer!.size - 1, nested!.pos + 1));
+    expect(allFor(editor, multi.id)).toHaveLength(2);
+    expect(live(editor, multi.id)).toBe("partial");
+    editor.commands.undo();
+    expect(allFor(editor, multi.id)).toHaveLength(3);
+    expect(live(editor, multi.id)).toBe("valid");
   });
 });

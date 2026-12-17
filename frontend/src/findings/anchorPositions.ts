@@ -43,7 +43,7 @@ export interface AnchorIndex {
 const schema = getSchema(getTextEditorExtensions());
 const TEXT_BLOCK_TYPES = new Set(["paragraph", "heading", "codeBlock", "figcaption"]);
 
-function inlineText(node: ProseMirrorNode): string {
+export function blockInlineText(node: ProseMirrorNode): string {
   let result = "";
   node.forEach((child) => {
     if (child.isText) result += child.text ?? "";
@@ -73,6 +73,56 @@ function offsetToPosition(node: ProseMirrorNode, offset: number): number | null 
   return offset === textPos ? pmPos : null;
 }
 
+export function positionToOffset(node: ProseMirrorNode, pmPos: number): number | null {
+  let textPos = 0;
+  let currentPm = 0;
+  for (let index = 0; index < node.childCount; index++) {
+    const child = node.child(index);
+    const childStart = currentPm;
+    if (child.isText) {
+      const length = child.text?.length ?? 0;
+      if (pmPos >= childStart && pmPos <= childStart + length) return textPos + (pmPos - childStart);
+      textPos += length;
+    } else if (child.type.name === "hardBreak") {
+      const length = 1;
+      if (pmPos === childStart) return textPos;
+      if (pmPos === childStart + child.nodeSize) return textPos + length;
+      if (pmPos > childStart && pmPos < childStart + child.nodeSize) return null;
+      textPos += length;
+    }
+    currentPm += child.nodeSize;
+  }
+  return pmPos === currentPm ? textPos : null;
+}
+
+export function validateLiveMappedRange(
+  index: AnchorIndex,
+  anchor: Anchor,
+  from: number,
+  to: number,
+  point: boolean,
+): boolean {
+  if (anchor.status === "lost") return false;
+  const candidates = index.blocks.get(anchor.blockId);
+  if (!candidates || candidates.length !== 1) return false;
+  const block = candidates[0]!;
+  if (!TEXT_BLOCK_TYPES.has(block.type)) return false;
+  const contentEnd = block.contentStart + block.node.content.size;
+  if (from < block.contentStart || to > contentEnd) return false;
+  if (point) {
+    if (from !== to) return false;
+  } else if (from >= to) return false;
+
+  const relFrom = from - block.contentStart;
+  const relTo = to - block.contentStart;
+  const start = positionToOffset(block.node, relFrom);
+  const end = positionToOffset(block.node, relTo);
+  if (start === null || end === null) return false;
+  if (point && (anchor.start !== anchor.end || start !== end)) return false;
+  if (!point && start >= end) return false;
+  return block.text.slice(start, end) === anchor.quote;
+}
+
 export function buildAnchorIndex(editorJson: JSONContent): AnchorIndex {
   const doc = schema.nodeFromJSON(editorJson);
   const blocks = new Map<string, AnchorableBlock[]>();
@@ -80,7 +130,7 @@ export function buildAnchorIndex(editorJson: JSONContent): AnchorIndex {
     const blockId = node.attrs.blockId;
     if (typeof blockId !== "string") return;
     const list = blocks.get(blockId) ?? [];
-    list.push({ blockId, type: node.type.name, text: inlineText(node), contentStart: pos + 1, node });
+    list.push({ blockId, type: node.type.name, text: blockInlineText(node), contentStart: pos + 1, node });
     blocks.set(blockId, list);
   });
   return { blocks };

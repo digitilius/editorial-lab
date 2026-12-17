@@ -3,19 +3,29 @@
 
 import { Paper } from "@mantine/core";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import { fromDocument, getTextEditorExtensions } from "../../editor";
 import { MediaImageWithView, MediaUrlContext } from "../../editor/mediaImageView";
-import { FindingDecorations } from "../../findings/findingDecorations";
+import {
+  FindingDecorations,
+  getFindingLivePresentation,
+  type FindingLivePresentation,
+} from "../../findings/findingDecorations";
 import type { Finding } from "../../findings/findingsSource";
 import { syntheticDocument } from "../../findings/mockFindings";
 
-export function FindingsPrototypeEditor({ findings }: { findings: readonly Finding[] }) {
+export function FindingsPrototypeEditor({
+  findings,
+  onLivePresentationChange,
+}: {
+  findings: readonly Finding[];
+  onLivePresentationChange?: (map: ReadonlyMap<string, FindingLivePresentation>) => void;
+}) {
   const content = useMemo(() => fromDocument(syntheticDocument), []);
   const extensions = useMemo(
     () => [
-      ...getTextEditorExtensions({ uniqueBlockId: false }).filter((extension) => extension.name !== "image"),
+      ...getTextEditorExtensions({ undoRedo: true, uniqueBlockId: false }).filter((extension) => extension.name !== "image"),
       MediaImageWithView,
       FindingDecorations.configure({ findings }),
     ],
@@ -25,11 +35,21 @@ export function FindingsPrototypeEditor({ findings }: { findings: readonly Findi
     {
       extensions,
       content,
-      editable: false,
+      editable: true,
       immediatelyRender: true,
     },
     [findings],
   );
+
+  useEffect(() => {
+    if (!editor) return;
+    const notify = () => onLivePresentationChange?.(getFindingLivePresentation(editor.state));
+    notify();
+    editor.on("transaction", notify);
+    return () => {
+      editor.off("transaction", notify);
+    };
+  }, [editor, onLivePresentationChange]);
 
   return (
     <Paper withBorder p="md">
