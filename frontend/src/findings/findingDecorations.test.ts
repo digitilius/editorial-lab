@@ -8,6 +8,7 @@ import {
   findingDecorationsPluginKey,
   FindingDecorations,
   getFindingLivePresentation,
+  getFindingTrackedAnchors,
   getSelectedFindingId,
 } from "./findingDecorations";
 import { mockFindings, syntheticDocument } from "./mockFindings";
@@ -67,6 +68,13 @@ function deleteBlock(editor: Editor, blockId: string) {
 afterEach(() => { for (const editor of editors.splice(0)) editor.destroy(); });
 
 describe("finding decorations", () => {
+  it("exposes tracked anchors from plugin state", () => {
+    const editor = createEditor();
+    const tracked = getFindingTrackedAnchors(editor.state);
+    expect(tracked.length).toBeGreaterThan(0);
+    expect(tracked.every((row) => typeof row.findingId === "string")).toBe(true);
+  });
+
   it("decorates resolved inline anchors and skips unresolved ones", () => {
     const editor = createEditor();
     expect(decorations(editor)).toHaveLength(7);
