@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@Import(SpringdocContractAlignmentConfiguration.class)
 @ExtendWith(AuthenticatedAsAdmin.class)
 class SpringdocOpenApiContractTest {
 
@@ -90,9 +92,12 @@ class SpringdocOpenApiContractTest {
         HttpResponse<String> response = client.get("/v3/api-docs", token);
         assertThat(response.statusCode()).isEqualTo(200);
 
-        Path output = Path.of("build/openapi/springdoc.json");
-        Files.createDirectories(output.getParent());
+        Path outputDir = Path.of("build/openapi");
+        Path output = outputDir.resolve("springdoc.json");
+        Files.createDirectories(outputDir);
         Files.writeString(output, response.body());
+        Path documentSchema = Path.of("../api/document.schema.json");
+        Files.copy(documentSchema, outputDir.resolve("document.schema.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         assertThat(Files.size(output)).isPositive();
     }
 
