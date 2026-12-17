@@ -27,10 +27,12 @@ export type FindingsPresentationSnapshot = {
 
 export function FindingsPrototypeEditor({
   findings,
+  editable = true,
   onPresentationChange,
   onEditorReady,
 }: {
   findings: readonly Finding[];
+  editable?: boolean;
   onPresentationChange?: (snapshot: FindingsPresentationSnapshot) => void;
   onEditorReady?: (editor: Editor | null) => void;
 }) {
@@ -47,11 +49,15 @@ export function FindingsPrototypeEditor({
     {
       extensions,
       content,
-      editable: true,
+      editable,
       immediatelyRender: true,
     },
     [findings],
   );
+
+  useEffect(() => {
+    editor?.setEditable(editable);
+  }, [editor, editable]);
 
   useEffect(() => {
     onEditorReady?.(editor ?? null);

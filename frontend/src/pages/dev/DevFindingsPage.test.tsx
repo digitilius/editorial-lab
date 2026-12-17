@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { Editor } from "@tiptap/core";
-import { MantineProvider } from "@mantine/core";
+import { MantineProvider, Switch } from "@mantine/core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -192,6 +192,82 @@ describe("DevFindingsPage", () => {
       ]);
       expect(document.querySelectorAll('[data-finding="00000000-0000-4000-8000-000000000104"]').length).toBe(3);
     });
+  });
+
+  it("toggles edit mode on the page and keeps card selection in read-only", async () => {
+    const scrollSpy = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    try {
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Nested target")).toBeInTheDocument());
+      const proseMirror = document.querySelector(".ProseMirror");
+      expect(proseMirror).toBeTruthy();
+
+      const editSwitch = screen.getByLabelText("Режим правок");
+      expect(editSwitch).toBeChecked();
+      await waitFor(() => expect(proseMirror).toHaveAttribute("contenteditable", "true"));
+
+      fireEvent.click(editSwitch);
+      expect(editSwitch).not.toBeChecked();
+      await waitFor(() => expect(proseMirror).toHaveAttribute("contenteditable", "false"));
+
+      const advisory = mockFindings.find((finding) => finding.id.endsWith("102"))!;
+      await waitFor(() => expect(screen.getByTestId("finding-card-102")).toHaveAttribute("role", "button"));
+      fireEvent.click(screen.getByTestId("finding-card-102"));
+      await waitFor(() => {
+        expect(document.querySelector(`[data-finding="${advisory.id}"].finding--selected`)).toBeTruthy();
+      });
+
+      fireEvent.click(editSwitch);
+      expect(editSwitch).toBeChecked();
+      await waitFor(() => expect(proseMirror).toHaveAttribute("contenteditable", "true"));
+    } finally {
+      scrollSpy.mockRestore();
+    }
+  });
+
+  it("keeps edited document text when edit mode is toggled off and on", async () => {
+    let editor: Editor | null = null;
+    const findings = filterPrototypeFindings(mockFindings, false);
+
+    function EditModeHarness() {
+      const [editable, setEditable] = useState(true);
+      return (
+        <>
+          <Switch
+            label="Режим правок"
+            checked={editable}
+            onChange={(event) => setEditable(event.currentTarget.checked)}
+          />
+          <FindingsPrototypeEditor
+            findings={findings}
+            editable={editable}
+            onEditorReady={(instance) => {
+              editor = instance;
+            }}
+          />
+        </>
+      );
+    }
+
+    render(
+      <MantineProvider>
+        <EditModeHarness />
+      </MantineProvider>,
+    );
+    await waitFor(() => expect(screen.getByText("Nested target")).toBeInTheDocument());
+    await waitFor(() => expect(editor).not.toBeNull());
+
+    editor!.commands.insertContent("dev-edit-marker");
+    expect(editor!.getText()).toContain("dev-edit-marker");
+
+    const editSwitch = screen.getByLabelText("Режим правок");
+    fireEvent.click(editSwitch);
+    await waitFor(() => expect(document.querySelector(".ProseMirror")).toHaveAttribute("contenteditable", "false"));
+    expect(editor!.getText()).toContain("dev-edit-marker");
+
+    fireEvent.click(editSwitch);
+    await waitFor(() => expect(document.querySelector(".ProseMirror")).toHaveAttribute("contenteditable", "true"));
+    expect(editor!.getText()).toContain("dev-edit-marker");
   });
 
   it("syncs highlight selection to the margin card and card activation to the editor highlight", async () => {
