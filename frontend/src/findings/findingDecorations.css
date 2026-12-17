@@ -1,0 +1,13 @@
+/* Copyright 2026 Stanislav Makarov and contributors */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+.finding { border-radius: 2px; }
+.finding--advisory { background-color: rgba(255, 193, 7, 0.3); }
+.finding--mandatory { background-color: rgba(244, 67, 54, 0.3); }
+.finding--selected { outline: 2px solid #1976d2; outline-offset: 1px; }
+.finding--point {
+  display: inline-block; width: 0.65em; height: 0.65em; margin: 0 0.15em;
+  border-radius: 50%; vertical-align: middle; cursor: pointer;
+}
+.finding--point.finding--advisory { border: 1px solid #f9a825; }
+.finding--point.finding--mandatory { border: 1px solid #c62828; }
