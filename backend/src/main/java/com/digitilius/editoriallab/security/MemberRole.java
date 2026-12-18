@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
@@ -78,6 +79,9 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = WorkAction.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = WorkAction.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = CheckRun.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();

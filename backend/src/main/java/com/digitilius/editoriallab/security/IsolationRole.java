@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
@@ -114,6 +115,11 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void workActionRead();
 
+    @JpqlRowLevelPolicy(entityClass = CheckRun.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void checkRunRead();
+
     @JpqlRowLevelPolicy(entityClass = Event.class,
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
@@ -183,6 +189,13 @@ public interface IsolationRole {
     default RowLevelBiPredicate<TextVersion, ApplicationContext> textVersionWrite() {
         return (version, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(version.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = CheckRun.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<CheckRun, ApplicationContext> checkRunWrite() {
+        return (run, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(run.getOffice());
     }
 
     @PredicateRowLevelPolicy(entityClass = Media.class,
