@@ -90,7 +90,8 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
-    @EntityPolicy(entityClass = Finding.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
+    @EntityPolicy(entityClass = Finding.class,
+            actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE})
     @EntityAttributePolicy(entityClass = Finding.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = Finding.class, attributes = "*",
@@ -103,9 +104,12 @@ public interface MemberRole {
     @EntityPolicy(entityClass = Source.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = Source.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
-    @EntityPolicy(entityClass = Discussion.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = Discussion.class,
+            actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityAttributePolicy(entityClass = Discussion.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = Discussion.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = EditorialMemory.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = EditorialMemory.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)

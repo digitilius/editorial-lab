@@ -3,10 +3,13 @@
 
 package com.digitilius.editoriallab.api;
 
+import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Finding;
 import com.digitilius.editoriallab.entity.FindingSeverity;
 import com.digitilius.editoriallab.entity.FindingStatus;
 import com.digitilius.editoriallab.entity.FindingType;
+import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.test_support.OpenApiResponseValidator;
 import org.junit.jupiter.api.Test;
@@ -212,21 +215,77 @@ class FindingDecisionsApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     @Test
-    void unimplementedFindingEndpointsStillReturn501() throws Exception {
-        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
-        UUID articleId = createArticleViaApi(token, "Stubs");
+    void acceptEmitsFindingDecidedEvent() throws Exception {
+        String token = client.obtainAccessToken(editorUser.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Event accept");
         TextVersion v1 = commitExampleDocument(token, articleId);
         Finding finding = seedFindingWithAnchor(v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE,
                 FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        Membership editorMembership = memberships.stream()
+                .filter(m -> m.getUser().getId().equals(editorUser.getId()))
+                .findFirst()
+                .orElseThrow();
 
-        HttpResponse<String> create = client.postJson(
-                "/api/v1" + findingsPath(articleId), token, "{\"type\":\"comment\",\"title\":\"x\"}");
-        assertThat(create.statusCode()).isEqualTo(501);
-        OpenApiResponseValidator.assertValidPost(findingsPath(articleId), create);
+        HttpResponse<String> response = client.postJson("/api/v1" + decisionPath(finding.getId()), token,
+                "{\"decision\":\"accept\"}");
+        assertThat(response.statusCode()).isEqualTo(200);
 
-        HttpResponse<String> list = client.get("/api/v1/findings/" + finding.getId() + "/discussion", token);
-        assertThat(list.statusCode()).isEqualTo(501);
-        OpenApiResponseValidator.assertValidGet("/findings/" + finding.getId() + "/discussion", list);
+        Event event = singleFindingDecidedEvent(articleId, finding.getId());
+        assertThat(event.getActor().getId()).isEqualTo(editorMembership.getId());
+        assertThat(event.getPayload()).contains("\"decision\":\"accept\"");
+        assertThat(event.getPayload()).contains("\"status\":\"accepted\"");
+    }
+
+    @Test
+    void rejectAndWithdrawEachEmitFindingDecidedEvent() throws Exception {
+        String token = client.obtainAccessToken(editorUser.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Event reject withdraw");
+        TextVersion v1 = commitExampleDocument(token, articleId);
+        Finding toReject = seedFindingWithAnchor(v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE,
+                FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        Finding toWithdraw = seedFindingWithAnchor(v1, PARAGRAPH_ID, "3.7", FindingType.FACT,
+                FindingSeverity.MANDATORY, FindingStatus.OPEN);
+
+        assertThat(client.postJson("/api/v1" + decisionPath(toReject.getId()), token,
+                "{\"decision\":\"reject\"}").statusCode()).isEqualTo(200);
+        assertThat(singleFindingDecidedEvent(articleId, toReject.getId()).getPayload())
+                .contains("\"decision\":\"reject\"");
+
+        assertThat(client.postJson("/api/v1" + decisionPath(toWithdraw.getId()), token,
+                "{\"decision\":\"withdraw\"}").statusCode()).isEqualTo(200);
+        assertThat(singleFindingDecidedEvent(articleId, toWithdraw.getId()).getPayload())
+                .contains("\"decision\":\"withdraw\"");
+    }
+
+    @Test
+    void batchAcceptEmitsOneEventPerDistinctFinding() throws Exception {
+        String token = client.obtainAccessToken(editorUser.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Event batch");
+        TextVersion v1 = commitExampleDocument(token, articleId);
+        Finding first = seedFindingWithAnchor(v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE,
+                FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        Finding second = seedFindingWithAnchor(v1, PARAGRAPH_ID, "3.7", FindingType.FACT,
+                FindingSeverity.MANDATORY, FindingStatus.OPEN);
+
+        assertThat(client.postJson("/api/v1/findings/decisions", token, """
+                {"findingIds":["%s","%s","%s"],"decision":{"decision":"accept"}}
+                """.formatted(first.getId(), second.getId(), first.getId())).statusCode()).isEqualTo(200);
+
+        assertThat(countFindingDecidedEvents(articleId, first.getId())).isEqualTo(1);
+        assertThat(countFindingDecidedEvents(articleId, second.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void failedDecisionWritesNoFindingDecidedEvent() throws Exception {
+        String token = client.obtainAccessToken(editorUser.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Event none");
+        TextVersion v1 = commitExampleDocument(token, articleId);
+        Finding closed = seedFindingWithAnchor(v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE,
+                FindingSeverity.ADVISORY, FindingStatus.ACCEPTED);
+
+        assertThat(client.postJson("/api/v1" + decisionPath(closed.getId()), token,
+                "{\"decision\":\"reject\"}").statusCode()).isEqualTo(409);
+        assertThat(countFindingDecidedEvents(articleId, closed.getId())).isZero();
     }
 
     private Finding seedStyledFindingWithFingerprint(TextVersion version, String fingerprint) {
@@ -242,5 +301,30 @@ class FindingDecisionsApiIntegrationTest extends FindingsApiIntegrationTest {
 
     private static String memoryListPath(UUID officeId) {
         return "/offices/" + officeId + "/memory";
+    }
+
+    private Event singleFindingDecidedEvent(UUID articleId, UUID findingId) {
+        long count = countFindingDecidedEvents(articleId, findingId);
+        assertThat(count).isEqualTo(1);
+        return dataManager.load(Event.class)
+                .query("select e from editlab_Event e where e.article.id = :articleId "
+                        + "and e.type = :type and e.targetId = :findingId")
+                .parameter("articleId", articleId)
+                .parameter("type", EventType.FINDING_DECIDED.getId())
+                .parameter("findingId", findingId)
+                .fetchPlan(fetch -> fetch.addFetchPlan(io.jmix.core.FetchPlan.BASE).add("actor"))
+                .one();
+    }
+
+    private long countFindingDecidedEvents(UUID articleId, UUID findingId) {
+        Long count = dataManager.loadValue(
+                        "select count(e) from editlab_Event e where e.article.id = :articleId "
+                                + "and e.type = :type and e.targetId = :findingId",
+                        Long.class)
+                .parameter("articleId", articleId)
+                .parameter("type", EventType.FINDING_DECIDED.getId())
+                .parameter("findingId", findingId)
+                .one();
+        return count == null ? 0 : count;
     }
 }

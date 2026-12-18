@@ -3,7 +3,6 @@
 
 package com.digitilius.editoriallab.api.controller;
 
-import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
 import com.digitilius.editoriallab.api.generated.api.FindingsApi;
 import com.digitilius.editoriallab.api.generated.model.DecideFindingsBatchRequest;
 import com.digitilius.editoriallab.api.generated.model.Discussion;
@@ -15,6 +14,7 @@ import com.digitilius.editoriallab.api.generated.model.FindingStatus;
 import com.digitilius.editoriallab.api.generated.model.FindingType;
 import com.digitilius.editoriallab.api.generated.model.PostDiscussionRequest;
 import com.digitilius.editoriallab.api.service.FindingsApiService;
+import com.digitilius.editoriallab.api.service.ManualFindingsApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,10 +27,15 @@ public class FindingsController implements FindingsApi {
 
     private final CurrentUserService currentUserService;
     private final FindingsApiService findingsApiService;
+    private final ManualFindingsApiService manualFindingsApiService;
 
-    public FindingsController(CurrentUserService currentUserService, FindingsApiService findingsApiService) {
+    public FindingsController(
+            CurrentUserService currentUserService,
+            FindingsApiService findingsApiService,
+            ManualFindingsApiService manualFindingsApiService) {
         this.currentUserService = currentUserService;
         this.findingsApiService = findingsApiService;
+        this.manualFindingsApiService = manualFindingsApiService;
     }
 
     @Override
@@ -46,7 +51,8 @@ public class FindingsController implements FindingsApi {
 
     @Override
     public Finding createFinding(UUID id, FindingCreate findingCreate) {
-        throw new OperationNotImplementedException("createFinding");
+        UUID userId = currentUserService.requireUserId();
+        return manualFindingsApiService.createFinding(userId, id, findingCreate);
     }
 
     @Override
@@ -63,11 +69,13 @@ public class FindingsController implements FindingsApi {
 
     @Override
     public List<Discussion> listDiscussion(UUID id) {
-        throw new OperationNotImplementedException("listDiscussion");
+        UUID userId = currentUserService.requireUserId();
+        return manualFindingsApiService.listDiscussion(userId, id);
     }
 
     @Override
     public Discussion postDiscussion(UUID id, PostDiscussionRequest postDiscussionRequest) {
-        throw new OperationNotImplementedException("postDiscussion");
+        UUID userId = currentUserService.requireUserId();
+        return manualFindingsApiService.postDiscussion(userId, id, postDiscussionRequest);
     }
 }

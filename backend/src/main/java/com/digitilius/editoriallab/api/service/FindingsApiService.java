@@ -19,6 +19,7 @@ import com.digitilius.editoriallab.document.DocumentTextIndex;
 import com.digitilius.editoriallab.document.IntRange;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.CheckType;
+import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MemoryDecision;
@@ -27,6 +28,7 @@ import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticleService;
+import com.digitilius.editoriallab.service.EventLog;
 import com.digitilius.editoriallab.service.FindingConflictException;
 import com.digitilius.editoriallab.service.FindingNotFoundException;
 import com.digitilius.editoriallab.service.MembershipService;
@@ -63,6 +65,7 @@ public class FindingsApiService {
     private final CheckInputService checkInputService;
     private final OfficeAccessService officeAccessService;
     private final MembershipService membershipService;
+    private final EventLog eventLog;
     private final FetchPlan findingFetchPlan;
     private final FetchPlan anchorFetchPlan;
 
@@ -74,6 +77,7 @@ public class FindingsApiService {
             CheckInputService checkInputService,
             OfficeAccessService officeAccessService,
             MembershipService membershipService,
+            EventLog eventLog,
             FetchPlans fetchPlans) {
         this.articleService = articleService;
         this.versionService = versionService;
@@ -82,6 +86,7 @@ public class FindingsApiService {
         this.checkInputService = checkInputService;
         this.officeAccessService = officeAccessService;
         this.membershipService = membershipService;
+        this.eventLog = eventLog;
         this.findingFetchPlan = fetchPlans.builder(com.digitilius.editoriallab.entity.Finding.class)
                 .addFetchPlan(FetchPlan.BASE)
                 .add("article", article -> article
@@ -177,7 +182,7 @@ public class FindingsApiService {
 
     @Transactional
     public Finding decideFinding(UUID userId, UUID findingId, FindingDecision decisionBody) {
-        com.digitilius.editoriallab.entity.Finding finding = loadFinding(findingId);
+        com.digitilius.editoriallab.entity.Finding finding = loadFindingEntity(findingId);
         officeAccessService.requireActiveMembership(userId, finding.getOffice().getId());
         validateRememberRules(userId, List.of(finding), decisionBody);
         ensureOpen(finding);
@@ -190,7 +195,8 @@ public class FindingsApiService {
             writeMemoryIfNeeded(finding, membership);
         }
         dataManager.save(finding);
-        return toFindingResponse(reloadFinding(finding.getId()));
+        appendFindingDecidedEvent(finding, decisionBody, membership);
+        return toFindingResponse(reloadFindingEntity(finding.getId()));
     }
 
     @Transactional
@@ -228,12 +234,13 @@ public class FindingsApiService {
                 writeMemoryIfNeeded(finding, membership);
             }
             dataManager.save(finding);
-            responses.put(id, toFindingResponse(reloadFinding(finding.getId())));
+            appendFindingDecidedEvent(finding, decisionBody, membership);
+            responses.put(id, toFindingResponse(reloadFindingEntity(finding.getId())));
         }
         return requestedIds.stream().map(responses::get).toList();
     }
 
-    private com.digitilius.editoriallab.entity.Finding loadFinding(UUID findingId) {
+    com.digitilius.editoriallab.entity.Finding loadFindingEntity(UUID findingId) {
         return dataManager.load(com.digitilius.editoriallab.entity.Finding.class)
                 .id(findingId)
                 .fetchPlan(findingFetchPlan)
@@ -241,7 +248,7 @@ public class FindingsApiService {
                 .orElseThrow(() -> new FindingNotFoundException(findingId));
     }
 
-    private com.digitilius.editoriallab.entity.Finding reloadFinding(UUID findingId) {
+    com.digitilius.editoriallab.entity.Finding reloadFindingEntity(UUID findingId) {
         return dataManager.load(com.digitilius.editoriallab.entity.Finding.class)
                 .id(findingId)
                 .fetchPlan(findingFetchPlan)
@@ -265,7 +272,7 @@ public class FindingsApiService {
         return byId;
     }
 
-    private Finding toFindingResponse(com.digitilius.editoriallab.entity.Finding finding) {
+    Finding toFindingResponse(com.digitilius.editoriallab.entity.Finding finding) {
         Article article = finding.getArticle();
         TextVersion currentVersion = article == null ? null : article.getCurrentVersion();
         UUID findingId = finding.getId();
@@ -284,6 +291,27 @@ public class FindingsApiService {
                 finding,
                 sortedAnchors,
                 sources.getOrDefault(findingId, List.of()));
+    }
+
+    private void appendFindingDecidedEvent(
+            com.digitilius.editoriallab.entity.Finding finding,
+            FindingDecision decisionBody,
+            Membership membership) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("findingId", finding.getId().toString());
+        payload.put("decision", decisionBody.getDecision().getValue());
+        payload.put(
+                "status",
+                FindingApiMapper.toApiFindingStatus(finding.getStatus()).getValue());
+        payload.put("remember", Boolean.TRUE.equals(decisionBody.getRemember()));
+        eventLog.append(
+                EventType.FINDING_DECIDED,
+                finding.getOffice(),
+                finding.getArticle(),
+                membership,
+                "Finding",
+                finding.getId(),
+                payload);
     }
 
     private void applyDecision(
