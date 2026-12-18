@@ -1,0 +1,33 @@
+// Copyright 2026 Stanislav Makarov and contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package com.digitilius.editoriallab.entity;
+
+import io.jmix.core.metamodel.datatype.EnumClass;
+import org.springframework.lang.Nullable;
+
+public enum MemoryScope implements EnumClass<String> {
+
+    OFFICE("office"),
+    ARTICLE("article");
+
+    private final String id;
+
+    MemoryScope(String id) {
+        this.id = id;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    @Nullable
+    public static MemoryScope fromId(String id) {
+        for (MemoryScope at : MemoryScope.values()) {
+            if (at.getId().equals(id)) {
+                return at;
+            }
+        }
+        return null;
+    }
+}

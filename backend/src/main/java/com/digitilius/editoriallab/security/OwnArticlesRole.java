@@ -10,6 +10,8 @@ import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.Discussion;
+import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.TextVersion;
 import io.jmix.security.model.RowLevelBiPredicate;
@@ -100,6 +102,26 @@ public interface OwnArticlesRole {
                     + "and own_assignee_m.user.id = :current_user_id "
                     + "and own_assignee_m.active = true)))";
 
+    String MEMORY_ARTICLE_SCOPE_READ =
+            "exists (select 1 from editlab_Finding own_f join own_f.article own_art "
+                    + "where own_f = {E}.sourceFinding "
+                    + "and (exists (select 1 from editlab_Membership own_editor_m "
+                    + "where own_editor_m.office = own_art.office "
+                    + "and own_editor_m.user.id = :current_user_id "
+                    + "and own_editor_m.active = true "
+                    + "and own_editor_m.role = 'editor') "
+                    + "or exists (select 1 from editlab_Membership own_author_m "
+                    + "where own_author_m = own_art.author "
+                    + "and own_author_m.user.id = :current_user_id "
+                    + "and own_author_m.active = true) "
+                    + "or exists (select 1 from editlab_Membership own_assignee_m "
+                    + "where own_assignee_m = own_art.currentAssignee "
+                    + "and own_assignee_m.user.id = :current_user_id "
+                    + "and own_assignee_m.active = true)))";
+
+    String MEMORY_READ_WHERE =
+            "({E}.scope = 'office' or ({E}.scope = 'article' and " + MEMORY_ARTICLE_SCOPE_READ + "))";
+
     @JpqlRowLevelPolicy(entityClass = Article.class, where = ARTICLE_READ_WHERE)
     void articleRead();
 
@@ -140,6 +162,12 @@ public interface OwnArticlesRole {
 
     @JpqlRowLevelPolicy(entityClass = Source.class, where = FINDING_CHILD_READ_WHERE)
     void sourceRead();
+
+    @JpqlRowLevelPolicy(entityClass = Discussion.class, where = TEXT_VERSION_READ_WHERE)
+    void discussionRead();
+
+    @JpqlRowLevelPolicy(entityClass = EditorialMemory.class, where = MEMORY_READ_WHERE)
+    void editorialMemoryRead();
 
     /** Images follow the visibility of their article, like text versions. */
     @JpqlRowLevelPolicy(entityClass = Media.class, where = TEXT_VERSION_READ_WHERE)

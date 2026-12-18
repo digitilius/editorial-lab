@@ -14,6 +14,8 @@ import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.Discussion;
+import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
@@ -94,6 +96,12 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = Source.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = Source.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Discussion.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = Discussion.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = EditorialMemory.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = EditorialMemory.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();
