@@ -34,4 +34,12 @@ public enum FindingStatus implements EnumClass<Integer> {
         }
         return null;
     }
+
+    public boolean isOpen() {
+        return this == OPEN || this == IN_PROGRESS;
+    }
+
+    public boolean isResolved() {
+        return this == ACCEPTED || this == REJECTED || this == WITHDRAWN;
+    }
 }

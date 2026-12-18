@@ -62,6 +62,32 @@ public final class AnchorResolver {
      * Exact {@code indexOf} of {@code quote} in the block text. When multiple matches exist, the first
      * occurrence is used.
      */
+    public static String contextPrefix(String text, int start) {
+        return text.substring(Math.max(0, start - CONTEXT_MAX_LEN), start);
+    }
+
+    public static String contextSuffix(String text, int end) {
+        int len = text.length();
+        return text.substring(end, Math.min(len, end + CONTEXT_MAX_LEN));
+    }
+
+    public static java.util.List<Integer> findAllOccurrences(String text, String needle) {
+        if (needle == null || needle.isEmpty()) {
+            return java.util.List.of();
+        }
+        java.util.List<Integer> hits = new java.util.ArrayList<>();
+        int from = 0;
+        while (from <= text.length() - needle.length()) {
+            int idx = text.indexOf(needle, from);
+            if (idx < 0) {
+                break;
+            }
+            hits.add(idx);
+            from = idx + 1;
+        }
+        return hits;
+    }
+
     public static Optional<ResolvedAnchor> resolveByQuoteExact(
             AnchorDraft.ByQuote draft, Map<String, TextBlock> blocksById) {
         String blockId = draft.blockId();
