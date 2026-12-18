@@ -3,12 +3,20 @@
 
 import { Alert, Paper, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import type { JSONContent } from "@tiptap/core";
+import type { Editor, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { apiClient } from "../api/client";
 import { unwrap } from "../api/problem";
+import {
+  FindingDecorations,
+  getFindingLivePresentation,
+  getFindingTrackedAnchors,
+  getSelectedFindingId,
+  type FindingsPresentationSnapshot,
+} from "../findings/findingDecorations";
+import type { Finding } from "../findings/findingsSource";
 import {
   DocumentMappingError,
   fromDocument,
@@ -20,19 +28,26 @@ import { EditorToolbar } from "./EditorToolbar";
 import { MediaImageWithView, MediaUrlContext } from "./mediaImageView";
 
 const MEDIA_REFRESH_INTERVAL_MS = 30_000;
+const EMPTY_FINDINGS: readonly Finding[] = [];
 
 function SupportedArticleEditor({
   articleId,
   content,
   editable,
+  findings,
   onChange,
   onMappingError,
+  onPresentationChange,
+  onEditorReady,
 }: {
   articleId: string;
   content: JSONContent;
   editable: boolean;
+  findings: readonly Finding[];
   onChange?: (doc: DocumentJson) => void;
   onMappingError?: (error: DocumentMappingError) => void;
+  onPresentationChange?: (snapshot: FindingsPresentationSnapshot) => void;
+  onEditorReady?: (editor: Editor | null) => void;
 }) {
   const extensions = useMemo(
     () => [
@@ -40,6 +55,7 @@ function SupportedArticleEditor({
         (extension) => extension.name !== "image",
       ),
       MediaImageWithView,
+      FindingDecorations.configure({ findings: [] }),
     ],
     [],
   );
@@ -78,6 +94,30 @@ function SupportedArticleEditor({
   }, [editor, editable]);
 
   useEffect(() => {
+    editor?.commands.setFindings(findings);
+  }, [editor, findings]);
+
+  useEffect(() => {
+    onEditorReady?.(editor ?? null);
+    return () => onEditorReady?.(null);
+  }, [editor, onEditorReady]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const notify = () =>
+      onPresentationChange?.({
+        livePresentation: getFindingLivePresentation(editor.state),
+        tracked: getFindingTrackedAnchors(editor.state),
+        selectedFindingId: getSelectedFindingId(editor.state),
+      });
+    notify();
+    editor.on("transaction", notify);
+    return () => {
+      editor.off("transaction", notify);
+    };
+  }, [editor, onPresentationChange]);
+
+  useEffect(() => {
     if (!editor || !editable) return;
     const handleUpdate = () => {
       try {
@@ -114,14 +154,20 @@ export function ArticleEditor({
   articleId,
   doc,
   editable,
+  findings = EMPTY_FINDINGS,
   onChange,
   onMappingError,
+  onPresentationChange,
+  onEditorReady,
 }: {
   articleId: string;
   doc: unknown;
   editable: boolean;
+  findings?: readonly Finding[];
   onChange?: (doc: DocumentJson) => void;
   onMappingError?: (error: DocumentMappingError) => void;
+  onPresentationChange?: (snapshot: FindingsPresentationSnapshot) => void;
+  onEditorReady?: (editor: Editor | null) => void;
 }) {
   const mapping = useMemo(() => {
     try {
@@ -155,8 +201,11 @@ export function ArticleEditor({
       articleId={articleId}
       content={mapping.content}
       editable={editable}
+      findings={findings}
       onChange={onChange}
       onMappingError={onMappingError}
+      onPresentationChange={onPresentationChange}
+      onEditorReady={onEditorReady}
     />
   );
 }

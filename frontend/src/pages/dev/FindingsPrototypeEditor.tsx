@@ -13,17 +13,12 @@ import {
   getFindingLivePresentation,
   getFindingTrackedAnchors,
   getSelectedFindingId,
-  type FindingLivePresentation,
+  type FindingsPresentationSnapshot,
 } from "../../findings/findingDecorations";
 import type { Finding } from "../../findings/findingsSource";
-import type { TrackedAnchor } from "../../findings/liveAnchorTracking";
 import { syntheticDocument } from "../../findings/mockFindings";
 
-export type FindingsPresentationSnapshot = {
-  livePresentation: ReadonlyMap<string, FindingLivePresentation>;
-  tracked: TrackedAnchor[];
-  selectedFindingId: string | null;
-};
+export type { FindingsPresentationSnapshot };
 
 export function FindingsPrototypeEditor({
   findings,
@@ -39,25 +34,28 @@ export function FindingsPrototypeEditor({
   const content = useMemo(() => fromDocument(syntheticDocument), []);
   const extensions = useMemo(
     () => [
-      ...getTextEditorExtensions({ undoRedo: true, uniqueBlockId: false }).filter((extension) => extension.name !== "image"),
+      ...getTextEditorExtensions({ undoRedo: true, uniqueBlockId: false }).filter(
+        (extension) => extension.name !== "image",
+      ),
       MediaImageWithView,
-      FindingDecorations.configure({ findings }),
+      FindingDecorations.configure({ findings: [] }),
     ],
-    [findings],
+    [],
   );
-  const editor = useEditor(
-    {
-      extensions,
-      content,
-      editable,
-      immediatelyRender: true,
-    },
-    [findings],
-  );
+  const editor = useEditor({
+    extensions,
+    content,
+    editable,
+    immediatelyRender: true,
+  });
 
   useEffect(() => {
     editor?.setEditable(editable);
   }, [editor, editable]);
+
+  useEffect(() => {
+    editor?.commands.setFindings(findings);
+  }, [editor, findings]);
 
   useEffect(() => {
     onEditorReady?.(editor ?? null);

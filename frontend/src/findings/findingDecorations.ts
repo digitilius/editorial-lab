@@ -28,6 +28,13 @@ export interface FindingDecorationsState {
 export interface FindingDecorationsOptions { findings: readonly Finding[]; }
 
 export const FINDING_SELECTION_META = "findingDecorations.selection";
+export const FINDING_SET_FINDINGS_META = "findingDecorations.findings";
+
+export type FindingsPresentationSnapshot = {
+  livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+  tracked: TrackedAnchor[];
+  selectedFindingId: string | null;
+};
 export const findingDecorationsPluginKey = new PluginKey<FindingDecorationsState>("findingDecorations");
 export function getSelectedFindingId(state: EditorState): string | null {
   return findingDecorationsPluginKey.getState(state)?.selectedFindingId ?? null;
@@ -40,7 +47,10 @@ export function getFindingTrackedAnchors(state: EditorState): TrackedAnchor[] {
 }
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
-    findingDecorations: { selectFinding: (findingId: string | null) => ReturnType };
+    findingDecorations: {
+      selectFinding: (findingId: string | null) => ReturnType;
+      setFindings: (findings: readonly Finding[]) => ReturnType;
+    };
   }
 }
 
@@ -111,11 +121,37 @@ function createPlugin(findings: readonly Finding[]): Plugin<FindingDecorationsSt
         return stateFrom(findings, state.doc, seedTrackedAnchors(findings, state.doc), null);
       },
       apply(tr, prev, _oldState, newState) {
-        const meta = tr.getMeta(FINDING_SELECTION_META) as string | null | undefined;
-        if (meta === undefined && !tr.docChanged) return prev;
-        const selectedFindingId = meta === undefined ? prev.selectedFindingId : meta;
-        const tracked = tr.docChanged ? applyLiveTracking(tr, prev.tracked, newState.doc) : prev.tracked;
-        return stateFrom(prev.findings, newState.doc, tracked, selectedFindingId);
+        const findingsMeta = tr.getMeta(FINDING_SET_FINDINGS_META) as readonly Finding[] | undefined;
+        const selectionMeta = tr.getMeta(FINDING_SELECTION_META) as string | null | undefined;
+        if (findingsMeta === undefined && selectionMeta === undefined && !tr.docChanged) {
+          return prev;
+        }
+
+        let findings: readonly Finding[];
+        let tracked: TrackedAnchor[];
+        let selectedFindingId: string | null;
+
+        if (findingsMeta !== undefined) {
+          findings = findingsMeta;
+          tracked = seedTrackedAnchors(findings, newState.doc);
+          if (selectionMeta !== undefined) {
+            selectedFindingId = selectionMeta;
+          } else {
+            selectedFindingId =
+              prev.selectedFindingId !== null &&
+              findings.some((finding) => finding.id === prev.selectedFindingId)
+                ? prev.selectedFindingId
+                : null;
+          }
+        } else {
+          findings = prev.findings;
+          tracked = tr.docChanged
+            ? applyLiveTracking(tr, prev.tracked, newState.doc)
+            : prev.tracked;
+          selectedFindingId = selectionMeta === undefined ? prev.selectedFindingId : selectionMeta;
+        }
+
+        return stateFrom(findings, newState.doc, tracked, selectedFindingId);
       },
     },
     props: {
@@ -137,6 +173,12 @@ export const FindingDecorations = Extension.create<FindingDecorationsOptions>({
     return {
       selectFinding: (findingId) => ({ tr, dispatch }) => {
         if (dispatch) tr.setMeta(FINDING_SELECTION_META, findingId).setMeta("addToHistory", false);
+        return true;
+      },
+      setFindings: (findings) => ({ tr, dispatch }) => {
+        if (dispatch) {
+          tr.setMeta(FINDING_SET_FINDINGS_META, findings).setMeta("addToHistory", false);
+        }
         return true;
       },
     };

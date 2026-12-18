@@ -83,6 +83,34 @@ function panelResponse(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const findingsPath = `/api/v1/articles/${articleId}/findings`;
+
+function sampleFinding(
+  overrides: Partial<components["schemas"]["Finding"]> & Pick<components["schemas"]["Finding"], "id" | "title">,
+): components["schemas"]["Finding"] {
+  const text = "Первый абзац черновика";
+  return {
+    type: "typography",
+    severity: "mandatory",
+    status: "open",
+    explanation: "Тестовое замечание",
+    autoFix: false,
+    anchors: [
+      {
+        versionId: "00000000-0000-4000-8000-0000000000a2",
+        blockId: "b_aaaaaaaa01",
+        start: 7,
+        end: 13,
+        quote: text.slice(7, 13),
+        prefix: text.slice(0, 7),
+        suffix: text.slice(13),
+        status: "exact",
+      },
+    ],
+    ...overrides,
+  };
+}
+
 function stubArticleResponses({
   canEdit = true,
   doc = paragraphDoc(),
@@ -90,6 +118,7 @@ function stubArticleResponses({
   versions = [],
   versionDoc = paragraphDoc("Текст версии"),
   panel = panelResponse(),
+  findings = [] as components["schemas"]["Finding"][],
 }: {
   canEdit?: boolean;
   doc?: unknown;
@@ -97,6 +126,7 @@ function stubArticleResponses({
   versions?: unknown[];
   versionDoc?: unknown;
   panel?: unknown;
+  findings?: components["schemas"]["Finding"][];
 } = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
     const path = new URL(input.url).pathname;
@@ -123,6 +153,9 @@ function stubArticleResponses({
     }
     if (path === `/api/v1/articles/${articleId}/panel`) {
       return jsonResponse(200, panel);
+    }
+    if (path === findingsPath) {
+      return jsonResponse(200, findings);
     }
     if (path === mediaPath) {
       return jsonResponse(200, media);
@@ -403,12 +436,12 @@ describe("ArticlePage", () => {
       if (path === `/api/v1/articles/${articleId}/panel`) {
         return jsonResponse(200, panelResponse());
       }
+      if (path === findingsPath) {
+        return jsonResponse(200, []);
+      }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, versions);
-      }
-      if (path === `/api/v1/articles/${articleId}/panel`) {
-        return jsonResponse(200, panelResponse());
       }
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
         const body = (await input.clone().json()) as { comment?: string };
@@ -486,6 +519,9 @@ describe("ArticlePage", () => {
       }
       if (path === `/api/v1/articles/${articleId}/panel`) {
         return jsonResponse(200, panelResponse());
+      }
+      if (path === findingsPath) {
+        return jsonResponse(200, []);
       }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
@@ -801,5 +837,147 @@ describe("ArticlePage", () => {
       .map(([input]) => input as Request)
       .find((input) => new URL(input.url).pathname === "/api/v1/versions/v-2/diff/v-3");
     expect(diffCall).toBeDefined();
+  });
+
+  it("shows a margin card in work mode when a finding matches the draft", async () => {
+    const finding = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000201",
+      title: "Проверить слово «абзац»",
+    });
+    stubArticleResponses({ findings: [finding] });
+    renderPage();
+
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Работа" })).toBeChecked();
+    expect(await screen.findByText("Проверить слово «абзац»")).toBeInTheDocument();
+  });
+
+  it("hides margin highlights in read mode", async () => {
+    const finding = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000201",
+      title: "Проверить слово «абзац»",
+    });
+    stubArticleResponses({ findings: [finding] });
+    renderPage();
+
+    expect(await screen.findByText("Проверить слово «абзац»")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.querySelectorAll(".finding").length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Чтение" }));
+    expect(screen.queryByText("Проверить слово «абзац»")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.querySelectorAll(".finding")).toHaveLength(0);
+    });
+  });
+
+  it("keeps the editor visible when the findings API fails", async () => {
+    const baseFetch = stubArticleResponses();
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === findingsPath) {
+        return jsonResponse(500, { title: "Ошибка", status: 500 });
+      }
+      return baseFetch(input);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    expect(await screen.findByText("Не удалось загрузить замечания")).toBeInTheDocument();
+  });
+
+  it("filters accepted findings unless show-all-statuses is enabled", async () => {
+    const openFinding = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000201",
+      title: "Открытое замечание",
+      status: "open",
+    });
+    const acceptedFinding = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000202",
+      title: "Принятое замечание",
+      status: "accepted",
+      anchors: [],
+      placeNotFound: true,
+    });
+    stubArticleResponses({ findings: [openFinding, acceptedFinding] });
+    renderPage();
+
+    expect(await screen.findByText("Открытое замечание")).toBeInTheDocument();
+    expect(screen.queryByText("Принятое замечание")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Показать все статусы" }));
+    expect(await screen.findByText("Принятое замечание")).toBeInTheDocument();
+  });
+
+  it("refetches findings after a successful version commit", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onSpy = vi.spyOn(Editor.prototype, "on");
+    const versions = [versionSummary({ id: "v-2", number: 2, comment: "Старый" })];
+    let findingsLoads = 0;
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        if (input.method === "PUT") {
+          const requestBody = (await input.clone().json()) as { doc: unknown };
+          return jsonResponse(200, {
+            articleId,
+            revision: 4,
+            doc: requestBody.doc,
+            dirty: true,
+            savedAt: "2026-12-15T12:34:56Z",
+          });
+        }
+        return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
+      }
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
+      }
+      if (path === findingsPath) {
+        findingsLoads += 1;
+        return jsonResponse(200, []);
+      }
+      if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
+        return jsonResponse(200, versions);
+      }
+      if (path === `/api/v1/articles/${articleId}/versions` && input.method === "POST") {
+        const body = (await input.clone().json()) as { comment?: string };
+        versions.unshift(versionSummary({ id: "v-3", number: 3, comment: body.comment ?? null }));
+        return jsonResponse(
+          201,
+          versionSummary({ id: "v-3", number: 3, comment: body.comment ?? null }),
+        );
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    act(() => lastUpdateHandler(onSpy)());
+    await waitFor(() => {
+      expect(findingsLoads).toBe(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Зафиксировать версию" }));
+    fireEvent.change(await screen.findByLabelText("Комментарий к версии"), {
+      target: { value: "Перед редактурой" },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Зафиксировать версию" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зафиксировать" }));
+
+    await screen.findByText("Версия 3 зафиксирована");
+    await waitFor(() => {
+      expect(findingsLoads).toBeGreaterThanOrEqual(2);
+    });
   });
 });
