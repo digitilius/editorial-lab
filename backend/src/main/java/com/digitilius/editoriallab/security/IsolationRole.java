@@ -7,7 +7,10 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
+import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
@@ -120,6 +123,21 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void checkRunRead();
 
+    @JpqlRowLevelPolicy(entityClass = Finding.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void findingRead();
+
+    @JpqlRowLevelPolicy(entityClass = Anchor.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void anchorRead();
+
+    @JpqlRowLevelPolicy(entityClass = Source.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void sourceRead();
+
     @JpqlRowLevelPolicy(entityClass = Event.class,
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
@@ -196,6 +214,27 @@ public interface IsolationRole {
     default RowLevelBiPredicate<CheckRun, ApplicationContext> checkRunWrite() {
         return (run, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(run.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Finding.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Finding, ApplicationContext> findingWrite() {
+        return (finding, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(finding.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Anchor.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Anchor, ApplicationContext> anchorWrite() {
+        return (anchor, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(anchor.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Source.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Source, ApplicationContext> sourceWrite() {
+        return (source, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(source.getOffice());
     }
 
     @PredicateRowLevelPolicy(entityClass = Media.class,
