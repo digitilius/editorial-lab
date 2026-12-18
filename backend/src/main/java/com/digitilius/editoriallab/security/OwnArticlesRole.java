@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Media;
+import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.TextVersion;
 import io.jmix.security.model.RowLevelBiPredicate;
 import io.jmix.security.model.RowLevelPolicyAction;
@@ -105,6 +106,10 @@ public interface OwnArticlesRole {
     @JpqlRowLevelPolicy(entityClass = Export.class, where = EXPORT_READ_WHERE)
     void exportRead();
     void textVersionRead();
+
+    /** Check runs follow the visibility of their article, like text versions. */
+    @JpqlRowLevelPolicy(entityClass = CheckRun.class, where = TEXT_VERSION_READ_WHERE)
+    void checkRunRead();
 
     /** Images follow the visibility of their article, like text versions. */
     @JpqlRowLevelPolicy(entityClass = Media.class, where = TEXT_VERSION_READ_WHERE)
