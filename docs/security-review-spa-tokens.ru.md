@@ -4,11 +4,11 @@
 
 Ревью безопасности по задаче [#35](https://github.com/digitilius/editorial-lab/issues/35), проведённое по состоянию `main` (`9baa909`, 2026-12-17). Охватывает поток OAuth2 PKCE публичного SPA-клиента, кастомные расширения Jmix Authorization Server, ротацию и reuse detection refresh-токенов, сроки жизни токенов и сессии, same-origin проксирование (CORS), выход из системы, подписанные ссылки `/files/**` (из #82) и выбор между refresh-токенами с ротацией и BFF.
 
-Статус: **ревью выполнено, ждёт подтверждения Станислава** по решению BFF vs refresh-токены (`docs/README.md`) и постановке предрелизных задач по пунктам F1-F5.
+Статус: **статусы находок согласованы Станиславом 2026-12-18**. Оставляем PKCE, токены в памяти и refresh-токены с ротацией, без BFF. До релиза исправляем F2, F3, F4 и F5. F1 отложен. Предрелизные issues в этом PR не заводятся.
 
 ## Итоговый вердикт
 
-Базовая архитектура (Authorization Code + PKCE S256, непрозрачные reference-токены, хранение токенов только в памяти SPA, ротация refresh-токенов с SHA-256 reuse detection, единый origin без CORS на бэкенде, HMAC-SHA256 для `/files/**` со строгими заголовками) достаточна для MVP и первого релиза **при условии закрытия пяти предрелизных замечаний (F1-F5)**:
+Базовая архитектура (Authorization Code + PKCE S256, непрозрачные reference-токены, хранение токенов только в памяти SPA, ротация refresh-токенов с SHA-256 reuse detection, единый origin без CORS на бэкенде, HMAC-SHA256 для `/files/**` со строгими заголовками) достаточна для MVP и первого релиза. Согласованные статусы: до релиза исправить F2, F4 и F5, F3 — до любого нелокального запуска; F1 отложен.
 
 1. **F1 (High):** выход отзывает токены, но не завершает HTTP-сессию Authorization Server (`JSESSIONID`), поэтому повторный вход происходит молча без пароля.
 2. **F2 (High):** `RefreshTokenReuseDetectingAuthorizationService.save()` не атомарен; параллельные запросы на обновление с одним refresh-токеном могут обойти reuse detection или упасть с `500` из-за конфликта первичного ключа `EDITLAB_ROTATED_REFRESH_TOKEN`.
@@ -27,18 +27,18 @@
 
 ## Реестр находок
 
-Предлагаемые статусы по критериям `#35`: **Исправить до релиза**, **Принять** или **Отложить**.
+Согласованные статусы по критериям `#35`: **Исправить до релиза**, **Принять** или **Отложить**.
 
-| ID | Критичность | Область | Находка | Предлагаемый статус |
+| ID | Критичность | Область | Находка | Статус |
 | --- | --- | --- | --- | --- |
-| F1 | High | Выход | Выход отзывает токены, но не завершает сессию Authorization Server (`JSESSIONID`) | Исправить до релиза |
+| F1 | High | Выход | Выход отзывает токены, но не завершает сессию Authorization Server (`JSESSIONID`) | Отложить (решение 2026-12-14: завершение сессии AS в срез не входит) |
 | F2 | High | Reuse detection | Гонка при параллельном refresh в `RefreshTokenReuseDetectingAuthorizationService.save()` и очистка по `EXPIRES_AT` без индекса | Исправить до релиза |
-| F3 | High | Конфиг релиза | Fail-open `EDITORIAL_FILES_SIGNING_SECRET`, предзаполненные `admin/admin` в базовом `application.properties`, dev redirect URI | Исправить до релиза |
+| F3 | High | Конфиг релиза | Fail-open `EDITORIAL_FILES_SIGNING_SECRET`, предзаполненные `admin/admin` в базовом `application.properties`, dev redirect URI | Исправить до любого нелокального запуска |
 | F4 | High | Прокси / TLS | Нет проксирования `/files/` в `nginx.conf` и `vite.config.ts`; нет `server.forward-headers-strategy` и настроек `Secure` cookie | Исправить до релиза |
 | F5 | Medium | Защита от XSS | Нет CSP и заголовков безопасности браузера на SPA в `deploy/nginx.conf` | Исправить до релиза |
-| F6 | Medium | Публичный клиент / лимиты | Мелкое ужесточение кастомного OAuth2-конвертера/провайдера/генератора; нет теста против обхода для confidential-клиента; нет rate limit на `/as-login` и `/oauth2/*` | Исправить до релиза (тест + rate limit на прокси); мелкий hardening можно объединить |
-| F7 | Medium | Подписанные `/files/**` | Ссылки без Bearer действуют до `exp`; `sig` в query попадает в access-логи; TTL 15 мин для одноразовых экспортов | Принять с мерами (убрать query из логов, опционально короче TTL для экспорта) |
-| F8 | Low | Сроки жизни | Refresh-токен в памяти `7d` против не заданного `server.servlet.session.timeout` (30 мин по умолчанию) даёт неожиданный релогин при F5 | Пересмотреть конфиг до релиза |
+| F6 | Medium | Публичный клиент / лимиты | Мелкое ужесточение кастомного OAuth2-конвертера/провайдера/генератора; нет теста против обхода для confidential-клиента; нет rate limit на `/as-login` и `/oauth2/*` | Мелочи конвертера отложить; регрессионный тест можно добавить; rate limit — до публикации в интернет |
+| F7 | Medium | Подписанные `/files/**` | Ссылки без Bearer действуют до `exp`; `sig` в query попадает в access-логи; TTL 15 мин для одноразовых экспортов | Принять; вместе с F5 — `Referrer-Policy: no-referrer` и не писать query `/files/` в логи nginx; TTL экспорта не менять |
+| F8 | Low | Сроки жизни | Refresh-токен в памяти `7d` против не заданного `server.servlet.session.timeout` (30 мин по умолчанию) даёт неожиданный релогин при F5 | Задать таймаут сессии до релиза; refresh `7d` не сокращать |
 | F9 | Low | Security chain | `EditorialLabSecurityConfiguration` безусловно открывает `/public/**` и `/v3/api-docs/**` | Отложить (почистить до релиза) |
 | F10 | Low | Краевые случаи SPA | Фолбэк `storeTokenResponse` на `previousRefreshToken`; сырой `error` из query в `CallbackPage`; проверка `\` в `safeReturnPath` | Отложить (мелкий hardening PR) |
 
@@ -47,7 +47,7 @@
 ### F1 [High]: выход не завершает сессию Authorization Server
 - **Где:** `frontend/src/auth/AuthProvider.tsx:47-53`, `frontend/src/auth/oauth.ts:221-233`, `deploy/nginx.conf`, `backend/src/main/resources/application.properties:62`.
 - **Проблема:** `oauth.logout()` отзывает `refresh_token` и `access_token` через `/oauth2/revoke`, очищает память и переходит на `/signed-out`, но HTTP-сессия Jmix Authorization Server (`JSESSIONID`) остаётся активной. Нажатие «Войти снова» или открытие `/` сразу выдаёт новые токены через `/oauth2/authorize` без запроса пароля (и не даёт сменить пользователя без очистки cookie). `post-logout-redirect-uris` уже прописан в `application.properties:62`, но ни один logout-эндпоинт AS не вызывается и не проксируется в `nginx.conf`.
-- **Исправление до релиза:** завершать сессию AS при выходе (через OIDC RP-initiated logout `/connect/logout` со scope `openid` и `id_token_hint`, либо через отдельный защищённый от CSRF logout-эндпоинт на бэкенде, проксируемый nginx, который инвалидирует `JSESSIONID`, очищает cookie и редиректит на `/signed-out`).
+- **Предложенное исправление (статус: отложить):** завершать сессию AS при выходе (через OIDC RP-initiated logout `/connect/logout` со scope `openid` и `id_token_hint`, либо через отдельный защищённый от CSRF logout-эндпоинт на бэкенде, проксируемый nginx, который инвалидирует `JSESSIONID`, очищает cookie и редиректит на `/signed-out`).
 
 ### F2 [High]: гонка в детекторе повторного использования refresh-токена
 - **Где:** `backend/src/main/java/com/digitilius/editoriallab/security/oauth2/RefreshTokenReuseDetectingAuthorizationService.java:46-55, 82-90`, `backend/src/main/resources/com/digitilius/editoriallab/liquibase/changelog/090-create-rotated-refresh-token.xml:12-26`.
@@ -127,7 +127,7 @@
 | Сложность и эксплуатация | Уже реализовано, протестировано, один origin за nginx, без лишних сервисов | Нужен stateful/cookie слой BFF (например, Spring Cloud Gateway или отдельный сервис) + CSRF + cookie-авторизация для SSE |
 
 ### Рекомендация
-**Подтвердить текущий вариант (PKCE + токены в памяти + ротация refresh-токенов) для MVP и первого релиза** при обязательном закрытии **F1-F5** до релиза.
+**Оставить текущий вариант (PKCE + токены в памяти + ротация refresh-токенов) для MVP и первого релиза.** Это подтверждает решения от 2026-12-13 и 2026-12-14. До релиза закрыть F2, F4 и F5; F3 — до любого нелокального запуска. F1 отложен.
 
 Причины:
 1. SPA и ядро уже работают на одном origin за nginx без CORS и без сохранения токенов в `localStorage`/`sessionStorage`.
@@ -137,6 +137,6 @@
 
 ## Что нужно для закрытия #35
 
-1. Станислав подтверждает (или меняет) рекомендацию **refresh-токены vs BFF**, после чего решение фиксируется в `docs/README.md`.
-2. Станислав подтверждает статусы находок; на **F1-F5** (и выбранные пункты из **F6-F8**) заводятся предрелизные issues.
-3. Обновляется журнал решений в `docs/README.md` и закрывается `#35`.
+1. Решение **refresh-токены вместо BFF** подтверждено 2026-12-18 и записано в `docs/README.md`.
+2. Статусы находок согласованы 2026-12-18 (см. реестр). Предрелизные issues пока не заводятся.
+3. После мержа этого PR можно закрыть `#35`, если Станислав согласен.

@@ -4,11 +4,11 @@
 
 Security review for [#35](https://github.com/digitilius/editorial-lab/issues/35), audited against `main` (`9baa909`, 2026-12-17). Covers the public SPA OAuth2 PKCE flow, custom Jmix Authorization Server extensions, refresh token rotation and reuse detection, token/session lifetimes, same-origin proxying (CORS), logout, signed `/files/**` URLs (from #82), and the decision between rotating refresh tokens and a BFF.
 
-Status: **review complete, awaiting Stanislav's sign-off** on the BFF decision (`docs/README.md`) and pre-release scheduling for findings F1-F5.
+Status: **finding dispositions agreed by Stanislav on 2026-12-18**. Keep PKCE, in-memory tokens and rotating refresh tokens, without a BFF. Fix F2, F3, F4 and F5 before release. F1 is deferred. This PR does not open pre-release issues.
 
 ## Executive verdict
 
-The core design (Authorization Code + PKCE S256, opaque reference tokens, in-memory-only SPA storage, rotating refresh tokens with SHA-256 reuse detection, same-origin proxy without backend CORS, HMAC-SHA256 signed `/files/**` URLs with strict headers) is sound for an MVP / first release **once five pre-release gaps (F1-F5) are closed**:
+The core design (Authorization Code + PKCE S256, opaque reference tokens, in-memory-only SPA storage, rotating refresh tokens with SHA-256 reuse detection, same-origin proxy without backend CORS, HMAC-SHA256 signed `/files/**` URLs with strict headers) is sound for an MVP / first release. Agreed dispositions: fix F2, F4 and F5 before release, fix F3 before any non-local deployment; F1 is deferred.
 
 1. **F1 (High):** Logout revokes tokens but leaves the Authorization Server HTTP session (`JSESSIONID`) active, allowing silent re-login without a password.
 2. **F2 (High):** `RefreshTokenReuseDetectingAuthorizationService.save()` is non-atomic; concurrent refresh requests with the same token can race past reuse detection or hit a duplicate-key 500 on `EDITLAB_ROTATED_REFRESH_TOKEN`.
@@ -27,18 +27,18 @@ The core design (Authorization Code + PKCE S256, opaque reference tokens, in-mem
 
 ## Findings register
 
-Proposed dispositions use the `#35` statuses: **Must fix before release**, **Accepted**, or **Deferred**.
+Agreed dispositions use the `#35` statuses: **Must fix before release**, **Accepted**, or **Deferred**.
 
-| ID | Severity | Area | Finding | Proposed disposition |
+| ID | Severity | Area | Finding | Disposition |
 | --- | --- | --- | --- | --- |
-| F1 | High | Logout | Logout revokes tokens but leaves the Authorization Server `JSESSIONID` session active | Must fix before release |
+| F1 | High | Logout | Logout revokes tokens but leaves the Authorization Server `JSESSIONID` session active | Deferred (decision of 2026-12-14: ending the AS session is outside this slice) |
 | F2 | High | Reuse detection | Concurrent refresh race in `RefreshTokenReuseDetectingAuthorizationService.save()` + unindexed expiry cleanup | Must fix before release |
-| F3 | High | Release config | Fail-open `EDITORIAL_FILES_SIGNING_SECRET`, pre-filled `admin/admin` in default `application.properties`, dev redirect URIs | Must fix before release |
+| F3 | High | Release config | Fail-open `EDITORIAL_FILES_SIGNING_SECRET`, pre-filled `admin/admin` in default `application.properties`, dev redirect URIs | Must fix before any non-local deployment |
 | F4 | High | Proxy / TLS | Missing `/files/` proxy in `nginx.conf` and `vite.config.ts`; missing `server.forward-headers-strategy` and `Secure` cookie config | Must fix before release |
 | F5 | Medium | XSS defence | No CSP or browser security headers on the SPA in `deploy/nginx.conf` | Must fix before release |
-| F6 | Medium | Public client / rate limits | Minor hardening in custom OAuth2 converter/provider/generator; missing confidential-client bypass test; no proxy rate limits on `/as-login` and `/oauth2/*` | Must fix before release (test + proxy rate limit); hardening deferred/bundled |
-| F7 | Medium | Signed `/files/**` | Bearer-less links stay valid until `exp`; query `sig` leaks to access logs; 15m TTL for one-shot exports | Accepted with mitigations (strip query in logs, tighter export TTL optional) |
-| F8 | Low | Lifetimes | `7d` in-memory refresh token vs unset `server.servlet.session.timeout` (30m default) causes mismatched reload UX | Schedule config review before release |
+| F6 | Medium | Public client / rate limits | Minor hardening in custom OAuth2 converter/provider/generator; missing confidential-client bypass test; no proxy rate limits on `/as-login` and `/oauth2/*` | Defer converter nits; the regression test may be added; rate limit before a public internet launch |
+| F7 | Medium | Signed `/files/**` | Bearer-less links stay valid until `exp`; query `sig` leaks to access logs; 15m TTL for one-shot exports | Accepted; together with F5, set `Referrer-Policy: no-referrer` and do not log the `/files/` query string; leave the export TTL unchanged |
+| F8 | Low | Lifetimes | `7d` in-memory refresh token vs unset `server.servlet.session.timeout` (30m default) causes mismatched reload UX | Set the session timeout before release; do not shorten the `7d` refresh lifetime |
 | F9 | Low | Filter chain | `EditorialLabSecurityConfiguration` permits `/public/**` and `/v3/api-docs/**` unconditionally | Deferred (clean up before release) |
 | F10 | Low | SPA edge cases | `storeTokenResponse` fallback to `previousRefreshToken`; raw `error` query param in `CallbackPage`; backslash check in `safeReturnPath` | Deferred (small hardening PR) |
 
@@ -127,7 +127,7 @@ Proposed dispositions use the `#35` statuses: **Must fix before release**, **Acc
 | Architecture & ops cost | Already built, tested, same-origin behind nginx; zero extra components | Requires a stateful/cookie BFF layer (e.g. Spring Cloud Gateway or separate BFF service) + CSRF + SSE cookie auth |
 
 ### Recommendation
-**Confirm keeping PKCE + in-memory tokens + rotating refresh tokens for MVP / first release**, conditioned on closing **F1-F5** before release.
+**Keep PKCE + in-memory tokens + rotating refresh tokens for MVP / first release.** This confirms the decisions of 2026-12-13 and 2026-12-14. Fix F2, F4 and F5 before release; fix F3 before any non-local deployment. F1 is deferred.
 
 Reasons:
 1. The SPA and core already run on a single origin behind nginx with no CORS and no persistent browser token storage.
@@ -137,6 +137,6 @@ Reasons:
 
 ## Next steps to close #35
 
-1. Stanislav confirms (or changes) the **refresh tokens vs. BFF** recommendation so it can be recorded in `docs/README.md`.
-2. Stanislav confirms the dispositions above; create pre-release follow-up issues for **F1-F5** (and chosen parts of **F6-F8**).
-3. Update `docs/README.md` decision log and close `#35`.
+1. The **refresh tokens instead of a BFF** decision was confirmed on 2026-12-18 and recorded in `docs/README.md`.
+2. Finding dispositions were agreed on 2026-12-18 (see the registry). Pre-release issues are not opened yet.
+3. After this PR is merged, `#35` can be closed if Stanislav agrees.
