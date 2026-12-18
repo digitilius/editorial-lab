@@ -10,6 +10,8 @@ import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.Discussion;
+import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
@@ -138,6 +140,16 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void sourceRead();
 
+    @JpqlRowLevelPolicy(entityClass = Discussion.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void discussionRead();
+
+    @JpqlRowLevelPolicy(entityClass = EditorialMemory.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void editorialMemoryRead();
+
     @JpqlRowLevelPolicy(entityClass = Event.class,
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
@@ -235,6 +247,20 @@ public interface IsolationRole {
     default RowLevelBiPredicate<Source, ApplicationContext> sourceWrite() {
         return (source, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(source.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Discussion.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Discussion, ApplicationContext> discussionWrite() {
+        return (discussion, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(discussion.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = EditorialMemory.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<EditorialMemory, ApplicationContext> editorialMemoryWrite() {
+        return (memory, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(memory.getOffice());
     }
 
     @PredicateRowLevelPolicy(entityClass = Media.class,
