@@ -19,6 +19,7 @@ import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.CheckRunStatus;
 import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.llm.LlmGateway;
+import io.jmix.core.security.SystemAuthenticator;
 import com.digitilius.editoriallab.service.EventLog;
 import java.time.Clock;
 import java.util.List;
@@ -46,6 +47,7 @@ public class CheckBlockWorkerService {
     private final CheckBlockWorkerProperties workerProperties;
     private final LlmGateway llmGateway;
     private final EventLog eventLog;
+    private final SystemAuthenticator systemAuthenticator;
     private final ExecutorService blockExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     public CheckBlockWorkerService(
@@ -55,7 +57,8 @@ public class CheckBlockWorkerService {
             BlockResultValidator validator,
             CheckBlockWorkerProperties workerProperties,
             LlmGateway llmGateway,
-            EventLog eventLog) {
+            EventLog eventLog,
+            SystemAuthenticator systemAuthenticator) {
         this.lifecycle = lifecycle;
         this.registry = registry;
         this.checkInputService = checkInputService;
@@ -63,6 +66,7 @@ public class CheckBlockWorkerService {
         this.workerProperties = workerProperties;
         this.llmGateway = llmGateway;
         this.eventLog = eventLog;
+        this.systemAuthenticator = systemAuthenticator;
     }
 
     public void executeBlock(UUID runId, String blockDescriptorId, int consecutiveFailures) {
@@ -158,7 +162,16 @@ public class CheckBlockWorkerService {
                             || status == CheckRunStatus.OUTDATED;
                 });
         long timeoutMs = descriptor.timeout().toMillis();
-        Future<BlockResult> future = blockExecutor.submit(() -> block.run(input, context));
+        // The block runs on a virtual thread that does not inherit the caller's security context,
+        // and ctx.cancelled() reads the run status through DataManager. Run the block as system.
+        Future<BlockResult> future =
+                blockExecutor.submit(() -> systemAuthenticator.withSystem(() -> {
+                    try {
+                        return block.run(input, context);
+                    } catch (CheckBlockException e) {
+                        throw new BlockExecutionRuntimeException(e);
+                    }
+                }));
         try {
             return future.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -168,6 +181,9 @@ public class CheckBlockWorkerService {
             Throwable cause = e.getCause();
             if (cause instanceof CheckBlockException checkBlockException) {
                 throw checkBlockException;
+            }
+            if (cause instanceof BlockExecutionRuntimeException wrapped) {
+                throw wrapped.checked();
             }
             if (cause instanceof RuntimeException runtimeException) {
                 throw runtimeException;
@@ -182,5 +198,20 @@ public class CheckBlockWorkerService {
 
     private List<String> expectedIds(UUID runId) {
         return lifecycle.expectedBlockDescriptorIds(runId, registry);
+    }
+
+    /** Carries a checked {@link CheckBlockException} out of the system-authenticated block task. */
+    private static final class BlockExecutionRuntimeException extends RuntimeException {
+
+        private final CheckBlockException checked;
+
+        private BlockExecutionRuntimeException(CheckBlockException checked) {
+            super(checked);
+            this.checked = checked;
+        }
+
+        private CheckBlockException checked() {
+            return checked;
+        }
     }
 }
