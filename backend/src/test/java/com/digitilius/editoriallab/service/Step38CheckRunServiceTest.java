@@ -76,6 +76,7 @@ class Step38CheckRunServiceTest {
     static final String DOCUMENT_STUB_ID = "step38.style.document";
     static final String REQUIREMENTS_DOCUMENT_STUB_ID = "step38.requirements.document";
     static final String STYLE_REPEATS_ID = "style.repeats";
+    static final String STYLE_LONG_SENTENCES_ID = "style.long-sentences";
     static final String TYPOGRAPHY_BLOCK_STUB_ID = "step38.typography.block";
 
     @Autowired
@@ -143,7 +144,8 @@ class Step38CheckRunServiceTest {
         assertThat(instances).containsExactlyInAnyOrder(
                 run.getId() + ":" + BLOCK_STUB_ID,
                 run.getId() + ":" + DOCUMENT_STUB_ID,
-                run.getId() + ":" + STYLE_REPEATS_ID);
+                run.getId() + ":" + STYLE_REPEATS_ID,
+                run.getId() + ":" + STYLE_LONG_SENTENCES_ID);
     }
 
     @Test
@@ -156,7 +158,7 @@ class Step38CheckRunServiceTest {
         CheckRun run = reload(runs.getFirst());
         assertThat(run.getScope()).isEqualTo(RunScope.FULL);
         assertThat(run.getBlockIds()).isNull();
-        assertThat(scheduledInstances()).hasSize(3);
+        assertThat(scheduledInstances()).hasSize(4);
     }
 
     @Test
@@ -168,7 +170,7 @@ class Step38CheckRunServiceTest {
 
         CheckRun run = reload(runs.getFirst());
         assertThat(run.getScope()).isEqualTo(RunScope.FULL);
-        assertThat(scheduledInstances()).hasSize(3);
+        assertThat(scheduledInstances()).hasSize(4);
     }
 
     @Test
@@ -188,7 +190,8 @@ class Step38CheckRunServiceTest {
                 .contains(run.getId() + ":" + BLOCK_STUB_ID)
                 .contains(run.getId() + ":" + DOCUMENT_STUB_ID)
                 .contains(run.getId() + ":" + STYLE_REPEATS_ID)
-                .hasSize(3);
+                .contains(run.getId() + ":" + STYLE_LONG_SENTENCES_ID)
+                .hasSize(4);
     }
 
     @Test
@@ -280,7 +283,7 @@ class Step38CheckRunServiceTest {
         List<CheckRun> runs = checkRunService.enqueue(
                 article.getId(), List.of(CheckType.STYLE), RunScope.FULL, false);
 
-        assertThat(scheduledInstances()).hasSize(3);
+        assertThat(scheduledInstances()).hasSize(4);
         assertThat(reload(runs.getFirst()).getStatus()).isEqualTo(CheckRunStatus.QUEUED);
     }
 
