@@ -4,9 +4,11 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Editor } from "@tiptap/core";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { findingDecorationsPluginKey } from "../findings/findingDecorations";
+import { mockFindings } from "../findings/mockFindings";
 import type { DocumentJson } from "./index";
 import { ArticleEditor } from "./ArticleEditor";
 import { DocumentMappingError } from "./errors";
@@ -129,5 +131,129 @@ describe("ArticleEditor autosave events", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(onMappingError).toHaveBeenCalledExactlyOnceWith(expect.any(DocumentMappingError));
     expect(onMappingError.mock.calls[0]?.[0].message).toBe('Root node type must be "doc".');
+  });
+});
+
+describe("ArticleEditor findings", () => {
+  const paragraphWithSyntheticBlock = {
+    type: "doc",
+    attrs: { schemaVersion: 1 },
+    content: [
+      {
+        type: "paragraph",
+        attrs: { blockId: "b_para000001" },
+        content: [
+          { type: "text", text: "Prefix " },
+          { type: "text", text: "marked", marks: [{ type: "bold" }] },
+          { type: "text", text: " 😀" },
+        ],
+      },
+    ],
+  };
+
+  function renderFindingsEditor(
+    props: {
+      findings?: typeof mockFindings;
+      onPresentationChange?: (snapshot: unknown) => void;
+      onEditorReady?: (editor: Editor | null) => void;
+    } = {},
+  ) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shell = (findings?: typeof mockFindings) => (
+      <MantineProvider>
+        <QueryClientProvider client={queryClient}>
+          <ArticleEditor
+            articleId={articleId}
+            doc={paragraphWithSyntheticBlock}
+            editable
+            findings={findings ?? props.findings}
+            onPresentationChange={props.onPresentationChange}
+            onEditorReady={props.onEditorReady}
+          />
+        </QueryClientProvider>
+      </MantineProvider>
+    );
+    const utils = render(shell());
+    return {
+      ...utils,
+      rerenderFindings: (findings: typeof mockFindings) => utils.rerender(shell(findings)),
+    };
+  }
+
+  it("applies findings via setFindings and updates when the prop changes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse([])),
+    );
+    let editor: Editor | null = null;
+    const slice = mockFindings.filter((finding) => finding.id.endsWith("101"));
+    const view = renderFindingsEditor({
+      findings: slice,
+      onEditorReady: (instance) => {
+        editor = instance;
+      },
+    });
+    await screen.findByText("marked");
+
+    await waitFor(() => {
+      expect(editor).not.toBeNull();
+      expect(findingDecorationsPluginKey.getState(editor!.state)?.findings).toHaveLength(1);
+      expect(document.querySelectorAll(".finding").length).toBeGreaterThan(0);
+    });
+
+    const decorationCount = () =>
+      findingDecorationsPluginKey.getState(editor!.state)!.decorations.find().length;
+
+    const countWithOne = decorationCount();
+    view.rerenderFindings(mockFindings);
+
+    await waitFor(() => {
+      expect(decorationCount()).toBeGreaterThan(countWithOne);
+    });
+  });
+
+  it("calls onEditorReady with editor then null on unmount", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse([])),
+    );
+    const onEditorReady = vi.fn();
+    const view = renderFindingsEditor({ onEditorReady });
+    await screen.findByText("marked");
+    await waitFor(() => {
+      expect(onEditorReady).toHaveBeenCalledWith(expect.any(Editor));
+    });
+    view.unmount();
+    expect(onEditorReady).toHaveBeenLastCalledWith(null);
+  });
+
+  it("notifies onPresentationChange on mount and after selectFinding", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse([])),
+    );
+    const mandatory = mockFindings.find((finding) => finding.id.endsWith("101"))!;
+    let editor: Editor | null = null;
+    const onPresentationChange = vi.fn();
+    renderFindingsEditor({
+      findings: [mandatory],
+      onPresentationChange,
+      onEditorReady: (instance) => {
+        editor = instance;
+      },
+    });
+    await screen.findByText("marked");
+    await waitFor(() => {
+      expect(onPresentationChange.mock.calls.length).toBeGreaterThan(0);
+      expect(editor).not.toBeNull();
+    });
+    const callsBefore = onPresentationChange.mock.calls.length;
+
+    act(() => {
+      editor!.commands.selectFinding(mandatory.id);
+    });
+    await waitFor(() => {
+      expect(onPresentationChange.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
   });
 });

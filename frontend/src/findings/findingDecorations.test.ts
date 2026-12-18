@@ -243,4 +243,31 @@ describe("finding decorations", () => {
     editor.commands.selectFinding(null);
     expect(widget()?.className).not.toContain("finding--selected");
   });
+
+  it("setFindings command updates decorations without remounting editor", () => {
+    const editor = createEditor();
+    expect(decorations(editor)).toHaveLength(7);
+    editor.commands.selectFinding(mandatory.id);
+    expect(getSelectedFindingId(editor.state)).toBe(mandatory.id);
+
+    const openOnly = mockFindings.filter((finding) => finding.status === "open");
+    editor.commands.setFindings(openOnly);
+    expect(decorations(editor).length).toBeLessThan(7);
+    expect(getSelectedFindingId(editor.state)).toBe(mandatory.id);
+    expect(allFor(editor, mandatory.id)).toHaveLength(1);
+
+    editor.commands.setFindings([]);
+    expect(decorations(editor)).toHaveLength(0);
+    expect(getSelectedFindingId(editor.state)).toBeNull();
+
+    insertText(editor, 10, "Y");
+    editor.commands.undo();
+    expect(editor.getJSON()).toEqual(fromDocument(syntheticDocument));
+
+    editor.commands.setFindings(mockFindings);
+    expect(decorations(editor)).toHaveLength(7);
+    insertText(editor, 10, "Z");
+    editor.commands.undo();
+    expect(editor.getJSON()).toEqual(fromDocument(syntheticDocument));
+  });
 });

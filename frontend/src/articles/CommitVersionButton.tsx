@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { apiClient } from "../api/client";
+import { queryKeys } from "../api/queryKeys";
 import { ApiError, unwrap } from "../api/problem";
 
 export function CommitVersionButton({
@@ -37,6 +38,8 @@ export function CommitVersionButton({
       setComment("");
       setNotice({ color: "green", text: `Версия ${version.number} зафиксирована` });
       void queryClient.invalidateQueries({ queryKey: ["versions", articleId] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.findingsAll(articleId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.passport(articleId) });
     },
     onError: (error: unknown) => {
       const text =

@@ -1,11 +1,32 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Alert, Button, Center, Group, Loader, Stack, Tabs, Text, Title } from "@mantine/core";
+import {
+  Alert,
+  Box,
+  Button,
+  Center,
+  Group,
+  Loader,
+  SegmentedControl,
+  Stack,
+  Tabs,
+  Text,
+  Title,
+} from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/core";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useLocation, useParams } from "react-router-dom";
 
 import { apiClient } from "../api/client";
+import { queryKeys } from "../api/queryKeys";
 import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
@@ -14,10 +35,26 @@ import { DraftSaveStatus } from "../articles/DraftSaveStatus";
 import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
 import { VersionsPanel } from "../articles/VersionsPanel";
 import { ArticleEditor } from "../editor/ArticleEditor";
+import type { FindingLivePresentation } from "../findings/findingDecorations";
+import { activateFindingInEditor, isFindingNavigable } from "../findings/findingSelection";
+import { FindingMarginList, groupMarginFindings } from "../findings/FindingMarginList";
+import { FindingsFilterBar } from "../findings/FindingsFilterBar";
+import { listFindings, type Finding } from "../findings/findingsApi";
+import type { FindingSeverity, FindingType } from "../findings/findingsSource";
+import type { TrackedAnchor } from "../findings/liveAnchorTracking";
+import {
+  FINDINGS_MARGIN_NARROW_MEDIA,
+  partitionAnchoredMarginFindings,
+  useCardHeightMap,
+  useFindingMarginLayout,
+} from "../findings/marginCardLayout";
+import { filterPrototypeFindings } from "../findings/prototypeFindingsFilter";
 
 interface ArticleLocationState {
   importWarnings?: string[];
 }
+
+const EMPTY_FINDINGS: readonly Finding[] = [];
 
 function ArticleWorkspace({
   articleId,
@@ -31,9 +68,135 @@ function ArticleWorkspace({
   warnings: string[];
 }) {
   const autosave = useDraftAutosave({ articleId, initialDraft, editable: article.canEdit });
+  const findingsQuery = useQuery({
+    queryKey: queryKeys.findingsAll(articleId),
+    queryFn: () => listFindings(articleId),
+  });
+
+  const [articleMode, setArticleMode] = useState<"work" | "read">("work");
+  const [showAllStatuses, setShowAllStatuses] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<FindingType | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<FindingSeverity | null>(null);
+  const [livePresentation, setLivePresentation] = useState<
+    ReadonlyMap<string, FindingLivePresentation>
+  >(() => new Map());
+  const [tracked, setTracked] = useState<readonly TrackedAnchor[]>([]);
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [layoutRoot, setLayoutRoot] = useState<HTMLDivElement | null>(null);
+  const [laneRoot, setLaneRoot] = useState<HTMLDivElement | null>(null);
+  const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
+
+  const allFindings = useMemo(
+    () => findingsQuery.data ?? EMPTY_FINDINGS,
+    [findingsQuery.data],
+  );
+
+  const visibleFindings = useMemo(() => {
+    let list = filterPrototypeFindings(allFindings, showAllStatuses);
+    if (typeFilter) list = list.filter((finding) => finding.type === typeFilter);
+    if (severityFilter) list = list.filter((finding) => finding.severity === severityFilter);
+    return list;
+  }, [allFindings, showAllStatuses, typeFilter, severityFilter]);
+
+  const openCount = useMemo(
+    () => allFindings.filter((finding) => finding.status === "open" || finding.status === "inProgress").length,
+    [allFindings],
+  );
+
+  const editorFindings = articleMode === "read" ? EMPTY_FINDINGS : visibleFindings;
+
+  const alignableFindings = useMemo(() => {
+    if (articleMode !== "work") return [];
+    const { anchored } = groupMarginFindings(visibleFindings);
+    return partitionAnchoredMarginFindings(anchored, tracked).alignable;
+  }, [articleMode, visibleFindings, tracked]);
+
+  const { cardHeights, observeCard } = useCardHeightMap();
+  const { cardTops, laneMinHeight } = useFindingMarginLayout({
+    editor,
+    alignableFindings,
+    tracked,
+    narrow: narrow === true,
+    layoutRoot,
+    laneRoot,
+    cardHeights,
+  });
+
+  const handlePresentationChange = useCallback(
+    (snapshot: {
+      livePresentation: ReadonlyMap<string, FindingLivePresentation>;
+      tracked: TrackedAnchor[];
+      selectedFindingId: string | null;
+    }) => {
+      setLivePresentation(snapshot.livePresentation);
+      setTracked(snapshot.tracked);
+      setSelectedFindingId(snapshot.selectedFindingId);
+    },
+    [],
+  );
+
+  const handleCardActivate = useCallback(
+    (findingId: string) => {
+      if (!editor) return;
+      const finding = visibleFindings.find((entry) => entry.id === findingId);
+      if (!finding || !isFindingNavigable(finding, tracked)) return;
+      activateFindingInEditor(editor, findingId, tracked);
+    },
+    [editor, visibleFindings, tracked],
+  );
+
+  useLayoutEffect(() => {
+    if (articleMode !== "work" || !selectedFindingId) return;
+    const card = document.querySelector<HTMLElement>(
+      `[data-testid="finding-card-${selectedFindingId.slice(-3)}"]`,
+    );
+    card?.scrollIntoView?.({ block: "nearest" });
+  }, [articleMode, selectedFindingId]);
+
+  const setLayoutRef = useCallback((node: HTMLDivElement | null) => {
+    setLayoutRoot(node);
+  }, []);
+
+  const setLaneRef = useCallback((node: HTMLDivElement | null) => {
+    setLaneRoot(node);
+  }, []);
+
+  const layoutMode = narrow ? "flow" : "aligned";
+  const showMargin = articleMode === "work";
+  const listProps = {
+    findings: visibleFindings,
+    livePresentation,
+    tracked,
+    selectedFindingId,
+    onCardActivate: handleCardActivate,
+    mode: layoutMode as "flow" | "aligned",
+    ...(layoutMode === "aligned"
+      ? {
+          cardTops,
+          laneMinHeight,
+          laneRef: setLaneRef,
+          onCardElement: observeCard,
+        }
+      : {}),
+  };
+
+  const editorBlock = (
+    <ArticleEditor
+      key={autosave.editorSession}
+      articleId={articleId}
+      doc={autosave.editorDraft.doc}
+      editable={article.canEdit}
+      findings={editorFindings}
+      onChange={autosave.onChange}
+      onMappingError={autosave.onMappingError}
+      onPresentationChange={handlePresentationChange}
+      onEditorReady={setEditor}
+    />
+  );
 
   return (
-    <Stack gap="md" maw={960}>
+    <Stack gap="md" maw={articleMode === "work" ? 1320 : 960}>
       <Group justify="space-between" align="flex-start" wrap="wrap">
         <div>
           <Title order={2}>{article.title}</Title>
@@ -65,20 +228,70 @@ function ArticleWorkspace({
         </Tabs.List>
         <Tabs.Panel value="text" pt="md">
           <Stack gap="md">
-            <DraftSaveStatus
-              state={autosave.state}
-              onRetry={autosave.retry}
-              onReload={autosave.reloadServer}
-              onOverwrite={autosave.overwriteLocal}
-            />
-            <ArticleEditor
-              key={autosave.editorSession}
-              articleId={articleId}
-              doc={autosave.editorDraft.doc}
-              editable={article.canEdit}
-              onChange={autosave.onChange}
-              onMappingError={autosave.onMappingError}
-            />
+            <Group justify="space-between" align="flex-end" wrap="wrap">
+              <SegmentedControl
+                value={articleMode}
+                onChange={(value) => setArticleMode(value as "work" | "read")}
+                data={[
+                  { label: "Работа", value: "work" },
+                  { label: "Чтение", value: "read" },
+                ]}
+              />
+              <DraftSaveStatus
+                state={autosave.state}
+                onRetry={autosave.retry}
+                onReload={autosave.reloadServer}
+                onOverwrite={autosave.overwriteLocal}
+              />
+            </Group>
+            {findingsQuery.isError && (
+              <Alert color="red" title="Не удалось загрузить замечания">
+                <Text size="sm">Редактор доступен; список замечаний временно недоступен.</Text>
+              </Alert>
+            )}
+            {showMargin && !narrow && (
+              <FindingsFilterBar
+                openCount={openCount}
+                showAllStatuses={showAllStatuses}
+                onShowAllStatusesChange={setShowAllStatuses}
+                typeFilter={typeFilter}
+                onTypeFilterChange={setTypeFilter}
+                severityFilter={severityFilter}
+                onSeverityFilterChange={setSeverityFilter}
+              />
+            )}
+            {showMargin ? (
+              <Box ref={setLayoutRef} data-testid="findings-layout" data-layout-mode={layoutMode}>
+                {narrow ? (
+                  <Stack gap="md">
+                    {showMargin && (
+                      <FindingsFilterBar
+                        openCount={openCount}
+                        showAllStatuses={showAllStatuses}
+                        onShowAllStatusesChange={setShowAllStatuses}
+                        typeFilter={typeFilter}
+                        onTypeFilterChange={setTypeFilter}
+                        severityFilter={severityFilter}
+                        onSeverityFilterChange={setSeverityFilter}
+                      />
+                    )}
+                    {editorBlock}
+                    <FindingMarginList {...listProps} />
+                  </Stack>
+                ) : (
+                  <Group align="flex-start" wrap="nowrap" gap="md">
+                    <Box flex={1} miw={0}>
+                      {editorBlock}
+                    </Box>
+                    <Stack flex={1} miw={0} gap="sm">
+                      <FindingMarginList {...listProps} />
+                    </Stack>
+                  </Group>
+                )}
+              </Box>
+            ) : (
+              editorBlock
+            )}
           </Stack>
         </Tabs.Panel>
         <Tabs.Panel value="versions" pt="md">
