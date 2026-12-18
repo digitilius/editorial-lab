@@ -85,9 +85,11 @@ public interface MemberRole {
     @EntityPolicy(entityClass = WorkAction.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = WorkAction.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
-    @EntityPolicy(entityClass = CheckRun.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = CheckRun.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = Finding.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     @EntityAttributePolicy(entityClass = Finding.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)

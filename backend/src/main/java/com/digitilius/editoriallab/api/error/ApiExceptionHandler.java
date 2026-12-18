@@ -10,7 +10,9 @@ import com.digitilius.editoriallab.document.DocumentValidationDetail;
 import com.digitilius.editoriallab.document.DocumentValidationException;
 import com.digitilius.editoriallab.security.NotAuthenticatedException;
 import com.digitilius.editoriallab.security.NotOfficeMemberException;
+import com.digitilius.editoriallab.service.ArticleHasNoCommittedVersionException;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
+import com.digitilius.editoriallab.service.CheckRunNotFoundException;
 import com.digitilius.editoriallab.service.DraftConflictException;
 import com.digitilius.editoriallab.service.ImportNotFoundException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
@@ -64,6 +66,25 @@ public class ApiExceptionHandler {
                 ErrorCode.NOT_FOUND,
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(CheckRunNotFoundException.class)
+    ResponseEntity<ProblemResponse> handleCheckRunNotFound(CheckRunNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, ProblemResponse.of(
+                ErrorCode.NOT_FOUND,
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ArticleHasNoCommittedVersionException.class)
+    ResponseEntity<ProblemResponse> handleArticleHasNoCommittedVersion(
+            ArticleHasNoCommittedVersionException exception) {
+        return problem(HttpStatus.CONFLICT, ProblemResponse.of(
+                ErrorCode.CONFLICT,
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
                 exception.getMessage()));
     }
 
