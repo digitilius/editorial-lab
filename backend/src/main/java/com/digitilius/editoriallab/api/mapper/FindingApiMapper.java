@@ -164,7 +164,7 @@ public class FindingApiMapper {
         return ref;
     }
 
-    static FindingStatus toApiFindingStatus(com.digitilius.editoriallab.entity.FindingStatus status) {
+    public static FindingStatus toApiFindingStatus(com.digitilius.editoriallab.entity.FindingStatus status) {
         if (status == null) {
             throw new IllegalArgumentException("finding status is required");
         }

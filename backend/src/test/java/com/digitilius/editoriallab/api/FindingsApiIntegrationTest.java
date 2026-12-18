@@ -604,6 +604,11 @@ public class FindingsApiIntegrationTest {
     }
 
     private void removeArticle(UUID articleId) {
+        dataManager.load(com.digitilius.editoriallab.entity.Discussion.class)
+                .query("select d from editlab_Discussion d where d.article.id = :articleId")
+                .parameter("articleId", articleId)
+                .list()
+                .forEach(this::removeIgnoringMembershipRule);
         dataManager.load(Source.class)
                 .query("select s from editlab_Source s where s.finding.article.id = :articleId")
                 .parameter("articleId", articleId)
