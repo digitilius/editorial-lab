@@ -5,7 +5,9 @@ package com.digitilius.editoriallab.document;
 
 import tools.jackson.databind.JsonNode;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -15,11 +17,12 @@ final class PlainTextExtractor {
 
     private final StringBuilder plain = new StringBuilder();
     private final Map<String, IntRange> blockRanges = new LinkedHashMap<>();
+    private final List<TextBlockSlice> blocks = new ArrayList<>();
     private boolean firstTextBlock = true;
 
     PlainTextResult extract(JsonNode root) {
         walkBlocks(root);
-        return new PlainTextResult(plain.toString(), Map.copyOf(blockRanges));
+        return new PlainTextResult(List.copyOf(blocks), plain.toString(), Map.copyOf(blockRanges));
     }
 
     private void walkBlocks(JsonNode node) {
@@ -30,7 +33,7 @@ final class PlainTextExtractor {
         if (typeNode != null && typeNode.isString()) {
             String type = typeNode.asString();
             if (DocumentContract.TEXT_BLOCKS.contains(type)) {
-                appendTextBlock(blockId(node), blockText(node));
+                appendTextBlock(blockId(node), type, blockText(node));
                 return;
             }
         }
@@ -42,7 +45,7 @@ final class PlainTextExtractor {
         }
     }
 
-    private void appendTextBlock(String blockId, String text) {
+    private void appendTextBlock(String blockId, String type, String text) {
         if (!firstTextBlock) {
             plain.append("\n\n");
         }
@@ -52,6 +55,7 @@ final class PlainTextExtractor {
         int end = plain.length();
         if (blockId != null) {
             blockRanges.put(blockId, new IntRange(start, end));
+            blocks.add(new TextBlockSlice(blockId, type, text));
         }
     }
 
@@ -107,5 +111,5 @@ final class PlainTextExtractor {
         return null;
     }
 
-    record PlainTextResult(String plainText, Map<String, IntRange> blockRanges) {}
+    record PlainTextResult(List<TextBlockSlice> blocks, String plainText, Map<String, IntRange> blockRanges) {}
 }
