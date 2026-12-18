@@ -323,12 +323,12 @@ class ArticlesApiIntegrationTest {
     void unimplementedOperationReturns501ProblemJson() throws Exception {
         String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
 
-        // GET /actions is implemented since step 1.7.4; check runs are not implemented yet.
-        HttpResponse<String> response = client.get("/api/v1/runs/" + UUID.randomUUID(), token);
+        UUID articleId = createArticleViaApi(token, "Unimplemented outline test", "writer", null);
+        HttpResponse<String> response = client.get("/api/v1/articles/" + articleId + "/outline", token);
         assertThat(response.statusCode()).isEqualTo(501);
         JsonNode problem = client.readProblem(response);
         assertThat(problem.path("title").asString()).isEqualTo("Not Implemented");
-        assertThat(problem.path("detail").asString()).contains("getRun");
+        assertThat(problem.path("detail").asString()).contains("getOutline");
         assertThat(problem.path("code").asString()).isEqualTo("NOT_IMPLEMENTED");
         assertThat(response.headers().firstValue("Content-Type"))
                 .hasValueSatisfying(value -> assertThat(value).contains("application/problem+json"));
