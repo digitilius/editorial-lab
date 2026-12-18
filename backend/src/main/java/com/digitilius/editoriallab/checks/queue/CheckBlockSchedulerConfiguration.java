@@ -12,8 +12,10 @@ import org.springframework.context.annotation.Configuration;
 public class CheckBlockSchedulerConfiguration {
 
     @Bean
-    Task<byte[]> checkBlockExecuteTask(CheckBlockJobHandler handler) {
+    Task<byte[]> checkBlockExecuteTask(CheckBlockJobHandler handler, CheckBlockFailureHandler failureHandler) {
         return Tasks.oneTime(CheckBlockTaskNames.EXECUTE_BLOCK, byte[].class)
-                .execute((inst, ctx) -> handler.execute(inst.getData()));
+                .onFailure(failureHandler)
+                .execute((inst, ctx) -> handler.execute(
+                        inst.getData(), ctx.getExecution().consecutiveFailures));
     }
 }

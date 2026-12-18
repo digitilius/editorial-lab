@@ -6,5 +6,5 @@ package com.digitilius.editoriallab.checks.queue;
 /** Executes one queued check-block job (db-scheduler task data is {@code byte[]}). */
 public interface CheckBlockJobHandler {
 
-    void execute(byte[] payload);
+    void execute(byte[] payload, int consecutiveFailures);
 }
