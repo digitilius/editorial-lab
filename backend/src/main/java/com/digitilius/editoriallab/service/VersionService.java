@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.service;
 
+import com.digitilius.editoriallab.checks.anchor.FindingReanchorService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import com.digitilius.editoriallab.document.DocumentProcessor;
 import com.digitilius.editoriallab.document.NormalizedDocument;
@@ -47,19 +48,22 @@ public class VersionService {
     private final ObjectMapper objectMapper;
     private final MembershipService membershipService;
     private final EventLog eventLog;
+    private final FindingReanchorService findingReanchorService;
 
     public VersionService(DataManager dataManager,
                           CurrentUserService currentUserService,
                           DocumentProcessor documentProcessor,
                           ObjectMapper objectMapper,
                           MembershipService membershipService,
-                          EventLog eventLog) {
+                          EventLog eventLog,
+                          FindingReanchorService findingReanchorService) {
         this.dataManager = dataManager;
         this.currentUserService = currentUserService;
         this.documentProcessor = documentProcessor;
         this.objectMapper = objectMapper;
         this.membershipService = membershipService;
         this.eventLog = eventLog;
+        this.findingReanchorService = findingReanchorService;
     }
 
     @Transactional
@@ -119,6 +123,8 @@ public class VersionService {
         String canonicalDocument = documentProcessor.canonicalJson().canonicalize(normalized.document());
         String hash = documentProcessor.canonicalJson().sha256Hex(normalized.document());
 
+        TextVersion previousVersion = article.getCurrentVersion();
+
         int nextNumber = nextVersionNumber(article);
         User user = currentUserService.requireUser();
 
@@ -141,8 +147,11 @@ public class VersionService {
         article.setCurrentVersion(version);
         article.setWorkingDraftDirty(false);
 
-        SaveContext saveContext = new SaveContext().saving(version, article);
-        dataManager.save(saveContext);
+        dataManager.save(new SaveContext().saving(version, article));
+
+        if (previousVersion != null) {
+            findingReanchorService.reanchorOnCommit(article, previousVersion, version);
+        }
 
         Map<String, Object> versionPayload = Map.of(
                 "number", version.getNumber(),
