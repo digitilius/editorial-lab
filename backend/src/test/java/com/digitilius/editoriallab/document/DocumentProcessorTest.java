@@ -200,7 +200,21 @@ class DocumentProcessorTest {
                         ex -> assertThat(ex.getCode()).isEqualTo(DocumentErrorCode.VALIDATION));
     }
 
-  @Test
+    @Test
+    void indexCommittedDocumentMatchesNormalizePlainTextAndRanges() throws Exception {
+        String json = load("document-example.json");
+        NormalizedDocument normalized = processor.normalize(json);
+        DocumentTextIndex index = processor.indexCommittedDocument(normalized.json());
+
+        assertThat(index.plainText()).isEqualTo(normalized.plainText());
+        assertThat(index.blockRanges()).isEqualTo(normalized.blockRanges());
+        assertThat(index.blocks()).hasSize(4);
+        assertThat(index.blocks().get(0).blockId()).isEqualTo("b_h1a0000001");
+        assertThat(index.blocks().get(1).blockId()).isEqualTo("b_p1a0000002");
+        assertThat(index.blocksById()).hasSize(4);
+    }
+
+    @Test
     void blockTextIgnoresMarks() throws Exception {
         NormalizedDocument result = processor.normalize(load("document-example.json"));
         JsonNode paragraph = result.document().get("content").get(1);

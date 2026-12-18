@@ -57,6 +57,24 @@ public class DocumentProcessor {
                 plain.blockRanges());
     }
 
+    /**
+     * Derives plain text, per-block ranges, and ordered text blocks from a committed doc root.
+     * Does not normalize blockIds or re-validate the full schema (version was validated at commit).
+     */
+    public DocumentTextIndex indexCommittedDocument(JsonNode docRoot) {
+        requireDocRoot(docRoot);
+        PlainTextExtractor.PlainTextResult extracted = new PlainTextExtractor().extract(docRoot);
+        return new DocumentTextIndex(extracted.blocks(), extracted.plainText(), extracted.blockRanges());
+    }
+
+    public DocumentTextIndex indexCommittedDocument(String documentJson) {
+        try {
+            return indexCommittedDocument(objectMapper.readTree(documentJson));
+        } catch (JacksonException e) {
+            throw new IllegalArgumentException("Invalid version document JSON", e);
+        }
+    }
+
     public CanonicalJson canonicalJson() {
         return canonicalJson;
     }
