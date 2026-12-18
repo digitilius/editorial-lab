@@ -11,7 +11,10 @@ import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Export;
+import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
+import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
@@ -82,6 +85,15 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = CheckRun.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Finding.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = Finding.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Anchor.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = Anchor.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = Source.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = Source.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();
