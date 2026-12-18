@@ -64,45 +64,45 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @ExtendWith(AuthenticatedAsAdmin.class)
-class FindingsApiIntegrationTest {
+public class FindingsApiIntegrationTest {
 
-    static final String PARAGRAPH_ID = "b_p1a0000002";
-    static final String HEADING_ID = "b_h1a0000001";
-    private static final String PASSWORD = "secret";
-
-    @Autowired
-    DataManager dataManager;
+    protected static final String PARAGRAPH_ID = "b_p1a0000002";
+    protected static final String HEADING_ID = "b_h1a0000001";
+    protected static final String PASSWORD = "secret";
 
     @Autowired
-    ObjectMapper objectMapper;
+    protected DataManager dataManager;
 
     @Autowired
-    DocumentProcessor documentProcessor;
+    protected ObjectMapper objectMapper;
 
     @Autowired
-    CheckInputService checkInputService;
+    protected DocumentProcessor documentProcessor;
+
+    @Autowired
+    protected CheckInputService checkInputService;
 
     @Value("${local.server.port}")
-    int port;
+    protected int port;
 
-    PkceTestClient client;
+    protected PkceTestClient client;
 
-    final List<RoleAssignmentEntity> roleAssignments = new ArrayList<>();
-    final List<Membership> memberships = new ArrayList<>();
-    final List<User> users = new ArrayList<>();
-    final List<EditorialOffice> offices = new ArrayList<>();
-    final List<UUID> articleIds = new ArrayList<>();
-    final List<UUID> findingIds = new ArrayList<>();
+    protected final List<RoleAssignmentEntity> roleAssignments = new ArrayList<>();
+    protected final List<Membership> memberships = new ArrayList<>();
+    protected final List<User> users = new ArrayList<>();
+    protected final List<EditorialOffice> offices = new ArrayList<>();
+    protected final List<UUID> articleIds = new ArrayList<>();
+    protected final List<UUID> findingIds = new ArrayList<>();
 
-    EditorialOffice memberOffice;
-    EditorialOffice otherOffice;
-    User authorA;
-    User authorB;
-    User editorUser;
-    User otherOfficeAuthor;
+    protected EditorialOffice memberOffice;
+    protected EditorialOffice otherOffice;
+    protected User authorA;
+    protected User authorB;
+    protected User editorUser;
+    protected User otherOfficeAuthor;
 
     @BeforeEach
-    void setUp() {
+    protected void setUp() {
         client = new PkceTestClient(port, objectMapper);
 
         memberOffice = createOffice("Findings office", "findings-office");
@@ -120,7 +120,7 @@ class FindingsApiIntegrationTest {
     }
 
     @AfterEach
-    void tearDown() {
+    protected void tearDown() {
         TestEventCleanup.prepareOfficeTeardown(dataManager, offices);
         articleIds.forEach(this::removeArticle);
         offices.forEach(this::removeOfficeArtifacts);
@@ -361,16 +361,16 @@ class FindingsApiIntegrationTest {
         assertThat(objectMapper.readTree(response.body())).hasSize(1);
     }
 
-    private int findingsCount(HttpResponse<String> response) throws Exception {
+    protected int findingsCount(HttpResponse<String> response) throws Exception {
         assertThat(response.statusCode()).isEqualTo(200);
         return objectMapper.readTree(response.body()).size();
     }
 
-    private static String findingsPath(UUID articleId) {
+    protected static String findingsPath(UUID articleId) {
         return "/articles/" + articleId + "/findings";
     }
 
-    private TextVersion commitExampleDocument(String token, UUID articleId) throws Exception {
+    protected TextVersion commitExampleDocument(String token, UUID articleId) throws Exception {
         String json = documentProcessor.normalize(loadExampleDocument()).json();
         int revision = objectMapper.readTree(
                 client.get("/api/v1/articles/" + articleId + "/draft", token).body())
@@ -401,7 +401,7 @@ class FindingsApiIntegrationTest {
         return dataManager.load(TextVersion.class).id(versionId).one();
     }
 
-    private Finding seedFindingWithAnchor(
+    protected Finding seedFindingWithAnchor(
             TextVersion version,
             String blockId,
             String quoteSubstring,
@@ -544,11 +544,11 @@ class FindingsApiIntegrationTest {
         throw new IllegalArgumentException("Block not found: " + blockId);
     }
 
-    private UUID createArticleViaApi(String token, String title) throws Exception {
+    protected UUID createArticleViaApi(String token, String title) throws Exception {
         return createArticleInOffice(token, memberOffice, title);
     }
 
-    private UUID createArticleInOffice(String token, EditorialOffice office, String title) throws Exception {
+    protected UUID createArticleInOffice(String token, EditorialOffice office, String title) throws Exception {
         String body = """
                 {"office":"%s","title":%s,"source":"paste","text":"body"}
                 """.formatted(office.getId(), objectMapper.writeValueAsString(title));
@@ -637,7 +637,12 @@ class FindingsApiIntegrationTest {
                 .ifPresent(this::removeIgnoringMembershipRule);
     }
 
-    private void removeOfficeArtifacts(EditorialOffice office) {
+    protected void removeOfficeArtifacts(EditorialOffice office) {
+        dataManager.load(com.digitilius.editoriallab.entity.EditorialMemory.class)
+                .query("select m from editlab_EditorialMemory m where m.office.id = :officeId")
+                .parameter("officeId", office.getId())
+                .list()
+                .forEach(this::removeIgnoringMembershipRule);
         dataManager.load(Article.class)
                 .query("select a from editlab_Article a where a.office.id = :officeId")
                 .parameter("officeId", office.getId())

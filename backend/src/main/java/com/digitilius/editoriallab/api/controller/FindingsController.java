@@ -51,12 +51,14 @@ public class FindingsController implements FindingsApi {
 
     @Override
     public Finding decideFinding(UUID id, FindingDecision findingDecision) {
-        throw new OperationNotImplementedException("decideFinding");
+        UUID userId = currentUserService.requireUserId();
+        return findingsApiService.decideFinding(userId, id, findingDecision);
     }
 
     @Override
     public List<Finding> decideFindingsBatch(DecideFindingsBatchRequest decideFindingsBatchRequest) {
-        throw new OperationNotImplementedException("decideFindingsBatch");
+        UUID userId = currentUserService.requireUserId();
+        return findingsApiService.decideFindingsBatch(userId, decideFindingsBatchRequest);
     }
 
     @Override

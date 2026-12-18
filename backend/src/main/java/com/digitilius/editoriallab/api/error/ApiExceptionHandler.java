@@ -14,8 +14,12 @@ import com.digitilius.editoriallab.service.ArticleHasNoCommittedVersionException
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.CheckRunNotFoundException;
 import com.digitilius.editoriallab.service.DraftConflictException;
+import com.digitilius.editoriallab.service.FindingConflictException;
+import com.digitilius.editoriallab.service.FindingNotFoundException;
 import com.digitilius.editoriallab.service.ImportNotFoundException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
+import jakarta.persistence.OptimisticLockException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -75,6 +79,33 @@ public class ApiExceptionHandler {
                 ErrorCode.NOT_FOUND,
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(FindingNotFoundException.class)
+    ResponseEntity<ProblemResponse> handleFindingNotFound(FindingNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, ProblemResponse.of(
+                ErrorCode.NOT_FOUND,
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(FindingConflictException.class)
+    ResponseEntity<ProblemResponse> handleFindingConflict(FindingConflictException exception) {
+        return problem(HttpStatus.CONFLICT, ProblemResponse.of(
+                ErrorCode.CONFLICT,
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler({OptimisticLockException.class, ObjectOptimisticLockingFailureException.class})
+    ResponseEntity<ProblemResponse> handleOptimisticLock(RuntimeException exception) {
+        return problem(HttpStatus.CONFLICT, ProblemResponse.of(
+                ErrorCode.CONFLICT,
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
                 exception.getMessage()));
     }
 

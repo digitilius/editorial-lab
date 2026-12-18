@@ -13,6 +13,7 @@ import com.digitilius.editoriallab.api.generated.model.ModelConnectionPut;
 import com.digitilius.editoriallab.api.generated.model.OfficeSettings;
 import com.digitilius.editoriallab.api.generated.model.UsageSummary;
 import com.digitilius.editoriallab.api.service.DictionaryApiService;
+import com.digitilius.editoriallab.api.service.MemoryApiService;
 import com.digitilius.editoriallab.api.service.OfficeSettingsApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
@@ -27,13 +28,16 @@ public class OfficeController implements OfficeApi {
     private final CurrentUserService currentUserService;
     private final OfficeSettingsApiService officeSettingsApiService;
     private final DictionaryApiService dictionaryApiService;
+    private final MemoryApiService memoryApiService;
 
     public OfficeController(CurrentUserService currentUserService,
                             OfficeSettingsApiService officeSettingsApiService,
-                            DictionaryApiService dictionaryApiService) {
+                            DictionaryApiService dictionaryApiService,
+                            MemoryApiService memoryApiService) {
         this.currentUserService = currentUserService;
         this.officeSettingsApiService = officeSettingsApiService;
         this.dictionaryApiService = dictionaryApiService;
+        this.memoryApiService = memoryApiService;
     }
 
     @Override
@@ -58,7 +62,7 @@ public class OfficeController implements OfficeApi {
 
     @Override
     public void deleteMemory(UUID id, UUID m) {
-        throw new OperationNotImplementedException("deleteMemory");
+        memoryApiService.deleteMemory(currentUserService.requireUserId(), id, m);
     }
 
     @Override
@@ -88,7 +92,7 @@ public class OfficeController implements OfficeApi {
 
     @Override
     public List<EditorialMemory> listMemory(UUID id) {
-        throw new OperationNotImplementedException("listMemory");
+        return memoryApiService.listMemory(currentUserService.requireUserId(), id);
     }
 
     @Override

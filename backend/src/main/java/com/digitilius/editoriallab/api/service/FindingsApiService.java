@@ -3,22 +3,36 @@
 
 package com.digitilius.editoriallab.api.service;
 
+import com.digitilius.editoriallab.api.error.ApiException;
+import com.digitilius.editoriallab.api.error.ErrorCode;
+import com.digitilius.editoriallab.api.generated.model.DecideFindingsBatchRequest;
 import com.digitilius.editoriallab.api.generated.model.Finding;
+import com.digitilius.editoriallab.api.generated.model.FindingDecision;
 import com.digitilius.editoriallab.api.generated.model.FindingSeverity;
 import com.digitilius.editoriallab.api.generated.model.FindingStatus;
 import com.digitilius.editoriallab.api.generated.model.FindingType;
 import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
 import com.digitilius.editoriallab.api.mapper.FindingApiMapper;
+import com.digitilius.editoriallab.api.support.FindingCheckTypeSupport;
 import com.digitilius.editoriallab.checks.input.CheckInputService;
 import com.digitilius.editoriallab.document.DocumentTextIndex;
 import com.digitilius.editoriallab.document.IntRange;
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.CheckType;
+import com.digitilius.editoriallab.entity.EditorialMemory;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.MemoryDecision;
+import com.digitilius.editoriallab.entity.MemoryScope;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticleService;
+import com.digitilius.editoriallab.service.FindingConflictException;
+import com.digitilius.editoriallab.service.FindingNotFoundException;
+import com.digitilius.editoriallab.service.MembershipService;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import com.digitilius.editoriallab.service.VersionService;
+import org.springframework.http.HttpStatus;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.FetchPlans;
@@ -29,11 +43,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service("editlab_FindingsApiService")
@@ -44,6 +61,8 @@ public class FindingsApiService {
     private final FindingApiMapper findingApiMapper;
     private final DataManager dataManager;
     private final CheckInputService checkInputService;
+    private final OfficeAccessService officeAccessService;
+    private final MembershipService membershipService;
     private final FetchPlan findingFetchPlan;
     private final FetchPlan anchorFetchPlan;
 
@@ -53,14 +72,22 @@ public class FindingsApiService {
             FindingApiMapper findingApiMapper,
             DataManager dataManager,
             CheckInputService checkInputService,
+            OfficeAccessService officeAccessService,
+            MembershipService membershipService,
             FetchPlans fetchPlans) {
         this.articleService = articleService;
         this.versionService = versionService;
         this.findingApiMapper = findingApiMapper;
         this.dataManager = dataManager;
         this.checkInputService = checkInputService;
+        this.officeAccessService = officeAccessService;
+        this.membershipService = membershipService;
         this.findingFetchPlan = fetchPlans.builder(com.digitilius.editoriallab.entity.Finding.class)
                 .addFetchPlan(FetchPlan.BASE)
+                .add("article", article -> article
+                        .addFetchPlan(FetchPlan.BASE)
+                        .add("currentVersion", tv -> tv.addFetchPlan(FetchPlan.BASE)))
+                .add("office", office -> office.addFetchPlan(FetchPlan.BASE))
                 .add("run", run -> run
                         .addFetchPlan(FetchPlan.BASE)
                         .add("textVersion", tv -> tv.addFetchPlan(FetchPlan.BASE)))
@@ -146,6 +173,247 @@ public class FindingsApiService {
                 .thenComparing(com.digitilius.editoriallab.entity.Finding::getId));
 
         return findingApiMapper.toFindings(included, anchorsOnTarget, sourcesByFinding);
+    }
+
+    @Transactional
+    public Finding decideFinding(UUID userId, UUID findingId, FindingDecision decisionBody) {
+        com.digitilius.editoriallab.entity.Finding finding = loadFinding(findingId);
+        officeAccessService.requireActiveMembership(userId, finding.getOffice().getId());
+        validateRememberRules(userId, List.of(finding), decisionBody);
+        ensureOpen(finding);
+        if (shouldRemember(decisionBody)) {
+            validateRememberCanStore(finding);
+        }
+        Membership membership = activeMembership(userId, finding.getOffice().getId());
+        applyDecision(finding, decisionBody, membership);
+        if (shouldRemember(decisionBody)) {
+            writeMemoryIfNeeded(finding, membership);
+        }
+        dataManager.save(finding);
+        return toFindingResponse(reloadFinding(finding.getId()));
+    }
+
+    @Transactional
+    public List<Finding> decideFindingsBatch(UUID userId, DecideFindingsBatchRequest request) {
+        List<UUID> requestedIds = request.getFindingIds();
+        FindingDecision decisionBody = request.getDecision();
+        if (requestedIds.isEmpty()) {
+            validateRememberRules(userId, List.of(), decisionBody);
+            return List.of();
+        }
+        LinkedHashSet<UUID> uniqueIds = new LinkedHashSet<>(requestedIds);
+        Map<UUID, com.digitilius.editoriallab.entity.Finding> byId = loadFindingsByIds(uniqueIds);
+        for (UUID id : uniqueIds) {
+            if (!byId.containsKey(id)) {
+                throw new FindingNotFoundException(id);
+            }
+        }
+        Collection<com.digitilius.editoriallab.entity.Finding> findings = byId.values();
+        validateRememberRules(userId, findings, decisionBody);
+        if (shouldRemember(decisionBody)) {
+            for (com.digitilius.editoriallab.entity.Finding finding : findings) {
+                validateRememberCanStore(finding);
+            }
+        }
+        for (com.digitilius.editoriallab.entity.Finding finding : findings) {
+            ensureOpen(finding);
+        }
+        Map<UUID, Finding> responses = new LinkedHashMap<>();
+        for (UUID id : uniqueIds) {
+            com.digitilius.editoriallab.entity.Finding finding = byId.get(id);
+            officeAccessService.requireActiveMembership(userId, finding.getOffice().getId());
+            Membership membership = activeMembership(userId, finding.getOffice().getId());
+            applyDecision(finding, decisionBody, membership);
+            if (shouldRemember(decisionBody)) {
+                writeMemoryIfNeeded(finding, membership);
+            }
+            dataManager.save(finding);
+            responses.put(id, toFindingResponse(reloadFinding(finding.getId())));
+        }
+        return requestedIds.stream().map(responses::get).toList();
+    }
+
+    private com.digitilius.editoriallab.entity.Finding loadFinding(UUID findingId) {
+        return dataManager.load(com.digitilius.editoriallab.entity.Finding.class)
+                .id(findingId)
+                .fetchPlan(findingFetchPlan)
+                .optional()
+                .orElseThrow(() -> new FindingNotFoundException(findingId));
+    }
+
+    private com.digitilius.editoriallab.entity.Finding reloadFinding(UUID findingId) {
+        return dataManager.load(com.digitilius.editoriallab.entity.Finding.class)
+                .id(findingId)
+                .fetchPlan(findingFetchPlan)
+                .one();
+    }
+
+    private Map<UUID, com.digitilius.editoriallab.entity.Finding> loadFindingsByIds(Set<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<com.digitilius.editoriallab.entity.Finding> loaded = dataManager
+                .load(com.digitilius.editoriallab.entity.Finding.class)
+                .query("select f from editlab_Finding f where f.id in :ids")
+                .parameter("ids", ids)
+                .fetchPlan(findingFetchPlan)
+                .list();
+        Map<UUID, com.digitilius.editoriallab.entity.Finding> byId = new LinkedHashMap<>();
+        for (com.digitilius.editoriallab.entity.Finding finding : loaded) {
+            byId.put(finding.getId(), finding);
+        }
+        return byId;
+    }
+
+    private Finding toFindingResponse(com.digitilius.editoriallab.entity.Finding finding) {
+        Article article = finding.getArticle();
+        TextVersion currentVersion = article == null ? null : article.getCurrentVersion();
+        UUID findingId = finding.getId();
+        if (currentVersion == null) {
+            Map<UUID, List<Source>> sources = loadSources(List.of(findingId));
+            return findingApiMapper.toFinding(finding, List.of(), sources.getOrDefault(findingId, List.of()));
+        }
+        Map<UUID, List<com.digitilius.editoriallab.entity.Anchor>> anchorsOnTarget =
+                loadAnchorsOnTarget(List.of(findingId), currentVersion.getId());
+        DocumentTextIndex textIndex = checkInputService.indexTextVersion(currentVersion);
+        Map<String, Integer> blockOrder = buildBlockOrder(textIndex);
+        List<com.digitilius.editoriallab.entity.Anchor> sortedAnchors =
+                sortAnchors(anchorsOnTarget.getOrDefault(findingId, List.of()), blockOrder);
+        Map<UUID, List<Source>> sources = loadSources(List.of(findingId));
+        return findingApiMapper.toFinding(
+                finding,
+                sortedAnchors,
+                sources.getOrDefault(findingId, List.of()));
+    }
+
+    private void applyDecision(
+            com.digitilius.editoriallab.entity.Finding finding,
+            FindingDecision decisionBody,
+            Membership membership) {
+        com.digitilius.editoriallab.entity.FindingStatus newStatus =
+                toEntityStatus(decisionBody.getDecision());
+        finding.setStatus(newStatus);
+        finding.setDecidedBy(membership);
+        finding.setDecidedAt(OffsetDateTime.now());
+        finding.setDecisionComment(normalizeComment(decisionBody.getComment()));
+    }
+
+    private void writeMemoryIfNeeded(com.digitilius.editoriallab.entity.Finding finding, Membership membership) {
+        String fingerprint = finding.getFingerprint().trim();
+        CheckType checkType = FindingCheckTypeSupport.resolve(finding);
+        if (checkType == null) {
+            throw validation("check type cannot be determined for this finding");
+        }
+        MemoryScope scope = MemoryScope.OFFICE;
+        boolean exists = dataManager.load(EditorialMemory.class)
+                .query("select m from editlab_EditorialMemory m where m.office.id = :officeId "
+                        + "and m.fingerprint = :fingerprint and m.checkType = :checkType and m.scope = :scope")
+                .parameter("officeId", finding.getOffice().getId())
+                .parameter("fingerprint", fingerprint)
+                .parameter("checkType", checkType.getId())
+                .parameter("scope", scope.getId())
+                .optional()
+                .isPresent();
+        if (exists) {
+            return;
+        }
+        EditorialMemory memory = dataManager.create(EditorialMemory.class);
+        memory.setOffice(finding.getOffice());
+        memory.setFingerprint(fingerprint);
+        memory.setCheckType(checkType);
+        memory.setScope(scope);
+        memory.setDecision(MemoryDecision.DO_NOT_SHOW);
+        memory.setCreatedByMembership(membership);
+        memory.setSourceFinding(finding);
+        memory.setQuote(resolveMemoryQuote(finding));
+        dataManager.save(memory);
+    }
+
+    @Nullable
+    private String resolveMemoryQuote(com.digitilius.editoriallab.entity.Finding finding) {
+        Article article = finding.getArticle();
+        TextVersion current = article == null ? null : article.getCurrentVersion();
+        if (current != null) {
+            List<com.digitilius.editoriallab.entity.Anchor> anchors = dataManager
+                    .load(com.digitilius.editoriallab.entity.Anchor.class)
+                    .query("select a from editlab_Anchor a where a.finding.id = :findingId "
+                            + "and a.textVersion.id = :versionId order by a.createdDate desc, a.id desc")
+                    .parameter("findingId", finding.getId())
+                    .parameter("versionId", current.getId())
+                    .list();
+            if (!anchors.isEmpty() && anchors.get(0).getQuote() != null) {
+                return anchors.get(0).getQuote();
+            }
+        }
+        return finding.getRequirementQuote();
+    }
+
+    private void validateRememberRules(
+            UUID userId,
+            Collection<com.digitilius.editoriallab.entity.Finding> findings,
+            FindingDecision decisionBody) {
+        if (!Boolean.TRUE.equals(decisionBody.getRemember())) {
+            return;
+        }
+        Set<UUID> officeIds = new LinkedHashSet<>();
+        for (com.digitilius.editoriallab.entity.Finding finding : findings) {
+            officeIds.add(finding.getOffice().getId());
+        }
+        for (UUID officeId : officeIds) {
+            officeAccessService.requireEditor(userId, officeId);
+        }
+        if (decisionBody.getDecision() != FindingDecision.DecisionEnum.REJECT) {
+            throw validation("remember is only allowed with reject decision");
+        }
+    }
+
+    private void validateRememberCanStore(com.digitilius.editoriallab.entity.Finding finding) {
+        String fingerprint = finding.getFingerprint();
+        if (fingerprint == null || fingerprint.isBlank()) {
+            throw validation("fingerprint is required to remember this finding");
+        }
+        if (FindingCheckTypeSupport.resolve(finding) == null) {
+            throw validation("check type cannot be determined for this finding");
+        }
+    }
+
+    private static void ensureOpen(com.digitilius.editoriallab.entity.Finding finding) {
+        com.digitilius.editoriallab.entity.FindingStatus status = finding.getStatus();
+        if (status == null || !status.isOpen()) {
+            throw new FindingConflictException("Finding is not open for a new decision: " + finding.getId());
+        }
+    }
+
+    private Membership activeMembership(UUID userId, UUID officeId) {
+        return membershipService.findActiveMembership(userId, officeId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN, ErrorCode.NO_MEMBERSHIP, "No active membership in this office"));
+    }
+
+    private static boolean shouldRemember(FindingDecision decisionBody) {
+        return Boolean.TRUE.equals(decisionBody.getRemember())
+                && decisionBody.getDecision() == FindingDecision.DecisionEnum.REJECT;
+    }
+
+    private static com.digitilius.editoriallab.entity.FindingStatus toEntityStatus(
+            FindingDecision.DecisionEnum decision) {
+        return switch (decision) {
+            case ACCEPT -> com.digitilius.editoriallab.entity.FindingStatus.ACCEPTED;
+            case REJECT -> com.digitilius.editoriallab.entity.FindingStatus.REJECTED;
+            case WITHDRAW -> com.digitilius.editoriallab.entity.FindingStatus.WITHDRAWN;
+        };
+    }
+
+    @Nullable
+    private static String normalizeComment(@Nullable String comment) {
+        if (comment == null || comment.isBlank()) {
+            return null;
+        }
+        return comment;
+    }
+
+    private static ApiException validation(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, message);
     }
 
     @Nullable
