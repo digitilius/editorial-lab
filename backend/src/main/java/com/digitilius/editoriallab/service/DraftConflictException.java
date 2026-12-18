@@ -10,7 +10,8 @@ public class DraftConflictException extends RuntimeException {
 
     public enum Reason {
         NOT_ASSIGNEE,
-        STALE_REVISION
+        STALE_REVISION,
+        DRAFT_DIRTY
     }
 
     private final Reason reason;

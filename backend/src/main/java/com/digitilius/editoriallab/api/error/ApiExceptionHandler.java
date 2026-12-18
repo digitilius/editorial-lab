@@ -72,6 +72,7 @@ public class ApiExceptionHandler {
         ErrorCode code = switch (exception.getReason()) {
             case NOT_ASSIGNEE -> ErrorCode.NOT_ASSIGNEE;
             case STALE_REVISION -> ErrorCode.STALE_REVISION;
+            case DRAFT_DIRTY -> ErrorCode.DRAFT_DIRTY;
         };
         return problem(HttpStatus.CONFLICT, ProblemResponse.of(
                 code,
