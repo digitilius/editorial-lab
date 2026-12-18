@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
+import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import io.jmix.security.model.EntityPolicyAction;
 import io.jmix.security.model.SecurityScope;
@@ -29,5 +30,7 @@ public interface EditorRole extends MemberRole {
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
     @EntityPolicy(entityClass = OfficeSettings.class,
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    @EntityPolicy(entityClass = EditorialMemory.class,
+            actions = {EntityPolicyAction.CREATE, EntityPolicyAction.DELETE})
     void modifyDictionariesAndSettings();
 }
