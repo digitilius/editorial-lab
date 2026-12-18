@@ -130,6 +130,9 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
+    // The suite keeps ~10 cached Spring contexts alive; the default 512m test heap ran out of
+    // memory on CI once db-scheduler and the cleanup job were added (UserUiTest failed with OutOfMemoryError).
+    maxHeapSize = '1g'
 }
 
 def openApiContractFile = file("${layout.projectDirectory.asFile}/../api/openapi.yaml")
