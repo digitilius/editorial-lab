@@ -1,0 +1,121 @@
+{
+  "type": "doc",
+  "attrs": {
+    "schemaVersion": 1
+  },
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "blockId": "b_t3h0000001",
+        "level": 1
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Почему Kafka не очередь"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_t3p0000002"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Он сказал \"привет\" всем. Одно - другое."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_t3p0000003"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Этот абзац не меняется между версиями."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_t3p0000004"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Мы строили дом. Потом снова строили."
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "blockId": "b_t3l0000001"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "blockId": "b_t3i0000001"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "blockId": "b_t3p0000005"
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "без ZooKeeper"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_t3p0000006"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_t3p0000007"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_t3p0000008"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово."
+        }
+      ]
+    }
+  ]
+}
