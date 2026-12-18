@@ -68,6 +68,25 @@ public class DomainEventSsePublisher {
                 .build());
     }
 
+    public void publishRunFinished(@Nullable EditorialOffice office, @Nullable Article article, @Nullable UUID runId) {
+        if (article == null || article.getId() == null || runId == null) {
+            return;
+        }
+        UUID officeId = resolveOfficeId(office, article);
+        if (officeId == null) {
+            return;
+        }
+        Map<String, Object> payload = Map.of(
+                "type", EventType.RUN_FINISHED.getId(),
+                "articleId", article.getId().toString(),
+                "officeId", officeId.toString(),
+                "runId", runId.toString());
+        sseEventPublisher.publish(SseEventRequest.builder(EventType.RUN_FINISHED.getId())
+                .topic("office:" + officeId)
+                .payload(payload)
+                .build());
+    }
+
     @Nullable
     private UUID resolveOfficeId(@Nullable EditorialOffice office, Article article) {
         if (office != null && office.getId() != null) {

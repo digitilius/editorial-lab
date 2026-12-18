@@ -28,14 +28,26 @@ export function useLiveEvents(): LiveConnectionState {
         void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
         return;
       }
+      if (event.type === "run.finished") {
+        if (event.articleId) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.passport(event.articleId) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.findingsAll(event.articleId) });
+        } else {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.findingsPrefix });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.passportPrefix });
+        }
+        return;
+      }
       if (event.type === "article.changed") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
         void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
         if (event.articleId) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.article(event.articleId) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.findingsAll(event.articleId) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.passport(event.articleId) });
         }
       }
-      // chat.delta/chat.message/run.finished are not shown on these screens.
+      // chat.delta and chat.message are not shown on these screens.
     }
 
     function onOpen(_wasReconnect: boolean): void {
@@ -44,6 +56,8 @@ export function useLiveEvents(): LiveConnectionState {
       // have missed events outside the replay window.
       void queryClient.invalidateQueries({ queryKey: queryKeys.actionsAll });
       void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.findingsPrefix });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.passportPrefix });
     }
 
     void connectLiveEvents({

@@ -1,6 +1,10 @@
 // Copyright 2026 Stanislav Makarov and contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { FindingsFilters } from "../findings/findingsSource";
+
+export type { FindingsFilters };
+
 export interface ActionsFilters {
   office?: string;
   state?: string;
@@ -22,4 +26,11 @@ export const queryKeys = {
   articlesAll: ["articles"] as const,
   articles: (filters: ArticlesFilters) => ["articles", filters] as const,
   article: (id: string) => ["article", id] as const,
+  findingsPrefix: ["findings"] as const,
+  findingsAll: (articleId: string) => ["findings", articleId] as const,
+  findings: (articleId: string, filters: FindingsFilters = {}) =>
+    ["findings", articleId, filters] as const,
+  passportPrefix: ["passport"] as const,
+  passport: (articleId: string) => ["passport", articleId] as const,
+  discussion: (findingId: string) => ["discussion", findingId] as const,
 };

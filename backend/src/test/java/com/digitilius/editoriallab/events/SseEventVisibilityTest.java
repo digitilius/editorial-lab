@@ -95,6 +95,19 @@ class SseEventVisibilityTest {
     }
 
     @Test
+    void editorSeesRunFinishedForAccessibleArticle() {
+        UUID runId = UUID.randomUUID();
+        assertThat(visibleRunFinished(editor.getId(), articleByAuthor.getId(), office.getId(), runId)).isTrue();
+    }
+
+    @Test
+    void otherAuthorDoesNotSeeRunFinished() {
+        UUID runId = UUID.randomUUID();
+        assertThat(visibleRunFinished(otherAuthor.getId(), articleByAuthor.getId(), office.getId(), runId))
+                .isFalse();
+    }
+
+    @Test
     void authorSeesOwnArticle() {
         assertThat(visible(author.getId(), articleByAuthor.getId(), office.getId())).isTrue();
     }
@@ -143,11 +156,23 @@ class SseEventVisibilityTest {
         return visibilityService.isVisible(event, userId);
     }
 
+    private boolean visibleRunFinished(UUID userId, UUID articleId, UUID officeId, UUID runId) {
+        SseEvent event = runFinishedEvent(articleId, officeId, runId);
+        return visibilityService.isVisible(event, userId);
+    }
+
     private SseEvent articleChangedEvent(UUID articleId, UUID officeId) {
         String payload = """
                 {"type":"article.changed","articleId":"%s","officeId":"%s"}
                 """.formatted(articleId, officeId);
         return new SseEvent(1L, Instant.now(), "article.changed", null, null, "office:" + officeId, payload);
+    }
+
+    private SseEvent runFinishedEvent(UUID articleId, UUID officeId, UUID runId) {
+        String payload = """
+                {"type":"run.finished","articleId":"%s","officeId":"%s","runId":"%s"}
+                """.formatted(articleId, officeId, runId);
+        return new SseEvent(1L, Instant.now(), "run.finished", null, null, "office:" + officeId, payload);
     }
 
     private EditorialOffice saveOffice(String suffix) {

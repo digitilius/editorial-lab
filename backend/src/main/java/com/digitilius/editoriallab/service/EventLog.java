@@ -99,6 +99,8 @@ public class EventLog {
             domainEventSsePublisher.publishArticleChanged(office, article);
         } else if (type == EventType.ACTION_CREATED && targetId != null) {
             domainEventSsePublisher.publishActionCreated(office, article, targetId);
+        } else if ((type == EventType.RUN_FINISHED || type == EventType.RUN_FAILED) && targetId != null) {
+            domainEventSsePublisher.publishRunFinished(office, article, targetId);
         }
         return saved;
     }

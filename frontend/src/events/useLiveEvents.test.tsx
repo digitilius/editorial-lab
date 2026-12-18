@@ -65,7 +65,7 @@ describe("useLiveEvents", () => {
     });
   });
 
-  it("invalidates actions, articles and article on article.changed", async () => {
+  it("invalidates actions, articles, article, passport and findings on article.changed", async () => {
     let onEvent: ((e: SseEvent) => void) | undefined;
     connectLiveEventsMock.mockImplementation(async (options: { onEvent: (e: SseEvent) => void }) => {
       onEvent = options.onEvent;
@@ -88,6 +88,58 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.article("art-9") });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passport("art-9") });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsAll("art-9") });
+    });
+  });
+
+  it("invalidates passport and findings for the article on run.finished", async () => {
+    let onEvent: ((e: SseEvent) => void) | undefined;
+    connectLiveEventsMock.mockImplementation(async (options: { onEvent: (e: SseEvent) => void }) => {
+      onEvent = options.onEvent;
+      return;
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(connectLiveEventsMock).toHaveBeenCalledTimes(1));
+    onEvent?.({ type: "run.finished", articleId: "art-9", runId: "run-1" });
+
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passport("art-9") });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsAll("art-9") });
+    });
+  });
+
+  it("invalidates passport and findings prefixes on run.finished without articleId", async () => {
+    let onEvent: ((e: SseEvent) => void) | undefined;
+    connectLiveEventsMock.mockImplementation(async (options: { onEvent: (e: SseEvent) => void }) => {
+      onEvent = options.onEvent;
+      return;
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(connectLiveEventsMock).toHaveBeenCalledTimes(1));
+    onEvent?.({ type: "run.finished", runId: "run-1" });
+
+    await waitFor(() => {
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsPrefix });
     });
   });
 
@@ -115,6 +167,8 @@ describe("useLiveEvents", () => {
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
     });
   });
 
@@ -142,6 +196,8 @@ describe("useLiveEvents", () => {
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
     });
   });
 
