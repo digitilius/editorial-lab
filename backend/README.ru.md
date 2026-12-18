@@ -68,4 +68,11 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 - `POST /versions/{id}/exports` собирает docx или markdown (zip с `media/`, если в тексте есть картинки) и отдаёт подписанную ссылку на скачивание.
 - Картинки и файлы экспорта отдаются на `/files/**` по подписанным HMAC ссылкам без Bearer (по умолчанию 15 минут); вне локальной разработки задайте `EDITORIAL_FILES_SIGNING_SECRET`.
 
+Задача db-scheduler периодически удаляет неиспользованные импорты (без связанного материала), старше срока хранения, вместе с исходным docx и промежуточными картинками в `ContentStorage`. Импорты, уже привязанные к материалу, и их файлы сохраняются.
+
+| Переменная / свойство | По умолчанию | Назначение |
+| --- | --- | --- |
+| `editorial.imports.unused-retention` / `EDITORIAL_IMPORTS_UNUSED_RETENTION` | `7d` | Удалять неиспользованные импорты старше этого срока |
+| `editorial.imports.cleanup-interval` / `EDITORIAL_IMPORTS_CLEANUP_INTERVAL` | `6h` | Как часто запускается очистка неиспользованных импортов |
+
 Приёмочные тесты используют синтетическую фикстуру из `src/test/resources/fixtures` (см. README рядом); реальные документы в репозиторий не попадают. Дизайн: [import-export.md](../docs/architecture/import-export.md).

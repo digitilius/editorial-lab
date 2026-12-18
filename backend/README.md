@@ -68,4 +68,11 @@ The core converts documents with [Pandoc](https://pandoc.org/) (see "Build and t
 - `POST /versions/{id}/exports` builds docx or markdown (a zip with `media/` when the text has images) and returns a signed download URL.
 - Images and export files are served at `/files/**` by HMAC-signed URLs without a Bearer token (15 minutes by default); set `EDITORIAL_FILES_SIGNING_SECRET` outside local development.
 
+A db-scheduler job periodically deletes unused imports (`article` unset) older than the retention period, removing their source docx and staged media files from `ContentStorage`. Imports already linked to an article are kept with their files.
+
+| Variable / property | Default | Purpose |
+| --- | --- | --- |
+| `editorial.imports.unused-retention` / `EDITORIAL_IMPORTS_UNUSED_RETENTION` | `7d` | Delete unused imports older than this |
+| `editorial.imports.cleanup-interval` / `EDITORIAL_IMPORTS_CLEANUP_INTERVAL` | `6h` | How often the unused-import cleanup job runs |
+
 The acceptance tests use the synthetic fixture in `src/test/resources/fixtures` (see its README); real documents are never committed. Design: [import-export.md](../docs/architecture/import-export.md) (Russian).
