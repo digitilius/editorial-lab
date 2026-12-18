@@ -14,7 +14,6 @@ import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.files.ContentStorage;
-import com.digitilius.editoriallab.files.JmixContentStorage;
 import com.digitilius.editoriallab.scheduler.UnusedImportCleanupSchedulerConfiguration;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
@@ -24,6 +23,7 @@ import io.jmix.core.FileRef;
 import io.jmix.core.FileStorage;
 import io.jmix.core.FileStorageLocator;
 import io.jmix.core.SaveContext;
+import io.jmix.core.security.SystemAuthenticator;
 import io.jmix.core.security.UserRepository;
 import io.jmix.data.PersistenceHints;
 import java.io.ByteArrayInputStream;
@@ -36,18 +36,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -57,7 +52,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("test")
 @ExtendWith(AuthenticatedAsAdmin.class)
-@TestPropertySource(properties = "editorial.imports.unused-retention=1d")
 class UnusedImportCleanupServiceTest {
 
     private static final OffsetDateTime STALE_CREATED = OffsetDateTime.now().minusDays(8);
@@ -71,6 +65,15 @@ class UnusedImportCleanupServiceTest {
 
     @Autowired
     UnusedImportCleanupService cleanupService;
+
+    @Autowired
+    UnusedImportCleanupProperties cleanupProperties;
+
+    @Autowired
+    SystemAuthenticator systemAuthenticator;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     @Autowired
     ObjectMapper objectMapper;
@@ -178,37 +181,56 @@ class UnusedImportCleanupServiceTest {
         assertThat(Void.class).isEqualTo(task.orElseThrow().getDataClass());
     }
 
-    @Nested
-    @org.springframework.context.annotation.Import(FailingDeleteStorageConfiguration.class)
-    class WhenContentStorageDeleteFailsForOneImport {
+    @Test
+    void otherStaleImportsAreStillRemovedWhenDeleteFailsForOneImport() {
+        EditorialOffice office = saveOffice();
 
-        @Autowired
-        FailingDeleteTarget failingDeleteTarget;
+        StagedImportFixture good = createUnusedImport(office, ImportStatus.DONE, true);
+        backdateCreatedDate(good.importId(), STALE_CREATED);
 
-        @Test
-        void otherStaleImportsAreStillRemoved() {
-            EditorialOffice office = saveOffice();
+        StagedImportFixture bad = createUnusedImport(office, ImportStatus.FAILED, false);
+        backdateCreatedDate(bad.importId(), STALE_CREATED);
+        String failingRef = bad.sourceFile().toString();
 
-            StagedImportFixture good = createUnusedImport(office, ImportStatus.DONE, true);
-            backdateCreatedDate(good.importId(), STALE_CREATED);
+        ContentStorage failingStorage = new ContentStorage() {
+            @Override
+            public FileRef store(String key, InputStream content) {
+                return contentStorage.store(key, content);
+            }
 
-            StagedImportFixture bad = createUnusedImport(office, ImportStatus.FAILED, false);
-            backdateCreatedDate(bad.importId(), STALE_CREATED);
-            Import badRow = dataManager.load(Import.class).id(bad.importId()).one();
-            failingDeleteTarget.failOnDelete(badRow.getFile());
+            @Override
+            public InputStream open(FileRef file) {
+                return contentStorage.open(file);
+            }
 
-            UnusedImportCleanupResult result = cleanupService.runOnce();
+            @Override
+            public void delete(FileRef file) {
+                if (file != null && failingRef.equals(file.toString())) {
+                    throw new IllegalStateException("Simulated delete failure for " + file);
+                }
+                contentStorage.delete(file);
+            }
+        };
 
-            assertThat(result.importsRemoved()).isEqualTo(1);
-            assertThat(result.failures()).isEqualTo(1);
+        UnusedImportCleanupService isolatedService = new UnusedImportCleanupService(
+                cleanupProperties,
+                dataManager,
+                failingStorage,
+                systemAuthenticator,
+                objectMapper,
+                transactionManager);
 
-            assertImportAbsent(good.importId());
-            assertFileAbsent(good.sourceFile());
-            assertFileAbsent(good.stagedFile());
+        UnusedImportCleanupResult result = isolatedService.runOnce();
 
-            assertImportPresent(bad.importId());
-            assertFilePresent(bad.sourceFile());
-        }
+        assertThat(result.importsRemoved()).isEqualTo(1);
+        assertThat(result.failures()).isEqualTo(1);
+
+        assertImportAbsent(good.importId());
+        assertFileAbsent(good.sourceFile());
+        assertFileAbsent(good.stagedFile());
+
+        assertImportPresent(bad.importId());
+        assertFilePresent(bad.sourceFile());
     }
 
     private EditorialOffice saveOffice() {
@@ -258,10 +280,11 @@ class UnusedImportCleanupServiceTest {
     private void linkImportToArticle(UUID importId, EditorialOffice office, Membership author) {
         Article article = dataManager.create(Article.class);
         article.setOffice(office);
-        article.setTitle("Linked article");
+        article.setTitle("Used import article");
         article.setAuthor(author);
         article.setSource(ArticleSource.UPLOAD);
         article = dataManager.save(article);
+
         Import importRow = dataManager.load(Import.class).id(importId).one();
         importRow.setArticle(article);
         dataManager.save(importRow);
@@ -274,77 +297,28 @@ class UnusedImportCleanupServiceTest {
                 importId);
     }
 
-    private static ByteArrayInputStream bytes(String value) {
-        return new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8));
+    private void assertImportAbsent(UUID importId) {
+        assertThat(dataManager.load(Import.class).id(importId).optional()).isEmpty();
     }
 
     private void assertImportPresent(UUID importId) {
         assertThat(dataManager.load(Import.class).id(importId).optional()).isPresent();
     }
 
-    private void assertImportAbsent(UUID importId) {
-        assertThat(dataManager.load(Import.class).id(importId).optional()).isEmpty();
+    private void assertFileAbsent(FileRef file) {
+        FileStorage storage = fileStorageLocator.getByName(file.getStorageName());
+        assertThat(storage.fileExists(file)).isFalse();
     }
 
-    private void assertFilePresent(FileRef fileRef) {
-        assertThat(fileStorage().fileExists(fileRef)).isTrue();
+    private void assertFilePresent(FileRef file) {
+        FileStorage storage = fileStorageLocator.getByName(file.getStorageName());
+        assertThat(storage.fileExists(file)).isTrue();
     }
 
-    private void assertFileAbsent(FileRef fileRef) {
-        assertThat(fileStorage().fileExists(fileRef)).isFalse();
-    }
-
-    private FileStorage fileStorage() {
-        return fileStorageLocator.getDefault();
+    private static InputStream bytes(String text) {
+        return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
     }
 
     private record StagedImportFixture(UUID importId, FileRef sourceFile, FileRef stagedFile) {
-    }
-
-    static final class FailingDeleteTarget {
-
-        private volatile String fileRefToFail;
-
-        void failOnDelete(FileRef fileRef) {
-            this.fileRefToFail = fileRef.toString();
-        }
-
-        boolean shouldFail(FileRef fileRef) {
-            return fileRefToFail != null && fileRefToFail.equals(fileRef.toString());
-        }
-    }
-
-    @TestConfiguration
-    static class FailingDeleteStorageConfiguration {
-
-        @Bean
-        FailingDeleteTarget failingDeleteTarget() {
-            return new FailingDeleteTarget();
-        }
-
-        @Bean
-        @Primary
-        ContentStorage failingContentStorage(
-                @Qualifier("editlab_ContentStorage") JmixContentStorage delegate, FailingDeleteTarget target) {
-            return new ContentStorage() {
-                @Override
-                public FileRef store(String key, InputStream content) {
-                    return delegate.store(key, content);
-                }
-
-                @Override
-                public InputStream open(FileRef file) {
-                    return delegate.open(file);
-                }
-
-                @Override
-                public void delete(FileRef file) {
-                    if (target.shouldFail(file)) {
-                        throw new IllegalStateException("Simulated delete failure");
-                    }
-                    delegate.delete(file);
-                }
-            };
-        }
     }
 }
