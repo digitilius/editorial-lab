@@ -13,6 +13,7 @@ public enum ErrorCode {
     NO_MEMBERSHIP,
     ROLE_REQUIRED,
     NOT_FOUND,
+    DRAFT_DIRTY,
     NOT_ASSIGNEE,
     STALE_REVISION,
     UNKNOWN_NODE,
