@@ -102,9 +102,10 @@ jobs:
             | tar -xz -C /tmp
           sudo mv /tmp/oasdiff /usr/local/bin/oasdiff
           oasdiff --version
-      - name: Compare contract with springdoc output (report only)
-        # Report-only until the springdoc-vs-contract differences are resolved (step 1.4.6, #58):
-        # the first run found about 255 ERR-level findings, mostly springdoc artefacts.
+      - name: Gate contract against springdoc output (oasdiff ERR)
+        # Aligned springdoc snapshot (#65); remaining ERR items are listed in backend/openapi/oasdiff-err-ignore.txt.
         run: |
-          oasdiff breaking api/openapi.yaml backend-artifact/springdoc.json --strip-prefix-revision /api/v1 | tee oasdiff-report.txt
+          set -o pipefail
+          oasdiff breaking api/openapi.yaml backend-artifact/springdoc.json --strip-prefix-revision /api/v1 \
+            --err-ignore backend/openapi/oasdiff-err-ignore.txt --fail-on ERR | tee oasdiff-report.txt
           echo "oasdiff ERR/WARN findings: $(grep -cE '^(error|warning)' oasdiff-report.txt || true)" >> "$GITHUB_STEP_SUMMARY"
