@@ -3,7 +3,7 @@
 Статус: 2026-11-03, контракт принят (все 10 решений ниже). Основа: `../check-orchestration.md`, `../modules.md` (модули 4, 5, 6), `anchor.md`, `document-schema.md`, `llm-gateway.md`, `../../model/states-and-checks.md` («Состав проверок MVP», «Переход → блокирующие находки»), `../../model/entities.md` (`CheckRun`, `CheckJob`, `Finding`, `PromptVersion`).
 
 ## Роли
-- **Движок** (модуль 4): берёт `CheckJob` из очереди, собирает вход, вызывает блок, валидирует выход, пишет находки, якоря, `CheckRun.report`, метрики, событие `run.finished`.
+- **Движок** (модуль 4): берёт логические `CheckJob` из очереди db-scheduler (`scheduled_tasks`), собирает вход, вызывает блок, валидирует выход, пишет находки, якоря, `CheckRun.report`, метрики, событие `run.finished`.
 - **Блок** — Spring-бин, реализующий `CheckBlock`. Чистая функция «вход → результат»: ничего не пишет в БД, не шлёт события, не меняет документ. LLM — только через `LlmGateway`.
 - Один `CheckRun` = один `CheckType` = один или несколько блоков этого типа (например, `style` = повторы + длинные предложения + штампы). Отчёт прогона — сумма отчётов блоков.
 
@@ -91,7 +91,7 @@ public interface BlockContext {
 - Исключения:
 | Исключение | Смысл | Движок |
 |---|---|---|
-| `TransientCheckException` | сеть, 429, 5xx модели, таймаут модели | повтор: 3 попытки, 10 с → 60 с → 5 мин, `CheckJob.attempts` |
+| `TransientCheckException` | сеть, 429, 5xx модели, таймаут модели | повтор: 3 попытки, 10 с → 60 с → 5 мин; учёт попыток — **`consecutive_failures`** в строке `scheduled_tasks` (задержки — политика движка / db-scheduler, не отдельная колонка) |
 | `QuotaExceededException` | из шлюза | без повтора, прогон `failed`, причина «квота» |
 | `InvalidOutputException` | ответ модели не прошёл схему после ремонта | 1 повтор, затем `failed` блока |
 | `CheckBlockException` (прочее) | ошибка логики | без повтора, `failed`, стек в лог |

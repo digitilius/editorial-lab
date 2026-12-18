@@ -124,7 +124,7 @@ flowchart LR
 
 **Назначение.** Движок проверок на Java внутри ядра: прогон на зафиксированной версии, очередь заданий в PostgreSQL, воркеры, находки с якорями, паспорт, инвалидация по изменённым блокам, решения и память «больше не показывать» (`check-orchestration.md`, `anchoring.md`, `processes.md`). Этапы 3 и 5.
 
-**Владеет.** `CheckRun` (`checkType`, `scope`, `blockIds`, `status`, `report`, `modelConnection`), `CheckJob` (`status`, `attempts`, `lockedBy`, `lockedUntil`, `payload`), `Finding`, `Anchor`, `Source`, `Discussion`, `EditorialMemory`.
+**Владеет.** `CheckRun` (`checkType`, `scope`, `blockIds`, `status`, `report`, `modelConnection`), логическая очередь **`CheckJob`** (строки в **`scheduled_tasks`**, db-scheduler: `task_data`, `picked` / `picked_by` / `last_heartbeat`, `consecutive_failures` — не отдельная Jmix-сущность), `Finding`, `Anchor`, `Source`, `Discussion`, `EditorialMemory`.
 
 **Зависимости.** 1 (настройки `enabledChecks`, справочники, права `finding.decide`), 2 (версия, `plainText`, блоки), 9 (`run.started/finished/failed`, `finding.decided`). Исполнители блоков — 5 (без LLM) и LLM-блоки через 6. Перед запуском — проверка квоты в 6.
 

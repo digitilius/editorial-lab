@@ -146,7 +146,17 @@ article, authorKind (human / agent), membership (для человека), text,
 Паспорт = все прогоны материала. Связи: 1–N Находка, 1–N Запись расхода.
 
 ### Задание очереди (CheckJob) [MVP]
-run, status, attempts, lockedBy, lockedUntil, payload. Таблица в PostgreSQL, воркеры в ядре.
+`CheckJob` — логическая единица очереди проверок, **не** Jmix-сущность. Хранение: строка в таблице **`scheduled_tasks`** (библиотека db-scheduler), воркеры в ядре.
+
+| Смысл в модели | Поле `scheduled_tasks` |
+|---|---|
+| прогон / тип работы | `task_name` |
+| ключ идемпотентности `(runId, blockId)` | `task_instance` |
+| payload | `task_data` |
+| блокировка | `picked`, `picked_by`, `last_heartbeat` |
+| попытки | **`consecutive_failures`** (не отдельный `attempts`) |
+
+Статус **не** enum в БД: выводится из состояния строки и политики db-scheduler (очередь / в работе / успех / сбой).
 
 ### Находка (Finding) [MVP]
 | Атрибут | Тип | Заметка |
@@ -275,7 +285,6 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 |---|---|---|
 | ArticleState | ASSIGNMENT 10, DRAFT 20, REVIEW 30, MEANING_CLOSED 40, VERIFIED 50, AGREED 60, READY_TO_RELEASE 70, PUBLISHED 80, CORRECTED 90, REJECTED 100 | все, кроме VERIFIED, AGREED, CORRECTED; эти три в MVP в API не отдаются (в `openapi.yaml` их нет), попадание в API — явная ошибка, не отображение (решено 2026-12-13) |
 | CheckRunStatus | QUEUED 10, RUNNING 20, DONE 30, FAILED 40, OUTDATED 50 | да |
-| CheckJobStatus | PENDING 10, LOCKED 20, DONE 30, FAILED 40 | да |
 | FindingStatus | OPEN 10, IN_PROGRESS 20, ACCEPTED 30, REJECTED 40, WITHDRAWN 50, OUTDATED 60 | да |
 | FindingSeverity | MANDATORY 10, ADVISORY 20 | да |
 | FactVerdict | FALSE 10, DISPUTED 20, NOT_FOUND 30, CONFIRMED 40 | да (сначала худшее) |

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/210-create-scheduled-tasks.xml">
+
+    <!-- Schema aligned with db-scheduler 17.0.0 (postgresql_tables.sql / hsql_tables.sql). -->
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="scheduled_tasks">
+            <column name="task_name" type="varchar(1000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="task_instance" type="varchar(1000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="task_data" type="blob"/>
+            <column name="execution_time" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="picked" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="picked_by" type="varchar(255)"/>
+            <column name="last_success" type="timestamp with time zone"/>
+            <column name="last_failure" type="timestamp with time zone"/>
+            <column name="consecutive_failures" type="int"/>
+            <column name="last_heartbeat" type="timestamp with time zone"/>
+            <column name="version" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="priority" type="smallint"/>
+        </createTable>
+
+        <addPrimaryKey tableName="scheduled_tasks"
+                       columnNames="task_name, task_instance"
+                       constraintName="pk_scheduled_tasks"/>
+
+        <createIndex indexName="execution_time_idx" tableName="scheduled_tasks">
+            <column name="execution_time"/>
+        </createIndex>
+        <createIndex indexName="last_heartbeat_idx" tableName="scheduled_tasks">
+            <column name="last_heartbeat"/>
+        </createIndex>
+        <createIndex indexName="priority_execution_time_idx" tableName="scheduled_tasks">
+            <column name="priority" descending="true"/>
+            <column name="execution_time" descending="false"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>
