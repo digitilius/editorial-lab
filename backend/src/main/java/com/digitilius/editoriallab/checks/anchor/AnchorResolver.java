@@ -9,6 +9,7 @@ import com.digitilius.editoriallab.document.DocumentTextIndex;
 import com.digitilius.editoriallab.document.TextBlockSlice;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /** Deterministic anchor materialization from drafts. */
 public final class AnchorResolver {
@@ -55,5 +56,34 @@ public final class AnchorResolver {
                     throw new UnsupportedOperationException(
                             "Quote-based anchor resolution is not part of 3.7; planned with LLM output validation");
         };
+    }
+
+    /**
+     * Exact {@code indexOf} of {@code quote} in the block text. When multiple matches exist, the first
+     * occurrence is used.
+     */
+    public static Optional<ResolvedAnchor> resolveByQuoteExact(
+            AnchorDraft.ByQuote draft, Map<String, TextBlock> blocksById) {
+        String blockId = draft.blockId();
+        if (blockId == null || blockId.isBlank()) {
+            return Optional.empty();
+        }
+        String quote = draft.quote();
+        if (quote == null || quote.isEmpty()) {
+            return Optional.empty();
+        }
+        TextBlock block = blocksById.get(blockId);
+        if (block == null) {
+            return Optional.empty();
+        }
+        String text = block.text();
+        int start = text.indexOf(quote);
+        if (start < 0) {
+            return Optional.empty();
+        }
+        int end = start + quote.length();
+        String prefix = text.substring(Math.max(0, start - CONTEXT_MAX_LEN), start);
+        String suffix = text.substring(end, Math.min(text.length(), end + CONTEXT_MAX_LEN));
+        return Optional.of(new ResolvedAnchor(blockId, start, end, quote, prefix, suffix));
     }
 }

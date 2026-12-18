@@ -3,6 +3,8 @@
 
 package com.digitilius.editoriallab.service;
 
+import com.digitilius.editoriallab.checks.engine.CheckRunReportService;
+import com.digitilius.editoriallab.checks.engine.CheckRunScheduling;
 import com.digitilius.editoriallab.checks.input.ChangedTextBlocks;
 import com.digitilius.editoriallab.checks.input.CheckInputService;
 import com.digitilius.editoriallab.checks.model.BlockScope;
@@ -49,8 +51,6 @@ public class CheckRunService {
 
     private static final Logger log = LoggerFactory.getLogger(CheckRunService.class);
 
-    private static final String EMPTY_REPORT = "{}";
-
     private final DataManager dataManager;
     private final CheckBlockRegistry checkBlockRegistry;
     private final ApplicationTaskEnqueue applicationTaskEnqueue;
@@ -58,6 +58,7 @@ public class CheckRunService {
     private final CheckBlockJobPayloadCodec jobPayloadCodec;
     private final ObjectMapper objectMapper;
     private final TimeSource timeSource;
+    private final CheckRunReportService checkRunReportService;
 
     public CheckRunService(
             DataManager dataManager,
@@ -66,7 +67,8 @@ public class CheckRunService {
             CheckInputService checkInputService,
             CheckBlockJobPayloadCodec jobPayloadCodec,
             ObjectMapper objectMapper,
-            TimeSource timeSource) {
+            TimeSource timeSource,
+            CheckRunReportService checkRunReportService) {
         this.dataManager = dataManager;
         this.checkBlockRegistry = checkBlockRegistry;
         this.applicationTaskEnqueue = applicationTaskEnqueue;
@@ -74,6 +76,7 @@ public class CheckRunService {
         this.jobPayloadCodec = jobPayloadCodec;
         this.objectMapper = objectMapper;
         this.timeSource = timeSource;
+        this.checkRunReportService = checkRunReportService;
     }
 
     @Transactional
@@ -145,10 +148,10 @@ public class CheckRunService {
             run.setInitiator(initiator);
             run.setSelfCheck(selfCheck);
 
-            boolean wouldScheduleJobs =
-                    !jobsForRun(checkType, run.getScope(), resolved.changedBlockIds()).isEmpty();
-            if (wouldScheduleJobs) {
+            List<String> scheduledBlocks = jobsForRun(checkType, run.getScope(), resolved.changedBlockIds());
+            if (!scheduledBlocks.isEmpty()) {
                 run.setStatus(CheckRunStatus.QUEUED);
+                run.setReport(checkRunReportService.newQueuedReport(scheduledBlocks));
             } else {
                 markCompletedImmediately(run, now);
             }
@@ -238,21 +241,8 @@ public class CheckRunService {
     }
 
     private List<String> jobsForRun(CheckType checkType, RunScope scope, Set<String> changedBlockIds) {
-        List<CheckBlock> blocks = checkBlockRegistry.byCheckType(checkType);
-        if (blocks.isEmpty()) {
-            return List.of();
-        }
-
-        boolean skipAllBlockScoped = scope == RunScope.CHANGED_BLOCKS && changedBlockIds.isEmpty();
-
-        List<String> descriptorIds = new ArrayList<>();
-        for (CheckBlock block : blocks) {
-            if (block.descriptor().scope() == BlockScope.BLOCK && skipAllBlockScoped) {
-                continue;
-            }
-            descriptorIds.add(block.descriptor().id());
-        }
-        return descriptorIds;
+        return CheckRunScheduling.scheduledBlockDescriptorIds(
+                checkType, scope, changedBlockIds, checkBlockRegistry);
     }
 
     private List<PendingJob> jobsForRun(
@@ -275,7 +265,7 @@ public class CheckRunService {
         run.setStatus(CheckRunStatus.DONE);
         run.setStartedAt(now);
         run.setFinishedAt(now);
-        run.setReport(EMPTY_REPORT);
+        run.setReport(CheckRunReportService.EMPTY_REPORT);
     }
 
     private String toBlockIdsJson(Set<String> blockIds) {
