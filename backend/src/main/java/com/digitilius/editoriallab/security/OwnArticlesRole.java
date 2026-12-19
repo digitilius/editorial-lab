@@ -169,6 +169,13 @@ public interface OwnArticlesRole {
     @JpqlRowLevelPolicy(entityClass = EditorialMemory.class, where = MEMORY_READ_WHERE)
     void editorialMemoryRead();
 
+    @PredicateRowLevelPolicy(entityClass = EditorialMemory.class,
+            actions = {RowLevelPolicyAction.CREATE})
+    default RowLevelBiPredicate<EditorialMemory, ApplicationContext> editorialMemoryCreate() {
+        return (memory, applicationContext) -> applicationContext.getBean(OwnArticlesGuard.class)
+                .canCreateEditorialMemory(memory);
+    }
+
     /** Images follow the visibility of their article, like text versions. */
     @JpqlRowLevelPolicy(entityClass = Media.class, where = TEXT_VERSION_READ_WHERE)
     void mediaRead();

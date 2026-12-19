@@ -216,4 +216,22 @@ describe("FindingsBatchBar", () => {
     });
     await waitFor(() => expect(onClearSelection).toHaveBeenCalled());
   });
+
+  it("shows batch remember checkbox when canRemember is true", () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MantineProvider>
+        <QueryClientProvider client={queryClient}>
+          <FindingsBatchBar
+            articleId={articleId}
+            selectedIds={["f-1"]}
+            canRemember
+            onClearSelection={() => undefined}
+          />
+        </QueryClientProvider>
+      </MantineProvider>,
+    );
+
+    expect(screen.getByTestId("findings-batch-remember")).toBeInTheDocument();
+  });
 });

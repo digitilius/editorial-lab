@@ -146,6 +146,7 @@ function checkRun(
 }
 
 type Track2HttpStore = {
+  articleState?: components["schemas"]["ArticleState"];
   canEdit: boolean;
   draft: { revision: number; doc: unknown; dirty: boolean };
   panel: unknown;
@@ -215,10 +216,17 @@ function installFetchMock(store: Track2HttpStore) {
     const path = new URL(input.url).pathname;
 
     if (path === `/api/v1/articles/${articleId}`) {
+      const authorMembershipId =
+        store.me.memberships.find((m) => m.office.id === "office-1" && m.active !== false)?.id ??
+        "00000000-0000-4000-8000-000000000902";
       return jsonResponse(200, {
         id: articleId,
         title: "Материал для проверки",
         office: { id: "office-1", name: "Тестовая редакция" },
+        state: store.articleState ?? "draft",
+        author: { membershipId: authorMembershipId, fullName: "Иван Тестов" },
+        source: "paste",
+        workingDraftDirty: store.draft.dirty,
         canEdit: store.canEdit,
       });
     }
@@ -564,6 +572,38 @@ describe("Track 2 acceptance", () => {
       await waitFor(() => {
         expect(store.findings[0]?.status).toBe("rejected");
       });
+    });
+
+    it("shows remember for article author in draft", async () => {
+      const store = createStore({
+        findings: [
+          sampleFinding({
+            id: findingId1,
+            title: "Запомнить автором",
+          }),
+        ],
+      });
+      renderTrack2Page(store);
+      expect(await screen.findByText("Запомнить автором")).toBeInTheDocument();
+      expect(screen.getByTestId("finding-decision-remember")).toBeInTheDocument();
+      expect(screen.getByTestId("finding-decision-remember-article-hint")).toHaveTextContent(
+        "Только для этого материала",
+      );
+    });
+
+    it("hides remember when article is in review", async () => {
+      const store = createStore({
+        articleState: "review",
+        findings: [
+          sampleFinding({
+            id: findingId1,
+            title: "Без запоминания в ревью",
+          }),
+        ],
+      });
+      renderTrack2Page(store);
+      expect(await screen.findByText("Без запоминания в ревью")).toBeInTheDocument();
+      expect(screen.queryByTestId("finding-decision-remember")).not.toBeInTheDocument();
     });
 
     it("batch-accepts selected open findings", async () => {

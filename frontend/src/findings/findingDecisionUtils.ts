@@ -17,6 +17,24 @@ export function canRememberInOffice(me: Me | undefined, officeId: string): boole
   );
 }
 
+type ArticleRememberContext = Pick<
+  components["schemas"]["Article"],
+  "office" | "state" | "author"
+>;
+
+export function canRememberForArticle(me: Me | undefined, article: ArticleRememberContext): boolean {
+  if (canRememberInOffice(me, article.office.id)) {
+    return true;
+  }
+  if (article.state !== "draft") {
+    return false;
+  }
+  const membership = (me?.memberships ?? []).find(
+    (row) => row.office.id === article.office.id && row.active !== false,
+  );
+  return membership?.id === article.author.membershipId;
+}
+
 export function formatDecisionDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;

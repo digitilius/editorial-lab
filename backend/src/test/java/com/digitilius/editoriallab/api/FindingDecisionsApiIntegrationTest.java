@@ -3,9 +3,13 @@
 
 package com.digitilius.editoriallab.api;
 
+import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.MemoryScope;
 import com.digitilius.editoriallab.entity.FindingSeverity;
 import com.digitilius.editoriallab.entity.FindingStatus;
 import com.digitilius.editoriallab.entity.FindingType;
@@ -55,19 +59,94 @@ class FindingDecisionsApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     @Test
-    void authorRejectRememberRequiresEditor() throws Exception {
+    void authorRejectRememberCreatesArticleScopedMemory() throws Exception {
         String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
-        UUID articleId = createArticleViaApi(token, "Remember forbidden");
+        UUID articleId = createArticleViaApi(token, "Author remember");
         TextVersion v1 = commitExampleDocument(token, articleId);
         Finding finding = seedStyledFindingWithFingerprint(v1, "fp-author-remember");
 
         HttpResponse<String> response = client.postJson("/api/v1" + decisionPath(finding.getId()), token,
                 "{\"decision\":\"reject\",\"remember\":true}");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readTree(response.body()).path("status").asString()).isEqualTo("rejected");
+
+        EditorialMemory memory = loadMemoryByFingerprint("fp-author-remember");
+        assertThat(memory.getScope()).isEqualTo(MemoryScope.ARTICLE);
+        assertThat(memory.getSourceFinding().getId()).isEqualTo(finding.getId());
+    }
+
+    @Test
+    void authorRejectRememberForbiddenWhenNotDraft() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Remember not draft");
+        TextVersion v1 = commitExampleDocument(token, articleId);
+        Finding finding = seedStyledFindingWithFingerprint(v1, "fp-author-review");
+
+        Article article = dataManager.load(Article.class).id(articleId).one();
+        article.setState(ArticleState.REVIEW);
+        dataManager.save(article);
+
+        HttpResponse<String> response = client.postJson("/api/v1" + decisionPath(finding.getId()), token,
+                "{\"decision\":\"reject\",\"remember\":true}");
         assertThat(response.statusCode()).isEqualTo(403);
         assertThat(client.readProblem(response).path("code").asString()).isEqualTo("ROLE_REQUIRED");
+        assertThat(dataManager.load(Finding.class).id(finding.getId()).one().getStatus()).isEqualTo(FindingStatus.OPEN);
+        assertThat(loadMemoryByFingerprintOptional("fp-author-review")).isEmpty();
+    }
 
-        Finding unchanged = dataManager.load(Finding.class).id(finding.getId()).one();
-        assertThat(unchanged.getStatus()).isEqualTo(FindingStatus.OPEN);
+    @Test
+    void authorBRejectRememberOnAuthorAArticleForbidden() throws Exception {
+        String authorAToken = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(authorAToken, "Other author remember");
+        TextVersion v1 = commitExampleDocument(authorAToken, articleId);
+        Finding finding = seedStyledFindingWithFingerprint(v1, "fp-author-b-remember");
+
+        String authorBToken = client.obtainAccessToken(authorB.getUsername(), PASSWORD);
+        HttpResponse<String> response = client.postJson("/api/v1" + decisionPath(finding.getId()), authorBToken,
+                "{\"decision\":\"reject\",\"remember\":true}");
+        assertThat(response.statusCode()).isIn(403, 404);
+        if (response.statusCode() == 403) {
+            assertThat(client.readProblem(response).path("code").asString()).isEqualTo("ROLE_REQUIRED");
+        }
+        assertThat(loadMemoryByFingerprintOptional("fp-author-b-remember")).isEmpty();
+        assertThat(dataManager.load(Finding.class).id(finding.getId()).one().getStatus()).isEqualTo(FindingStatus.OPEN);
+    }
+
+    @Test
+    void authorRejectRememberIdempotent() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Remember idempotent");
+        TextVersion v1 = commitExampleDocument(token, articleId);
+        Finding first = seedStyledFindingWithFingerprint(v1, "fp-idempotent-article");
+        Finding second = seedStyledFindingWithFingerprint(v1, "fp-idempotent-article-2");
+        second.setFingerprint("fp-idempotent-article");
+        dataManager.save(second);
+
+        assertThat(client.postJson("/api/v1" + decisionPath(first.getId()), token,
+                "{\"decision\":\"reject\",\"remember\":true}").statusCode()).isEqualTo(200);
+        long afterFirst = countMemoriesForFingerprint("fp-idempotent-article", MemoryScope.ARTICLE);
+        assertThat(afterFirst).isEqualTo(1);
+
+        assertThat(client.postJson("/api/v1" + decisionPath(second.getId()), token,
+                "{\"decision\":\"reject\",\"remember\":true}").statusCode()).isEqualTo(200);
+        assertThat(countMemoriesForFingerprint("fp-idempotent-article", MemoryScope.ARTICLE)).isEqualTo(1);
+    }
+
+    @Test
+    void articleScopedMemoryDoesNotBlockOtherArticle() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleA = createArticleViaApi(token, "Memory article A");
+        UUID articleB = createArticleViaApi(token, "Memory article B");
+        TextVersion v1a = commitExampleDocument(token, articleA);
+        TextVersion v1b = commitExampleDocument(token, articleB);
+        Finding findingA = seedStyledFindingWithFingerprint(v1a, "fp-shared-cross-article");
+        Finding findingB = seedStyledFindingWithFingerprint(v1b, "fp-shared-cross-article");
+
+        assertThat(client.postJson("/api/v1" + decisionPath(findingA.getId()), token,
+                "{\"decision\":\"reject\",\"remember\":true}").statusCode()).isEqualTo(200);
+        assertThat(client.postJson("/api/v1" + decisionPath(findingB.getId()), token,
+                "{\"decision\":\"reject\",\"remember\":true}").statusCode()).isEqualTo(200);
+        assertThat(countMemoriesForFingerprint("fp-shared-cross-article", MemoryScope.ARTICLE)).isEqualTo(2);
     }
 
     @Test
@@ -88,6 +167,49 @@ class FindingDecisionsApiIntegrationTest extends FindingsApiIntegrationTest {
         JsonNode memories = objectMapper.readTree(list.body());
         assertThat(memories.findValues("fingerprint"))
                 .anyMatch(node -> "fp-editor-remember".equals(node.asString()));
+        assertThat(loadMemoryByFingerprint("fp-editor-remember").getScope()).isEqualTo(MemoryScope.OFFICE);
+    }
+
+    @Test
+    void batchAuthorRejectRemember() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Batch author remember");
+        TextVersion v1 = commitExampleDocument(token, articleId);
+        Finding first = seedStyledFindingWithFingerprint(v1, "fp-batch-author-1");
+        Finding second = seedStyledFindingWithFingerprint(v1, "fp-batch-author-2");
+
+        HttpResponse<String> response = client.postJson("/api/v1/findings/decisions", token, """
+                {"findingIds":["%s","%s"],"decision":{"decision":"reject","remember":true}}
+                """.formatted(first.getId(), second.getId()));
+        assertThat(response.statusCode()).isEqualTo(200);
+
+        assertThat(loadMemoryByFingerprint("fp-batch-author-1").getScope()).isEqualTo(MemoryScope.ARTICLE);
+        assertThat(loadMemoryByFingerprint("fp-batch-author-2").getScope()).isEqualTo(MemoryScope.ARTICLE);
+    }
+
+    @Test
+    void batchRememberForbiddenIfAnyFindingNotAllowed() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID draftArticleId = createArticleViaApi(token, "Batch mixed draft");
+        UUID reviewArticleId = createArticleViaApi(token, "Batch mixed review");
+        TextVersion draftVersion = commitExampleDocument(token, draftArticleId);
+        TextVersion reviewVersion = commitExampleDocument(token, reviewArticleId);
+        Finding onDraft = seedStyledFindingWithFingerprint(draftVersion, "fp-batch-mixed-draft");
+        Finding onReview = seedStyledFindingWithFingerprint(reviewVersion, "fp-batch-mixed-review");
+
+        Article reviewArticle = dataManager.load(Article.class).id(reviewArticleId).one();
+        reviewArticle.setState(ArticleState.REVIEW);
+        dataManager.save(reviewArticle);
+
+        HttpResponse<String> response = client.postJson("/api/v1/findings/decisions", token, """
+                {"findingIds":["%s","%s"],"decision":{"decision":"reject","remember":true}}
+                """.formatted(onDraft.getId(), onReview.getId()));
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(dataManager.load(Finding.class).id(onDraft.getId()).one().getStatus()).isEqualTo(FindingStatus.OPEN);
+        assertThat(dataManager.load(Finding.class).id(onReview.getId()).one().getStatus())
+                .isEqualTo(FindingStatus.OPEN);
+        assertThat(loadMemoryByFingerprintOptional("fp-batch-mixed-draft")).isEmpty();
+        assertThat(loadMemoryByFingerprintOptional("fp-batch-mixed-review")).isEmpty();
     }
 
     @Test
@@ -314,6 +436,31 @@ class FindingDecisionsApiIntegrationTest extends FindingsApiIntegrationTest {
                 .parameter("findingId", findingId)
                 .fetchPlan(fetch -> fetch.addFetchPlan(io.jmix.core.FetchPlan.BASE).add("actor"))
                 .one();
+    }
+
+    private EditorialMemory loadMemoryByFingerprint(String fingerprint) {
+        return loadMemoryByFingerprintOptional(fingerprint).orElseThrow();
+    }
+
+    private java.util.Optional<EditorialMemory> loadMemoryByFingerprintOptional(String fingerprint) {
+        return dataManager.load(EditorialMemory.class)
+                .query("select m from editlab_EditorialMemory m where m.office.id = :officeId "
+                        + "and m.fingerprint = :fingerprint")
+                .parameter("officeId", memberOffice.getId())
+                .parameter("fingerprint", fingerprint)
+                .optional();
+    }
+
+    private long countMemoriesForFingerprint(String fingerprint, MemoryScope scope) {
+        Long count = dataManager.loadValue(
+                        "select count(m) from editlab_EditorialMemory m where m.office.id = :officeId "
+                                + "and m.fingerprint = :fingerprint and m.scope = :scope",
+                        Long.class)
+                .parameter("officeId", memberOffice.getId())
+                .parameter("fingerprint", fingerprint)
+                .parameter("scope", scope.getId())
+                .one();
+        return count == null ? 0 : count;
     }
 
     private long countFindingDecidedEvents(UUID articleId, UUID findingId) {

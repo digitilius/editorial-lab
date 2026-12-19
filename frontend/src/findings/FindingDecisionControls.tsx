@@ -21,9 +21,15 @@ export type FindingDecisionControlsProps = {
   articleId: string;
   finding: Finding;
   canRemember: boolean;
+  rememberAppliesToArticleOnly?: boolean;
 };
 
-export function FindingDecisionControls({ articleId, finding, canRemember }: FindingDecisionControlsProps) {
+export function FindingDecisionControls({
+  articleId,
+  finding,
+  canRemember,
+  rememberAppliesToArticleOnly = false,
+}: FindingDecisionControlsProps) {
   const queryClient = useQueryClient();
   const [comment, setComment] = useState("");
   const [remember, setRemember] = useState(false);
@@ -126,14 +132,21 @@ export function FindingDecisionControls({ articleId, finding, canRemember }: Fin
         maxRows={4}
       />
       {canRemember ? (
-        <Checkbox
-          size="xs"
-          label="Больше не показывать (при отклонении)"
-          checked={remember}
-          onChange={(event) => setRemember(event.currentTarget.checked)}
-          disabled={pending}
-          data-testid="finding-decision-remember"
-        />
+        <Stack gap={2}>
+          <Checkbox
+            size="xs"
+            label="Больше не показывать (при отклонении)"
+            checked={remember}
+            onChange={(event) => setRemember(event.currentTarget.checked)}
+            disabled={pending}
+            data-testid="finding-decision-remember"
+          />
+          {rememberAppliesToArticleOnly ? (
+            <Text size="xs" c="dimmed" data-testid="finding-decision-remember-article-hint">
+              Только для этого материала
+            </Text>
+          ) : null}
+        </Stack>
       ) : null}
     </Stack>
   );

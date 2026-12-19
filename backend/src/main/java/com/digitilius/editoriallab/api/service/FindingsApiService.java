@@ -18,10 +18,12 @@ import com.digitilius.editoriallab.checks.input.CheckInputService;
 import com.digitilius.editoriallab.document.DocumentTextIndex;
 import com.digitilius.editoriallab.document.IntRange;
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.MemoryDecision;
 import com.digitilius.editoriallab.entity.MemoryScope;
 import com.digitilius.editoriallab.entity.Source;
@@ -91,6 +93,7 @@ public class FindingsApiService {
                 .addFetchPlan(FetchPlan.BASE)
                 .add("article", article -> article
                         .addFetchPlan(FetchPlan.BASE)
+                        .add("author", author -> author.addFetchPlan(FetchPlan.BASE))
                         .add("currentVersion", tv -> tv.addFetchPlan(FetchPlan.BASE)))
                 .add("office", office -> office.addFetchPlan(FetchPlan.BASE))
                 .add("run", run -> run
@@ -184,7 +187,7 @@ public class FindingsApiService {
     public Finding decideFinding(UUID userId, UUID findingId, FindingDecision decisionBody) {
         com.digitilius.editoriallab.entity.Finding finding = loadFindingEntity(findingId);
         officeAccessService.requireActiveMembership(userId, finding.getOffice().getId());
-        validateRememberRules(userId, List.of(finding), decisionBody);
+        Map<UUID, MemoryScope> rememberScopes = resolveRememberScopes(userId, List.of(finding), decisionBody);
         ensureOpen(finding);
         if (shouldRemember(decisionBody)) {
             validateRememberCanStore(finding);
@@ -192,7 +195,7 @@ public class FindingsApiService {
         Membership membership = activeMembership(userId, finding.getOffice().getId());
         applyDecision(finding, decisionBody, membership);
         if (shouldRemember(decisionBody)) {
-            writeMemoryIfNeeded(finding, membership);
+            writeMemoryIfNeeded(finding, membership, rememberScopes.get(finding.getId()));
         }
         dataManager.save(finding);
         appendFindingDecidedEvent(finding, decisionBody, membership);
@@ -204,7 +207,7 @@ public class FindingsApiService {
         List<UUID> requestedIds = request.getFindingIds();
         FindingDecision decisionBody = request.getDecision();
         if (requestedIds.isEmpty()) {
-            validateRememberRules(userId, List.of(), decisionBody);
+            resolveRememberScopes(userId, List.of(), decisionBody);
             return List.of();
         }
         LinkedHashSet<UUID> uniqueIds = new LinkedHashSet<>(requestedIds);
@@ -215,7 +218,7 @@ public class FindingsApiService {
             }
         }
         Collection<com.digitilius.editoriallab.entity.Finding> findings = byId.values();
-        validateRememberRules(userId, findings, decisionBody);
+        Map<UUID, MemoryScope> rememberScopes = resolveRememberScopes(userId, findings, decisionBody);
         if (shouldRemember(decisionBody)) {
             for (com.digitilius.editoriallab.entity.Finding finding : findings) {
                 validateRememberCanStore(finding);
@@ -231,7 +234,7 @@ public class FindingsApiService {
             Membership membership = activeMembership(userId, finding.getOffice().getId());
             applyDecision(finding, decisionBody, membership);
             if (shouldRemember(decisionBody)) {
-                writeMemoryIfNeeded(finding, membership);
+                writeMemoryIfNeeded(finding, membership, rememberScopes.get(finding.getId()));
             }
             dataManager.save(finding);
             appendFindingDecidedEvent(finding, decisionBody, membership);
@@ -326,22 +329,16 @@ public class FindingsApiService {
         finding.setDecisionComment(normalizeComment(decisionBody.getComment()));
     }
 
-    private void writeMemoryIfNeeded(com.digitilius.editoriallab.entity.Finding finding, Membership membership) {
+    private void writeMemoryIfNeeded(
+            com.digitilius.editoriallab.entity.Finding finding,
+            Membership membership,
+            MemoryScope scope) {
         String fingerprint = finding.getFingerprint().trim();
         CheckType checkType = FindingCheckTypeSupport.resolve(finding);
         if (checkType == null) {
             throw validation("check type cannot be determined for this finding");
         }
-        MemoryScope scope = MemoryScope.OFFICE;
-        boolean exists = dataManager.load(EditorialMemory.class)
-                .query("select m from editlab_EditorialMemory m where m.office.id = :officeId "
-                        + "and m.fingerprint = :fingerprint and m.checkType = :checkType and m.scope = :scope")
-                .parameter("officeId", finding.getOffice().getId())
-                .parameter("fingerprint", fingerprint)
-                .parameter("checkType", checkType.getId())
-                .parameter("scope", scope.getId())
-                .optional()
-                .isPresent();
+        boolean exists = memoryRowExists(finding, fingerprint, checkType, scope);
         if (exists) {
             return;
         }
@@ -376,23 +373,77 @@ public class FindingsApiService {
         return finding.getRequirementQuote();
     }
 
-    private void validateRememberRules(
+    private Map<UUID, MemoryScope> resolveRememberScopes(
             UUID userId,
             Collection<com.digitilius.editoriallab.entity.Finding> findings,
             FindingDecision decisionBody) {
         if (!Boolean.TRUE.equals(decisionBody.getRemember())) {
-            return;
-        }
-        Set<UUID> officeIds = new LinkedHashSet<>();
-        for (com.digitilius.editoriallab.entity.Finding finding : findings) {
-            officeIds.add(finding.getOffice().getId());
-        }
-        for (UUID officeId : officeIds) {
-            officeAccessService.requireEditor(userId, officeId);
+            return Map.of();
         }
         if (decisionBody.getDecision() != FindingDecision.DecisionEnum.REJECT) {
             throw validation("remember is only allowed with reject decision");
         }
+        Map<UUID, MemoryScope> scopes = new LinkedHashMap<>();
+        for (com.digitilius.editoriallab.entity.Finding finding : findings) {
+            scopes.put(finding.getId(), resolveRememberScope(userId, finding));
+        }
+        return scopes;
+    }
+
+    private MemoryScope resolveRememberScope(UUID userId, com.digitilius.editoriallab.entity.Finding finding) {
+        UUID officeId = finding.getOffice().getId();
+        if (membershipService.findRole(userId, officeId).orElse(null) == MembershipRole.EDITOR) {
+            return MemoryScope.OFFICE;
+        }
+        Membership caller = membershipService.findActiveMembership(userId, officeId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.FORBIDDEN, ErrorCode.NO_MEMBERSHIP, "No active membership in this office"));
+        Article article = finding.getArticle();
+        if (article != null
+                && article.getState() == ArticleState.DRAFT
+                && article.getAuthor() != null
+                && caller.getId().equals(article.getAuthor().getId())) {
+            return MemoryScope.ARTICLE;
+        }
+        if (!membershipService.isActiveMember(userId, officeId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.NO_MEMBERSHIP,
+                    "No active membership in this office");
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.ROLE_REQUIRED,
+                "Editor role is required for this action");
+    }
+
+    private boolean memoryRowExists(
+            com.digitilius.editoriallab.entity.Finding finding,
+            String fingerprint,
+            CheckType checkType,
+            MemoryScope scope) {
+        if (scope == MemoryScope.ARTICLE) {
+            Article article = finding.getArticle();
+            if (article == null) {
+                return false;
+            }
+            return dataManager.load(EditorialMemory.class)
+                    .query("select m from editlab_EditorialMemory m where m.office.id = :officeId "
+                            + "and m.fingerprint = :fingerprint and m.checkType = :checkType and m.scope = :scope "
+                            + "and m.sourceFinding.article.id = :articleId")
+                    .parameter("officeId", finding.getOffice().getId())
+                    .parameter("fingerprint", fingerprint)
+                    .parameter("checkType", checkType.getId())
+                    .parameter("scope", scope.getId())
+                    .parameter("articleId", article.getId())
+                    .optional()
+                    .isPresent();
+        }
+        return dataManager.load(EditorialMemory.class)
+                .query("select m from editlab_EditorialMemory m where m.office.id = :officeId "
+                        + "and m.fingerprint = :fingerprint and m.checkType = :checkType and m.scope = :scope")
+                .parameter("officeId", finding.getOffice().getId())
+                .parameter("fingerprint", fingerprint)
+                .parameter("checkType", checkType.getId())
+                .parameter("scope", scope.getId())
+                .optional()
+                .isPresent();
     }
 
     private void validateRememberCanStore(com.digitilius.editoriallab.entity.Finding finding) {

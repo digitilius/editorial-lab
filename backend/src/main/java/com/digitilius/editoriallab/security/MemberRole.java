@@ -110,9 +110,12 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = Discussion.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
-    @EntityPolicy(entityClass = EditorialMemory.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = EditorialMemory.class,
+            actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityAttributePolicy(entityClass = EditorialMemory.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = EditorialMemory.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
     void read();
 }
