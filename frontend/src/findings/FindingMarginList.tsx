@@ -2,7 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Badge, Box, Group, Paper, Stack, Text } from "@mantine/core";
-import { type CSSProperties, type KeyboardEvent, type Ref, useCallback, useMemo } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useMemo,
+} from "react";
 
 import { partitionAnchoredMarginFindings } from "./marginCardLayout";
 import type { FindingLivePresentation } from "./findingDecorations";
@@ -48,6 +56,18 @@ export function marginCardNotes(finding: Finding, live: FindingLivePresentation 
   return notes;
 }
 
+function stopInteractiveBubble(event: KeyboardEvent | MouseEvent) {
+  event.stopPropagation();
+}
+
+function InteractiveCardSlot({ children }: { children: ReactNode }) {
+  return (
+    <Box onClick={stopInteractiveBubble} onKeyDown={stopInteractiveBubble}>
+      {children}
+    </Box>
+  );
+}
+
 function FindingMarginCard({
   finding,
   live,
@@ -56,6 +76,8 @@ function FindingMarginCard({
   onCardActivate,
   onElement,
   style,
+  renderCardLeading,
+  renderCardFooter,
 }: {
   finding: Finding;
   live?: FindingLivePresentation;
@@ -64,6 +86,8 @@ function FindingMarginCard({
   onCardActivate?: (id: string) => void;
   onElement?: (id: string, el: HTMLDivElement | null) => void;
   style?: CSSProperties;
+  renderCardLeading?: (finding: Finding) => ReactNode;
+  renderCardFooter?: (finding: Finding) => ReactNode;
 }) {
   const notes = marginCardNotes(finding, live);
   const faded = live === "changed";
@@ -77,6 +101,8 @@ function FindingMarginCard({
     [onElement, findingId],
   );
   const activate = useCallback(() => onCardActivate?.(findingId), [onCardActivate, findingId]);
+  const leading = renderCardLeading?.(finding);
+  const footer = renderCardFooter?.(finding);
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -103,22 +129,46 @@ function FindingMarginCard({
       onClick={navigable ? activate : undefined}
       onKeyDown={navigable ? onKeyDown : undefined}
     >
-      <Stack gap={4}>
-        <Text fw={600}>{finding.title}</Text>
-        <Text size="sm" c="dimmed">
-          {finding.explanation}
-        </Text>
-        <Group gap="xs">
-          <Badge variant="light">{labelFindingType(finding.type)}</Badge>
-          <Badge variant="outline">{labelFindingSeverity(finding.severity)}</Badge>
-          <Badge variant="dot">{labelFindingStatus(finding.status)}</Badge>
+      {leading ? (
+        <Group align="flex-start" wrap="nowrap" gap="sm">
+          <InteractiveCardSlot>{leading}</InteractiveCardSlot>
+          <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+            <Text fw={600}>{finding.title}</Text>
+            <Text size="sm" c="dimmed">
+              {finding.explanation}
+            </Text>
+            <Group gap="xs">
+              <Badge variant="light">{labelFindingType(finding.type)}</Badge>
+              <Badge variant="outline">{labelFindingSeverity(finding.severity)}</Badge>
+              <Badge variant="dot">{labelFindingStatus(finding.status)}</Badge>
+            </Group>
+            {notes.map((note) => (
+              <Text key={note} size="sm" c="dimmed">
+                {note}
+              </Text>
+            ))}
+            {footer ? <InteractiveCardSlot>{footer}</InteractiveCardSlot> : null}
+          </Stack>
         </Group>
-        {notes.map((note) => (
-          <Text key={note} size="sm" c="dimmed">
-            {note}
+      ) : (
+        <Stack gap={4}>
+          <Text fw={600}>{finding.title}</Text>
+          <Text size="sm" c="dimmed">
+            {finding.explanation}
           </Text>
-        ))}
-      </Stack>
+          <Group gap="xs">
+            <Badge variant="light">{labelFindingType(finding.type)}</Badge>
+            <Badge variant="outline">{labelFindingSeverity(finding.severity)}</Badge>
+            <Badge variant="dot">{labelFindingStatus(finding.status)}</Badge>
+          </Group>
+          {notes.map((note) => (
+            <Text key={note} size="sm" c="dimmed">
+              {note}
+            </Text>
+          ))}
+          {footer ? <InteractiveCardSlot>{footer}</InteractiveCardSlot> : null}
+        </Stack>
+      )}
     </Paper>
   );
 }
@@ -131,6 +181,8 @@ function MarginSection({
   tracked,
   selectedFindingId,
   onCardActivate,
+  renderCardLeading,
+  renderCardFooter,
 }: {
   title: string;
   testId: string;
@@ -139,6 +191,8 @@ function MarginSection({
   tracked: readonly TrackedAnchor[];
   selectedFindingId?: string | null;
   onCardActivate?: (id: string) => void;
+  renderCardLeading?: (finding: Finding) => ReactNode;
+  renderCardFooter?: (finding: Finding) => ReactNode;
 }) {
   if (findings.length === 0) return null;
   return (
@@ -154,6 +208,8 @@ function MarginSection({
           tracked={tracked}
           selectedFindingId={selectedFindingId}
           onCardActivate={onCardActivate}
+          renderCardLeading={renderCardLeading}
+          renderCardFooter={renderCardFooter}
         />
       ))}
     </Stack>
@@ -171,6 +227,8 @@ export type FindingMarginListProps = {
   laneMinHeight?: number;
   laneRef?: Ref<HTMLDivElement>;
   onCardElement?: (id: string, el: HTMLDivElement | null) => void;
+  renderCardLeading?: (finding: Finding) => ReactNode;
+  renderCardFooter?: (finding: Finding) => ReactNode;
 };
 
 export function FindingMarginList({
@@ -184,6 +242,8 @@ export function FindingMarginList({
   laneMinHeight = 0,
   laneRef,
   onCardElement,
+  renderCardLeading,
+  renderCardFooter,
 }: FindingMarginListProps) {
   const groups = groupMarginFindings(findings);
   const anchoredPartition = useMemo(
@@ -202,6 +262,8 @@ export function FindingMarginList({
             tracked={tracked}
             selectedFindingId={selectedFindingId}
             onCardActivate={onCardActivate}
+            renderCardLeading={renderCardLeading}
+            renderCardFooter={renderCardFooter}
           />
         ))}
         <MarginSection
@@ -212,6 +274,8 @@ export function FindingMarginList({
           tracked={tracked}
           selectedFindingId={selectedFindingId}
           onCardActivate={onCardActivate}
+          renderCardLeading={renderCardLeading}
+          renderCardFooter={renderCardFooter}
         />
         <MarginSection
           title="Место не найдено"
@@ -221,6 +285,8 @@ export function FindingMarginList({
           tracked={tracked}
           selectedFindingId={selectedFindingId}
           onCardActivate={onCardActivate}
+          renderCardLeading={renderCardLeading}
+          renderCardFooter={renderCardFooter}
         />
       </Stack>
     );
@@ -242,6 +308,8 @@ export function FindingMarginList({
             selectedFindingId={selectedFindingId}
             onCardActivate={onCardActivate}
             onElement={onCardElement}
+            renderCardLeading={renderCardLeading}
+            renderCardFooter={renderCardFooter}
             style={{
               position: "absolute",
               left: 0,
@@ -259,6 +327,8 @@ export function FindingMarginList({
           tracked={tracked}
           selectedFindingId={selectedFindingId}
           onCardActivate={onCardActivate}
+          renderCardLeading={renderCardLeading}
+          renderCardFooter={renderCardFooter}
         />
       ))}
       <MarginSection
@@ -269,6 +339,8 @@ export function FindingMarginList({
         tracked={tracked}
         selectedFindingId={selectedFindingId}
         onCardActivate={onCardActivate}
+        renderCardLeading={renderCardLeading}
+        renderCardFooter={renderCardFooter}
       />
       <MarginSection
         title="Место не найдено"
@@ -278,6 +350,8 @@ export function FindingMarginList({
         tracked={tracked}
         selectedFindingId={selectedFindingId}
         onCardActivate={onCardActivate}
+        renderCardLeading={renderCardLeading}
+        renderCardFooter={renderCardFooter}
       />
     </Stack>
   );

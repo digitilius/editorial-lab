@@ -71,6 +71,22 @@ function versionSummary(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function defaultMe(overrides: Partial<components["schemas"]["Me"]> = {}) {
+  return {
+    id: "00000000-0000-4000-8000-000000000901",
+    username: "author",
+    memberships: [
+      {
+        id: "00000000-0000-4000-8000-000000000902",
+        office: { id: "office-1", name: "Тестовая редакция" },
+        role: "author" as const,
+        active: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
 function panelResponse(overrides: Record<string, unknown> = {}) {
   return {
     articleId,
@@ -120,6 +136,7 @@ function stubArticleResponses({
   versionDoc = paragraphDoc("Текст версии"),
   panel = panelResponse(),
   findings = [] as components["schemas"]["Finding"][],
+  me = defaultMe(),
 }: {
   canEdit?: boolean;
   doc?: unknown;
@@ -128,6 +145,7 @@ function stubArticleResponses({
   versionDoc?: unknown;
   panel?: unknown;
   findings?: components["schemas"]["Finding"][];
+  me?: components["schemas"]["Me"];
 } = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
     const path = new URL(input.url).pathname;
@@ -157,6 +175,9 @@ function stubArticleResponses({
     }
     if (path === findingsPath) {
       return jsonResponse(200, findings);
+    }
+    if (path === "/api/v1/me") {
+      return jsonResponse(200, me);
     }
     if (path === runsPath && input.method === "GET") {
       return jsonResponse(200, []);
@@ -874,6 +895,75 @@ describe("ArticlePage", () => {
       .map(([input]) => input as Request)
       .find((input) => new URL(input.url).pathname === "/api/v1/versions/v-2/diff/v-3");
     expect(diffCall).toBeDefined();
+  });
+
+  it("refetches findings and shows decided state after accepting a finding", async () => {
+    const findingId = "00000000-0000-4000-8000-000000000201";
+    const openFinding = sampleFinding({
+      id: findingId,
+      title: "Открытое для решения",
+      status: "open",
+    });
+    const acceptedFinding = sampleFinding({
+      id: findingId,
+      title: "Открытое для решения",
+      status: "accepted",
+      decidedBy: { membershipId: "m-1", fullName: "Автор Тест" },
+      decidedAt: "2026-12-15T10:00:00Z",
+    });
+    let findingsResponses = 0;
+    const fetchMock = vi.fn(async (input: Request) => {
+      const path = new URL(input.url).pathname;
+      if (path === `/api/v1/articles/${articleId}`) {
+        return jsonResponse(200, {
+          id: articleId,
+          title: "Материал для проверки",
+          office: { id: "office-1", name: "Тестовая редакция" },
+          canEdit: true,
+        });
+      }
+      if (path === `/api/v1/articles/${articleId}/draft`) {
+        return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
+      }
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
+      }
+      if (path === findingsPath) {
+        findingsResponses += 1;
+        return jsonResponse(200, findingsResponses === 1 ? [openFinding] : [acceptedFinding]);
+      }
+      if (path === `/api/v1/findings/${findingId}/decision` && input.method === "POST") {
+        return jsonResponse(200, acceptedFinding);
+      }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
+      if (path === "/api/v1/me") {
+        return jsonResponse(200, defaultMe());
+      }
+      if (path === mediaPath) {
+        return jsonResponse(200, []);
+      }
+      if (path.startsWith("/api/v1/versions/")) {
+        return jsonResponse(200, { ...versionSummary(), doc: paragraphDoc("Текст версии") });
+      }
+      return jsonResponse(404, { title: "Не найдено", status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    expect(await screen.findByText("Открытое для решения")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("finding-decision-accept"));
+
+    await waitFor(() => {
+      expect(findingsResponses).toBeGreaterThanOrEqual(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("finding-decision-accept")).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Показать все статусы" }));
+    expect(await screen.findByTestId("finding-decided-meta")).toHaveTextContent("Принята");
   });
 
   it("shows a margin card in work mode when a finding matches the draft", async () => {

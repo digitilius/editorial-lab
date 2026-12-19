@@ -6,6 +6,7 @@ import {
   Box,
   Button,
   Center,
+  Checkbox,
   Group,
   Loader,
   SegmentedControl,
@@ -29,6 +30,7 @@ import { apiClient } from "../api/client";
 import { queryKeys } from "../api/queryKeys";
 import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
+import { useMe } from "../auth/useMe";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
 import { DraftSaveStatus } from "../articles/DraftSaveStatus";
@@ -38,7 +40,13 @@ import { ArticleEditor } from "../editor/ArticleEditor";
 import { ChecksPassportPanel } from "../findings/ChecksPassportPanel";
 import type { FindingLivePresentation } from "../findings/findingDecorations";
 import { activateFindingInEditor, isFindingNavigable } from "../findings/findingSelection";
+import { FindingDecisionControls } from "../findings/FindingDecisionControls";
+import {
+  canRememberInOffice,
+  isFindingOpenForDecision,
+} from "../findings/findingDecisionUtils";
 import { FindingMarginList, groupMarginFindings } from "../findings/FindingMarginList";
+import { FindingsBatchBar } from "../findings/FindingsBatchBar";
 import { FindingsFilterBar } from "../findings/FindingsFilterBar";
 import { listFindings, type Finding } from "../findings/findingsApi";
 import type { FindingSeverity, FindingType } from "../findings/findingsSource";
@@ -69,6 +77,7 @@ function ArticleWorkspace({
   warnings: string[];
 }) {
   const autosave = useDraftAutosave({ articleId, initialDraft, editable: article.canEdit });
+  const meQuery = useMe();
   const findingsQuery = useQuery({
     queryKey: queryKeys.findingsAll(articleId),
     queryFn: () => listFindings(articleId),
@@ -86,7 +95,13 @@ function ArticleWorkspace({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [layoutRoot, setLayoutRoot] = useState<HTMLDivElement | null>(null);
   const [laneRoot, setLaneRoot] = useState<HTMLDivElement | null>(null);
+  const [batchSelected, setBatchSelected] = useState<Set<string>>(() => new Set());
   const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
+
+  const canRemember = useMemo(
+    () => canRememberInOffice(meQuery.data, article.office.id),
+    [meQuery.data, article.office.id],
+  );
 
   const allFindings = useMemo(
     () => findingsQuery.data ?? EMPTY_FINDINGS,
@@ -99,6 +114,26 @@ function ArticleWorkspace({
     if (severityFilter) list = list.filter((finding) => finding.severity === severityFilter);
     return list;
   }, [allFindings, showAllStatuses, typeFilter, severityFilter]);
+
+  const effectiveBatchIds = useMemo(() => {
+    const openIds = new Set(
+      visibleFindings.filter(isFindingOpenForDecision).map((finding) => finding.id),
+    );
+    return [...batchSelected].filter((id) => openIds.has(id));
+  }, [batchSelected, visibleFindings]);
+
+  const toggleBatchSelection = useCallback((findingId: string, checked: boolean) => {
+    setBatchSelected((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(findingId);
+      else next.delete(findingId);
+      return next;
+    });
+  }, []);
+
+  const clearBatchSelection = useCallback(() => {
+    setBatchSelected(new Set());
+  }, []);
 
   const openCount = useMemo(
     () => allFindings.filter((finding) => finding.status === "open" || finding.status === "inProgress").length,
@@ -172,6 +207,21 @@ function ArticleWorkspace({
     selectedFindingId,
     onCardActivate: handleCardActivate,
     mode: layoutMode as "flow" | "aligned",
+    renderCardFooter: (finding: Finding) => (
+      <FindingDecisionControls
+        articleId={articleId}
+        finding={finding}
+        canRemember={canRemember}
+      />
+    ),
+    renderCardLeading: (finding: Finding) =>
+      isFindingOpenForDecision(finding) ? (
+        <Checkbox
+          aria-label="Выбрать для пакетного решения"
+          checked={batchSelected.has(finding.id)}
+          onChange={(event) => toggleBatchSelection(finding.id, event.currentTarget.checked)}
+        />
+      ) : null,
     ...(layoutMode === "aligned"
       ? {
           cardTops,
@@ -181,6 +231,16 @@ function ArticleWorkspace({
         }
       : {}),
   };
+
+  const batchBar =
+    effectiveBatchIds.length > 0 ? (
+      <FindingsBatchBar
+        articleId={articleId}
+        selectedIds={effectiveBatchIds}
+        canRemember={canRemember}
+        onClearSelection={clearBatchSelection}
+      />
+    ) : null;
 
   const editorBlock = (
     <ArticleEditor
@@ -278,6 +338,7 @@ function ArticleWorkspace({
                       />
                     )}
                     {editorBlock}
+                    {batchBar}
                     <FindingMarginList {...listProps} />
                   </Stack>
                 ) : (
@@ -286,6 +347,7 @@ function ArticleWorkspace({
                       {editorBlock}
                     </Box>
                     <Stack flex={1} miw={0} gap="sm">
+                      {batchBar}
                       <FindingMarginList {...listProps} />
                     </Stack>
                   </Group>
