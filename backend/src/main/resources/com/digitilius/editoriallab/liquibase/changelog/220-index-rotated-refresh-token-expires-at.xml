@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/220-index-rotated-refresh-token-expires-at.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createIndex tableName="EDITLAB_ROTATED_REFRESH_TOKEN"
+                     indexName="IDX_EDITLAB_ROTATED_REFRESH_TOKEN_EXPIRES">
+            <column name="EXPIRES_AT"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

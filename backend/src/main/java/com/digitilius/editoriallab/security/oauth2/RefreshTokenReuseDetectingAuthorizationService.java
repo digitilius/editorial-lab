@@ -5,10 +5,14 @@ package com.digitilius.editoriallab.security.oauth2;
 
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.lang.Nullable;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -29,35 +33,69 @@ import java.util.Objects;
  * that a rotation replaces is remembered in {@code EDITLAB_ROTATED_REFRESH_TOKEN}. When such a token is
  * presented again, the whole authorization is removed, so the current access and refresh tokens of
  * that session stop working as well, and the request fails with {@code invalid_grant}.
+ * <p>
+ * Rotation is serialized per authorization with a row lock on {@code oauth2_authorization} so concurrent
+ * refresh requests with the same token cannot both succeed.
  */
 public class RefreshTokenReuseDetectingAuthorizationService implements OAuth2AuthorizationService {
 
     static final String TABLE = "EDITLAB_ROTATED_REFRESH_TOKEN";
 
+    private static final String OAUTH2_AUTHORIZATION_TABLE = "oauth2_authorization";
+
     private final OAuth2AuthorizationService delegate;
     private final JdbcOperations jdbcOperations;
+    private final TransactionTemplate transactionTemplate;
+    private final PresentedRefreshTokenHolder presentedRefreshTokenHolder = new PresentedRefreshTokenHolder();
 
     public RefreshTokenReuseDetectingAuthorizationService(OAuth2AuthorizationService delegate,
-                                                          JdbcOperations jdbcOperations) {
+                                                          JdbcOperations jdbcOperations,
+                                                          TransactionTemplate transactionTemplate) {
         this.delegate = delegate;
         this.jdbcOperations = jdbcOperations;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @Override
     public void save(OAuth2Authorization authorization) {
-        OAuth2Authorization previous = delegate.findById(authorization.getId());
-        String previousRefreshToken = refreshTokenValue(previous);
-        delegate.save(authorization);
-        String currentRefreshToken = refreshTokenValue(authorization);
-        if (previousRefreshToken != null && !Objects.equals(previousRefreshToken, currentRefreshToken)) {
-            rememberRotatedToken(previousRefreshToken, previous);
+        try {
+            transactionTemplate.executeWithoutResult(status -> saveUnderLock(authorization));
+        } finally {
+            presentedRefreshTokenHolder.remove();
+        }
+    }
+
+    private void saveUnderLock(OAuth2Authorization authorization) {
+        lockAuthorizationRowIfPresent(authorization.getId());
+        OAuth2Authorization stored = delegate.findById(authorization.getId());
+        String storedRefresh = refreshTokenValue(stored);
+        String newRefresh = refreshTokenValue(authorization);
+
+        if (storedRefresh != null && !Objects.equals(storedRefresh, newRefresh)) {
+            String presented = presentedRefreshTokenHolder.get();
+            if (presented != null && !presented.equals(storedRefresh)) {
+                throw new OAuth2AuthenticationException(new OAuth2Error(
+                        OAuth2ErrorCodes.INVALID_GRANT,
+                        "Refresh token was already used",
+                        null));
+            }
+            delegate.save(authorization);
+            rememberRotatedToken(storedRefresh, stored);
+        } else {
+            delegate.save(authorization);
         }
     }
 
     @Override
     public void remove(OAuth2Authorization authorization) {
-        delegate.remove(authorization);
-        forgetRotatedTokens(authorization.getId());
+        try {
+            transactionTemplate.executeWithoutResult(status -> {
+                delegate.remove(authorization);
+                forgetRotatedTokens(authorization.getId());
+            });
+        } finally {
+            presentedRefreshTokenHolder.remove();
+        }
     }
 
     @Override
@@ -69,8 +107,12 @@ public class RefreshTokenReuseDetectingAuthorizationService implements OAuth2Aut
     @Override
     @Nullable
     public OAuth2Authorization findByToken(String token, @Nullable OAuth2TokenType tokenType) {
+        presentedRefreshTokenHolder.remove();
         OAuth2Authorization authorization = delegate.findByToken(token, tokenType);
         if (authorization != null) {
+            if (OAuth2TokenType.REFRESH_TOKEN.equals(tokenType)) {
+                presentedRefreshTokenHolder.set(token);
+            }
             return authorization;
         }
         if (tokenType == null || OAuth2TokenType.REFRESH_TOKEN.equals(tokenType)) {
@@ -79,26 +121,40 @@ public class RefreshTokenReuseDetectingAuthorizationService implements OAuth2Aut
         return null;
     }
 
+    private void lockAuthorizationRowIfPresent(String authorizationId) {
+        jdbcOperations.queryForList(
+                "select id from " + OAUTH2_AUTHORIZATION_TABLE + " where id = ? for update",
+                String.class,
+                authorizationId);
+    }
+
     private void rememberRotatedToken(String rotatedToken, OAuth2Authorization previous) {
         OAuth2Authorization.Token<OAuth2RefreshToken> token = previous.getRefreshToken();
         Instant expiresAt = token != null && token.getToken().getExpiresAt() != null
                 ? token.getToken().getExpiresAt()
                 : Instant.now();
         jdbcOperations.update("delete from " + TABLE + " where EXPIRES_AT < ?", Timestamp.from(Instant.now()));
-        jdbcOperations.update("insert into " + TABLE + " (TOKEN_HASH, AUTHORIZATION_ID, EXPIRES_AT) values (?, ?, ?)",
+        // The row lock in saveUnderLock() serializes rotations of one authorization, so the same hash
+        // cannot be inserted twice. A duplicate-key error is deliberately not swallowed here: on
+        // PostgreSQL a failed statement aborts the surrounding transaction.
+        jdbcOperations.update(
+                "insert into " + TABLE + " (TOKEN_HASH, AUTHORIZATION_ID, EXPIRES_AT) values (?, ?, ?)",
                 hash(rotatedToken), previous.getId(), Timestamp.from(expiresAt));
     }
 
     private void revokeAuthorizationOfReusedToken(String token) {
-        List<String> authorizationIds = jdbcOperations.queryForList(
-                "select AUTHORIZATION_ID from " + TABLE + " where TOKEN_HASH = ?", String.class, hash(token));
-        for (String authorizationId : authorizationIds) {
-            OAuth2Authorization authorization = delegate.findById(authorizationId);
-            if (authorization != null) {
-                delegate.remove(authorization);
+        transactionTemplate.executeWithoutResult(status -> {
+            List<String> authorizationIds = jdbcOperations.queryForList(
+                    "select AUTHORIZATION_ID from " + TABLE + " where TOKEN_HASH = ?", String.class, hash(token));
+            for (String authorizationId : authorizationIds) {
+                lockAuthorizationRowIfPresent(authorizationId);
+                OAuth2Authorization authorization = delegate.findById(authorizationId);
+                if (authorization != null) {
+                    delegate.remove(authorization);
+                }
+                forgetRotatedTokens(authorizationId);
             }
-            forgetRotatedTokens(authorizationId);
-        }
+        });
     }
 
     private void forgetRotatedTokens(String authorizationId) {
