@@ -36,6 +36,10 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -228,6 +232,67 @@ class AuthorizationServerPkceTest {
         assertThat(afterReplay.statusCode()).isEqualTo(400);
         assertThat(errorCode(afterReplay)).isEqualTo("invalid_grant");
         assertThat(getPrincipal(newAccessToken).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void concurrentRefreshWithSameTokenAllowsOnlyOneSuccess() throws Exception {
+        String verifier = randomVerifier();
+        String code = authorize(browser(), verifier);
+        JsonNode tokens = objectMapper.readTree(exchangeCode(code, verifier).body());
+        String refreshToken = tokens.path("refresh_token").asString();
+
+        int threadCount = 8;
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch ready = new CountDownLatch(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<HttpResponse<String>>> futures = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < threadCount; i++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return postForm(HttpClient.newHttpClient(), "/oauth2/token",
+                            Map.of("grant_type", "refresh_token",
+                                    "client_id", CLIENT_ID,
+                                    "refresh_token", refreshToken));
+                }));
+            }
+            ready.await();
+            start.countDown();
+
+            List<HttpResponse<String>> responses = new ArrayList<>();
+            for (Future<HttpResponse<String>> future : futures) {
+                responses.add(future.get());
+            }
+
+            long successCount = responses.stream().filter(r -> r.statusCode() == 200).count();
+            assertThat(successCount).isEqualTo(1);
+
+            for (HttpResponse<String> response : responses) {
+                assertThat(response.statusCode()).isBetween(200, 499);
+                if (response.statusCode() != 200) {
+                    assertThat(response.statusCode()).isEqualTo(400);
+                    assertThat(errorCode(response)).isEqualTo("invalid_grant");
+                }
+            }
+
+            HttpResponse<String> winner = responses.stream()
+                    .filter(r -> r.statusCode() == 200)
+                    .findFirst()
+                    .orElseThrow();
+            JsonNode refreshed = objectMapper.readTree(winner.body());
+            String winnerAccessToken = refreshed.path("access_token").asString();
+            String winnerRefreshToken = refreshed.path("refresh_token").asString();
+            assertThat(winnerAccessToken).isNotBlank();
+            assertThat(winnerRefreshToken).isNotBlank().isNotEqualTo(refreshToken);
+            assertThat(getPrincipal(winnerAccessToken).statusCode()).isEqualTo(200);
+
+            HttpResponse<String> nextRefresh = refresh(winnerRefreshToken);
+            assertThat(nextRefresh.statusCode()).isEqualTo(200);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test

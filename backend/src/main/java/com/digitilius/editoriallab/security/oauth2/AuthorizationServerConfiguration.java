@@ -6,6 +6,8 @@ package com.digitilius.editoriallab.security.oauth2;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,13 +59,16 @@ public class AuthorizationServerConfiguration {
      * used because the Jmix add-on creates its OAuth2AuthorizationService bean itself.
      */
     @Bean
-    static BeanPostProcessor refreshTokenReuseDetectionPostProcessor(JdbcOperations jdbcOperations) {
+    static BeanPostProcessor refreshTokenReuseDetectionPostProcessor(JdbcOperations jdbcOperations,
+                                                                     PlatformTransactionManager transactionManager) {
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
                 if (bean instanceof OAuth2AuthorizationService authorizationService
                         && !(bean instanceof RefreshTokenReuseDetectingAuthorizationService)) {
-                    return new RefreshTokenReuseDetectingAuthorizationService(authorizationService, jdbcOperations);
+                    return new RefreshTokenReuseDetectingAuthorizationService(
+                            authorizationService, jdbcOperations, transactionTemplate);
                 }
                 return bean;
             }
