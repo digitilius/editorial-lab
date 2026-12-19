@@ -77,7 +77,7 @@ services:
       start_period: 60s
 
   web:
-    # The built SPA behind nginx; /api, /oauth2, /.well-known and /as-login go to the app on the same origin.
+    # The built SPA behind nginx; /api, /oauth2, /.well-known, /as-login and /files go to the app on the same origin.
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile

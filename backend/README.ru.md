@@ -66,7 +66,7 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 - `POST /imports` синхронно конвертирует docx; затем `POST /articles` с `source: upload` и `importId` создаёт материал. Картинки (png, jpeg, gif, webp, до 10 МБ) сохраняются как медиа материала.
 - `POST /articles` с `textFormat: markdown` разбирает вставленный markdown; без поля текст остаётся плоским.
 - `POST /versions/{id}/exports` собирает docx или markdown (zip с `media/`, если в тексте есть картинки) и отдаёт подписанную ссылку на скачивание.
-- Картинки и файлы экспорта отдаются на `/files/**` по подписанным HMAC ссылкам без Bearer (по умолчанию 15 минут); вне локальной разработки задайте `EDITORIAL_FILES_SIGNING_SECRET`.
+- Картинки и файлы экспорта отдаются на `/files/**` по подписанным HMAC ссылкам без Bearer (по умолчанию 15 минут); вне локальной разработки задайте `EDITORIAL_FILES_SIGNING_SECRET`. При пустом `EDITORIAL_FILES_PUBLIC_BASE_URL` ссылки строятся от хоста текущего запроса (same-origin через nginx или Vite). За TLS-прокси он должен передавать `X-Forwarded-Proto: https` (`server.forward-headers-strategy=native`); cookie сессии — `HttpOnly` и `SameSite=Lax`, с `Secure` при HTTPS-запросе.
 
 Задача db-scheduler периодически удаляет неиспользованные импорты (без связанного материала), старше срока хранения, вместе с исходным docx и промежуточными картинками в `ContentStorage`. Импорты, уже привязанные к материалу, и их файлы сохраняются.
 

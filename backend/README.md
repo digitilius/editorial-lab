@@ -66,7 +66,7 @@ The core converts documents with [Pandoc](https://pandoc.org/) (see "Build and t
 - `POST /imports` converts a docx synchronously; `POST /articles` with `source: upload` and `importId` then creates the article. Images (png, jpeg, gif, webp, up to 10 MB) are kept as article media.
 - `POST /articles` with `textFormat: markdown` parses pasted markdown; without the field the text stays plain.
 - `POST /versions/{id}/exports` builds docx or markdown (a zip with `media/` when the text has images) and returns a signed download URL.
-- Images and export files are served at `/files/**` by HMAC-signed URLs without a Bearer token (15 minutes by default); set `EDITORIAL_FILES_SIGNING_SECRET` outside local development.
+- Images and export files are served at `/files/**` by HMAC-signed URLs without a Bearer token (15 minutes by default); set `EDITORIAL_FILES_SIGNING_SECRET` outside local development. When `EDITORIAL_FILES_PUBLIC_BASE_URL` is empty, URLs use the current request host (same-origin proxy via nginx or Vite). Behind a TLS terminator the proxy must send `X-Forwarded-Proto: https` (`server.forward-headers-strategy=native`); session cookies are `HttpOnly` and `SameSite=Lax`, with `Secure` when the request is HTTPS.
 
 A db-scheduler job periodically deletes unused imports (`article` unset) older than the retention period, removing their source docx and staged media files from `ContentStorage`. Imports already linked to an article are kept with their files.
 
