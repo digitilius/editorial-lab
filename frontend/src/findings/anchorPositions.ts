@@ -41,7 +41,7 @@ export interface AnchorIndex {
 }
 
 const schema = getSchema(getTextEditorExtensions());
-const TEXT_BLOCK_TYPES = new Set(["paragraph", "heading", "codeBlock", "figcaption"]);
+export const TEXT_BLOCK_TYPES = new Set(["paragraph", "heading", "codeBlock", "figcaption"]);
 
 export function blockInlineText(node: ProseMirrorNode): string {
   let result = "";
