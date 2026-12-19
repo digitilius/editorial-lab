@@ -72,4 +72,13 @@ For Gradle builds on the host, the same token can live in `~/.gradle/gradle.prop
 
 `web.Dockerfile` builds `frontend/` with Node.js 22 and serves `dist` with unprivileged nginx on port 8080 inside the container. `nginx.conf` proxies `/api`, `/oauth2` (except the SPA route `/oauth2/callback`), `/.well-known`, `/as-login` plus its stylesheets under `/aslogin/`, and signed file URLs under `/files/` to `app:8090` with the browser's `Host` header and `X-Forwarded-Proto`, so the API and the Authorization Server share the SPA origin and the core needs no CORS. The application uses `server.forward-headers-strategy=native`: an external TLS terminator must send `X-Forwarded-Proto: https` (and typically preserve `Host`) so issuer URLs, redirects and session cookies use HTTPS. Direct access to the core on `127.0.0.1:8090` still trusts forwarded headers — convenient for local Jmix admin, but do not expose that port on the public internet without a trusted proxy in front. Event streams (`/api/v1/.../events`) are not buffered. Hashed files under `/assets/` are cached for a year; `index.html` is never cached.
 
+The composed `web` image adds browser security headers only on nginx-served SPA responses (`/`, client-side routes, `/oauth2/callback`, and `/assets/*`), not on proxied API or Authorization Server paths. The Vite dev server (`localhost:5173`) does not set these headers. Each such response includes:
+
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'` (`style-src 'unsafe-inline'` is required for Mantine and TipTap inline styles)
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: no-referrer`
+- `X-Frame-Options: DENY`
+
+`/as-login` and `/aslogin/` are intentionally excluded so the Authorization Server login page is not restricted by the SPA policy. Signed media under `/files/**` uses security headers from the core only (`default-src 'none'; sandbox`, plus `nosniff` and `no-referrer`). **HTTP Strict Transport Security** is not set on this container (plain HTTP); configure HSTS on the HTTPS-terminating reverse proxy in front of the stack.
+
 The app's `EDITORIAL_SPA_REDIRECT_URIS` and `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` are set in `compose.yaml` to the web port and to the Vite dev server (`http://localhost:5173`), so both work against the same stack.

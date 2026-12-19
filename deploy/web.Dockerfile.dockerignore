@@ -3,6 +3,7 @@
 !api/
 !frontend/
 !deploy/nginx.conf
+!deploy/nginx-spa-security-headers.conf
 !LICENSE
 frontend/node_modules/
 frontend/dist/
