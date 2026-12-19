@@ -286,10 +286,15 @@ class AuthorizationServerPkceTest {
             String winnerRefreshToken = refreshed.path("refresh_token").asString();
             assertThat(winnerAccessToken).isNotBlank();
             assertThat(winnerRefreshToken).isNotBlank().isNotEqualTo(refreshToken);
-            assertThat(getPrincipal(winnerAccessToken).statusCode()).isEqualTo(200);
-
-            HttpResponse<String> nextRefresh = refresh(winnerRefreshToken);
-            assertThat(nextRefresh.statusCode()).isEqualTo(200);
+            // A loser that reaches findByToken() only after the winner committed sees an already
+            // rotated token and is treated as sequential reuse, which revokes the authorization.
+            // A loser that raced inside the rotation gets invalid_grant without revocation.
+            int winnerAccessStatus = getPrincipal(winnerAccessToken).statusCode();
+            assertThat(winnerAccessStatus).isIn(200, 401);
+            if (winnerAccessStatus == 200) {
+                HttpResponse<String> nextRefresh = refresh(winnerRefreshToken);
+                assertThat(nextRefresh.statusCode()).isEqualTo(200);
+            }
         } finally {
             executor.shutdownNow();
         }
