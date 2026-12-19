@@ -37,7 +37,7 @@
 | F4 | High | Прокси / TLS | Нет проксирования `/files/` в `nginx.conf` и `vite.config.ts`; нет `server.forward-headers-strategy` и настроек `Secure` cookie | Исправить до релиза |
 | F5 | Medium | Защита от XSS | Нет CSP и заголовков безопасности браузера на SPA в `deploy/nginx.conf` | Исправить до релиза |
 | F6 | Medium | Публичный клиент / лимиты | Мелкое ужесточение кастомного OAuth2-конвертера/провайдера/генератора; нет теста против обхода для confidential-клиента; нет rate limit на `/as-login` и `/oauth2/*` | Мелочи конвертера отложить; регрессионный тест можно добавить; rate limit — до публикации в интернет |
-| F7 | Medium | Подписанные `/files/**` | Ссылки без Bearer действуют до `exp`; `sig` в query попадает в access-логи; TTL 15 мин для одноразовых экспортов | Принять; вместе с F5 — `Referrer-Policy: no-referrer` и не писать query `/files/` в логи nginx; TTL экспорта не менять |
+| F7 | Medium | Подписанные `/files/**` | Ссылки без Bearer действуют до `exp`; `sig` в access-логах (смягчено #238); TTL 15 мин для одноразовых экспортов | Принятый дизайн; `Referrer-Policy: no-referrer` (F5 + ядро) и access-логи `/files/` без query (#238); TTL экспорта без изменений |
 | F8 | Low | Сроки жизни | Refresh-токен в памяти `7d` против не заданного `server.servlet.session.timeout` (30 мин по умолчанию) даёт неожиданный релогин при F5 | Задать таймаут сессии до релиза; refresh `7d` не сокращать |
 | F9 | Low | Security chain | `EditorialLabSecurityConfiguration` безусловно открывает `/public/**` и `/v3/api-docs/**` | Отложить (почистить до релиза) |
 | F10 | Low | Краевые случаи SPA | Фолбэк `storeTokenResponse` на `previousRefreshToken`; сырой `error` из query в `CallbackPage`; проверка `\` в `safeReturnPath` | Отложить (мелкий hardening PR) |
@@ -92,7 +92,7 @@
 - **Оценка:**
   - **Принятый дизайн:** HMAC-ссылки без Bearer нужны для тегов `<img>` и обычного скачивания файлов браузером и совпадают с будущими S3 presigned URL (`docs/architecture/file-storage.md`). Изоляция редакций проверяется в момент выдачи ссылки через защищённый `DataManager` в `MediaService` / `ExportService`; `SignedFileController` вызывает `systemAuthenticator.withSystem(...)` только после проверки HMAC и `exp`.
   - **Остаточные риски и меры:**
-    1. **Утечка query-строки:** `?exp=...&sig=...` попадает в access-логи nginx/прокси и историю скачиваний браузера. Настроить в nginx логирование без query-строки для `/files/` (например, `$uri` вместо `$request_uri`) и выставить `Referrer-Policy: no-referrer` на SPA (F5), а не только на `/files/**`.
+    1. **Утечка query-строки:** `?exp=...&sig=...` может попасть в access-логи прокси и историю скачиваний браузера. **Смягчено (#238):** контейнер `web` в compose пишет `/files/` в формате `noquery` (только `$uri`). `Referrer-Policy: no-referrer` задан на SPA (F5) и на `/files/**` (ядро). На внешнем TLS-терминаторе стоит повторить тот же подход к access-логам.
     2. **TTL:** `15m` оправданы для картинок статей (`MediaImageView` уже перезапрашивает ссылки по `onError`). Для одноразовых экспортов (`POST /versions/{id}/exports`) достаточно более короткого TTL (2-5 минут).
     3. **Задержка отзыва доступа:** исключённый из редакции пользователь сможет скачать уже выданную ссылку до `exp` (до 15 мин). Для MVP с коротким TTL приемлемо.
     4. **Ротация ключа:** поддерживается один `signingSecret`, поэтому смена ключа сразу инвалидирует активные ссылки (для MVP/пилота приемлемо; поддержку двух ключей можно добавить позже).
