@@ -51,6 +51,8 @@ Every published port is bound to `127.0.0.1` only. The defaults avoid the ports 
 
 ## Configuration
 
+This compose stack is for **local development only**; it does **not** set `SPRING_PROFILES_ACTIVE=prod`. For non-local deployments use `SPRING_PROFILES_ACTIVE=prod` plus the required variables documented in [backend/README.md](../backend/README.md#non-local-deployment-prod-profile) (`EDITORIAL_FILES_SIGNING_SECRET`, HTTPS `EDITORIAL_SPA_REDIRECT_URIS`, `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS`).
+
 All values come from `deploy/.env` (copy it from `.env.example`). The example contains development values only: change every password before any non-local use.
 
 | Variable | Default | Purpose |
