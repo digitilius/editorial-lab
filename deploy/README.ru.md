@@ -79,6 +79,6 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 - `Referrer-Policy: no-referrer`
 - `X-Frame-Options: DENY`
 
-`/as-login` и `/aslogin/` намеренно без CSP SPA, чтобы страница входа сервера авторизации не ограничивалась этой политикой. Подписанные файлы в `/files/**` получают заголовки только от ядра (`default-src 'none'; sandbox`, плюс `nosniff` и `no-referrer`). **HTTP Strict Transport Security** на этом контейнере не задаётся (plain HTTP); настройте HSTS на HTTPS-терминаторе перед стеком.
+`/as-login` и `/aslogin/` намеренно без CSP SPA, чтобы страница входа сервера авторизации не ограничивалась этой политикой. Подписанные файлы в `/files/**` получают заголовки только от ядра (`default-src 'none'; sandbox`, плюс `nosniff` и `no-referrer`). Только для `/files/` access-лог nginx использует формат `noquery`: в строке пишется путь (`$uri`) без query-строки, поэтому параметры HMAC `exp` и `sig` не попадают в логи контейнера (остальные location остаются на `combined`). В редких строках **error**-лога nginx полный URI с query может всё же появиться; на внешнем TLS-прокси стоит применить тот же приём для access-логов. **HTTP Strict Transport Security** на этом контейнере не задаётся (plain HTTP); настройте HSTS на HTTPS-терминаторе перед стеком.
 
 `EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` приложения заданы в `compose.yaml`: порт web и dev-сервер Vite (`http://localhost:5173`), так что оба работают с одним стеком.
