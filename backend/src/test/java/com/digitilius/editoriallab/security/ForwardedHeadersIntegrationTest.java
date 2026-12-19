@@ -6,6 +6,7 @@ package com.digitilius.editoriallab.security;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
@@ -15,6 +16,7 @@ import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import com.digitilius.editoriallab.test_support.PkceTestClient;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
+import com.digitilius.editoriallab.files.ContentStorage;
 import io.jmix.security.role.assignment.RoleAssignmentRoleType;
 import io.jmix.securitydata.entity.RoleAssignmentEntity;
 import org.junit.jupiter.api.AfterEach;
@@ -59,6 +61,9 @@ class ForwardedHeadersIntegrationTest {
     @Autowired
     ObjectMapper objectMapper;
 
+    @Autowired
+    ContentStorage contentStorage;
+
     @Value("${local.server.port}")
     int port;
 
@@ -86,6 +91,7 @@ class ForwardedHeadersIntegrationTest {
     @AfterEach
     void tearDown() {
         TestEventCleanup.prepareOfficeTeardown(dataManager, offices);
+        offices.forEach(this::removeOfficeMedia);
         offices.forEach(this::removeOfficeArticles);
         roleAssignments.forEach(this::removeQuietly);
         memberships.forEach(this::removeQuietly);
@@ -244,6 +250,21 @@ class ForwardedHeadersIntegrationTest {
         membership.setRole(MembershipRole.AUTHOR);
         membership.setActive(true);
         return dataManager.save(membership);
+    }
+
+    private void removeOfficeMedia(EditorialOffice office) {
+        dataManager.load(Media.class)
+                .query("select m from editlab_Media m where m.office.id = :officeId")
+                .parameter("officeId", office.getId())
+                .list()
+                .forEach(media -> {
+                    try {
+                        contentStorage.delete(media.getFile());
+                    } catch (RuntimeException ignored) {
+                        // The file may already be gone.
+                    }
+                    removeQuietly(media);
+                });
     }
 
     private void removeOfficeArticles(EditorialOffice office) {
