@@ -41,8 +41,11 @@ import { ChecksPassportPanel } from "../findings/ChecksPassportPanel";
 import type { FindingLivePresentation } from "../findings/findingDecorations";
 import { activateFindingInEditor, isFindingNavigable } from "../findings/findingSelection";
 import { applyBatchAutoFixes, planBatchAutoFixes } from "../findings/autoFix";
+import { CreateFindingModal } from "../findings/CreateFindingModal";
+import { extractSelectionAnchor } from "../findings/selectionAnchor";
 import { FindingAutoFixControl } from "../findings/FindingAutoFixControl";
 import { FindingDecisionControls } from "../findings/FindingDecisionControls";
+import { FindingDiscussionThread } from "../findings/FindingDiscussionThread";
 import {
   canRememberInOffice,
   isFindingOpenForDecision,
@@ -100,6 +103,16 @@ function ArticleWorkspace({
   const [laneRoot, setLaneRoot] = useState<HTMLDivElement | null>(null);
   const [batchSelected, setBatchSelected] = useState<Set<string>>(() => new Set());
   const [autoFixBatchSummary, setAutoFixBatchSummary] = useState<string | null>(null);
+  const [createFindingOpen, setCreateFindingOpen] = useState(false);
+  const [createFindingFormKey, setCreateFindingFormKey] = useState(0);
+  const [createFindingInitialAnchor, setCreateFindingInitialAnchor] =
+    useState<ReturnType<typeof extractSelectionAnchor>>(null);
+
+  const openCreateFindingModal = useCallback(() => {
+    setCreateFindingInitialAnchor(editor ? extractSelectionAnchor(editor) : null);
+    setCreateFindingFormKey((key) => key + 1);
+    setCreateFindingOpen(true);
+  }, [editor]);
   const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
 
   const canRemember = useMemo(
@@ -263,6 +276,7 @@ function ArticleWorkspace({
           finding={finding}
           canRemember={canRemember}
         />
+        <FindingDiscussionThread findingId={finding.id} />
       </Stack>
     ),
     renderCardLeading: (finding: Finding) =>
@@ -378,21 +392,31 @@ function ArticleWorkspace({
                   severityFilter={severityFilter}
                   onSeverityFilterChange={setSeverityFilter}
                 />
-                {showAutoFixBatchButton ? (
+                <Group gap="xs">
                   <Button
                     size="sm"
                     variant="light"
-                    data-testid="findings-autofix-batch"
-                    disabled={batchAutoFixMutation.isPending}
-                    loading={batchAutoFixMutation.isPending}
-                    onClick={() => {
-                      setAutoFixBatchSummary(null);
-                      batchAutoFixMutation.mutate();
-                    }}
+                    data-testid="create-finding-open"
+                    onClick={openCreateFindingModal}
                   >
-                    Применить все автоправки ({autoFixPlan.applicable.length})
+                    Добавить замечание
                   </Button>
-                ) : null}
+                  {showAutoFixBatchButton ? (
+                    <Button
+                      size="sm"
+                      variant="light"
+                      data-testid="findings-autofix-batch"
+                      disabled={batchAutoFixMutation.isPending}
+                      loading={batchAutoFixMutation.isPending}
+                      onClick={() => {
+                        setAutoFixBatchSummary(null);
+                        batchAutoFixMutation.mutate();
+                      }}
+                    >
+                      Применить все автоправки ({autoFixPlan.applicable.length})
+                    </Button>
+                  ) : null}
+                </Group>
               </Group>
             )}
             {showMargin ? (
@@ -410,21 +434,31 @@ function ArticleWorkspace({
                           severityFilter={severityFilter}
                           onSeverityFilterChange={setSeverityFilter}
                         />
-                        {showAutoFixBatchButton ? (
+                        <Group gap="xs">
                           <Button
                             size="sm"
                             variant="light"
-                            data-testid="findings-autofix-batch"
-                            disabled={batchAutoFixMutation.isPending}
-                            loading={batchAutoFixMutation.isPending}
-                            onClick={() => {
-                              setAutoFixBatchSummary(null);
-                              batchAutoFixMutation.mutate();
-                            }}
+                            data-testid="create-finding-open"
+                            onClick={openCreateFindingModal}
                           >
-                            Применить все автоправки ({autoFixPlan.applicable.length})
+                            Добавить замечание
                           </Button>
-                        ) : null}
+                          {showAutoFixBatchButton ? (
+                            <Button
+                              size="sm"
+                              variant="light"
+                              data-testid="findings-autofix-batch"
+                              disabled={batchAutoFixMutation.isPending}
+                              loading={batchAutoFixMutation.isPending}
+                              onClick={() => {
+                                setAutoFixBatchSummary(null);
+                                batchAutoFixMutation.mutate();
+                              }}
+                            >
+                              Применить все автоправки ({autoFixPlan.applicable.length})
+                            </Button>
+                          ) : null}
+                        </Group>
                       </Group>
                     )}
                     {editorBlock}
@@ -455,6 +489,13 @@ function ArticleWorkspace({
           <ChecksPassportPanel articleId={articleId} />
         </Tabs.Panel>
       </Tabs>
+      <CreateFindingModal
+        articleId={articleId}
+        opened={createFindingOpen}
+        onClose={() => setCreateFindingOpen(false)}
+        initialAnchor={createFindingInitialAnchor}
+        formKey={createFindingFormKey}
+      />
     </Stack>
   );
 }
