@@ -38,7 +38,7 @@ Agreed dispositions use the `#35` statuses: **Must fix before release**, **Accep
 | F5 | Medium | XSS defence | No CSP or browser security headers on the SPA in `deploy/nginx.conf` | Must fix before release |
 | F6 | Medium | Public client / rate limits | Minor hardening in custom OAuth2 converter/provider/generator; missing confidential-client bypass test; no proxy rate limits on `/as-login` and `/oauth2/*` | Defer converter nits; the regression test may be added; rate limit before a public internet launch |
 | F7 | Medium | Signed `/files/**` | Bearer-less links stay valid until `exp`; query `sig` in access logs (mitigated #238); 15m TTL for one-shot exports | Accepted design; `Referrer-Policy: no-referrer` (F5 + core) and path-only nginx access logs for `/files/` (#238); export TTL unchanged |
-| F8 | Low | Lifetimes | `7d` in-memory refresh token vs unset `server.servlet.session.timeout` (30m default) causes mismatched reload UX | Set the session timeout before release; do not shorten the `7d` refresh lifetime |
+| F8 | Low | Lifetimes | `7d` in-memory refresh token vs unset `server.servlet.session.timeout` (30m default) causes mismatched reload UX | **Done:** `server.servlet.session.timeout=12h` (`EDITORIAL_SESSION_TIMEOUT`); refresh remains `7d` |
 | F9 | Low | Filter chain | `EditorialLabSecurityConfiguration` permits `/public/**` and `/v3/api-docs/**` unconditionally | Deferred (clean up before release) |
 | F10 | Low | SPA edge cases | `storeTokenResponse` fallback to `previousRefreshToken`; raw `error` query param in `CallbackPage`; backslash check in `safeReturnPath` | Deferred (small hardening PR) |
 
@@ -103,8 +103,8 @@ Agreed dispositions use the `#35` statuses: **Must fix before release**, **Accep
   - `access-token-time-to-live`: `15m` - good (opaque reference token, revocable immediately).
   - `authorization-code-time-to-live`: `5m` - acceptable (can be tightened to `1m`-`2m` for same-origin SPA).
   - `refresh-token-time-to-live`: `7d` - acceptable with rotation + reuse detection, but note that because tokens stay in JS memory only, a `7d` refresh token only outlives an idle open tab.
-  - `server.servlet.session.timeout`: **unset** (falls back to Spring Boot's default `30m`). Because a page reload clears in-memory tokens and relies on the AS `JSESSIONID` cookie for passwordless re-entry, an editor who reloads after 30 minutes of working in the SPA (while refreshing tokens silently) will unexpectedly hit `/as-login`.
-- **Recommendation:** Set `server.servlet.session.timeout` explicitly (for example, `8h` or `12h` for an editorial workday) alongside `Secure`/`HttpOnly`/`SameSite=Lax`, and decide whether `refresh-token-time-to-live` should stay `7d` or align closer to `24h`.
+  - `server.servlet.session.timeout`: **12h** (`EDITORIAL_SESSION_TIMEOUT`, overridable). Page reload still relies on the AS `JSESSIONID` for passwordless re-entry; the session idle limit is aligned with an editorial workday instead of Spring Boot's default `30m`.
+- **Disposition:** Implemented before release; `refresh-token-time-to-live` stays **`7d`**.
 
 ### F9 [Low]: Unused `permitAll` matchers in `EditorialLabSecurityConfiguration`
 - **Where:** `backend/src/main/java/com/digitilius/editoriallab/security/EditorialLabSecurityConfiguration.java:35-44`.

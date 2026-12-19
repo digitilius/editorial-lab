@@ -37,6 +37,7 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 | `EDITORIAL_DB_USER` | `editlab` | Пользователь БД |
 | `EDITORIAL_DB_PASSWORD` | `editlab` | Пароль БД (значение для разработки) |
 | `SERVER_PORT` | `8090` | HTTP-порт |
+| `EDITORIAL_SESSION_TIMEOUT` | `12h` | Максимальное время неактивности HTTP-сессии сервера авторизации (`JSESSIONID`). После перезагрузки SPA вход без пароля через `/oauth2/authorize` зависит от этого; OAuth-токены в памяти настраиваются отдельно (`EDITORIAL_SPA_*_TOKEN_TTL` в `application.properties`). |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Секрет клиента-заглушки OAuth без ролей |
 | `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ при старте) | HMAC-ключ подписанных ссылок на файлы (`/files/**`), не короче 32 символов; задайте его вне локальной разработки, иначе выданные ссылки на картинки и экспорт перестают работать после перезапуска |
 | `EDITORIAL_FILES_PUBLIC_BASE_URL` | пусто (адрес из запроса) | Абсолютный базовый адрес ядра в подписанных ссылках, например за обратным прокси |
@@ -66,7 +67,7 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 - `POST /imports` синхронно конвертирует docx; затем `POST /articles` с `source: upload` и `importId` создаёт материал. Картинки (png, jpeg, gif, webp, до 10 МБ) сохраняются как медиа материала.
 - `POST /articles` с `textFormat: markdown` разбирает вставленный markdown; без поля текст остаётся плоским.
 - `POST /versions/{id}/exports` собирает docx или markdown (zip с `media/`, если в тексте есть картинки) и отдаёт подписанную ссылку на скачивание.
-- Картинки и файлы экспорта отдаются на `/files/**` по подписанным HMAC ссылкам без Bearer (по умолчанию 15 минут); вне локальной разработки задайте `EDITORIAL_FILES_SIGNING_SECRET`. При пустом `EDITORIAL_FILES_PUBLIC_BASE_URL` ссылки строятся от хоста текущего запроса (same-origin через nginx или Vite). За TLS-прокси он должен передавать `X-Forwarded-Proto: https` (`server.forward-headers-strategy=native`); cookie сессии — `HttpOnly` и `SameSite=Lax`, с `Secure` при HTTPS-запросе.
+- Картинки и файлы экспорта отдаются на `/files/**` по подписанным HMAC ссылкам без Bearer (по умолчанию 15 минут); вне локальной разработки задайте `EDITORIAL_FILES_SIGNING_SECRET`. При пустом `EDITORIAL_FILES_PUBLIC_BASE_URL` ссылки строятся от хоста текущего запроса (same-origin через nginx или Vite). За TLS-прокси он должен передавать `X-Forwarded-Proto: https` (`server.forward-headers-strategy=native`); cookie сессии — `HttpOnly` и `SameSite=Lax`, с `Secure` при HTTPS-запросе. Лимит неактивности servlet-сессии сервера авторизации по умолчанию **12h** (`EDITORIAL_SESSION_TIMEOUT`), а не скрытые 30 мин Spring Boot — это отдельно от **15m** access-токена.
 
 Задача db-scheduler периодически удаляет неиспользованные импорты (без связанного материала), старше срока хранения, вместе с исходным docx и промежуточными картинками в `ContentStorage`. Импорты, уже привязанные к материалу, и их файлы сохраняются.
 
