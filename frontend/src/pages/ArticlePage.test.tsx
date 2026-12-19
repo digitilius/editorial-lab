@@ -1121,4 +1121,57 @@ describe("ArticlePage", () => {
     expect(await screen.findByText("Запуск проверок")).toBeInTheDocument();
     expect(screen.getByText("Журнал прогонов")).toBeInTheDocument();
   });
+
+  it("shows the batch auto-fix button when applicable fixes exist for an editor", async () => {
+    const onSpy = vi.spyOn(Editor.prototype, "on");
+    const text = "Первый абзац черновика";
+    const findingOne = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000201",
+      title: "Автоправка первого слова",
+      autoFix: true,
+      suggestion: { replace: "параграф" },
+    });
+    const findingTwo = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000202",
+      title: "Автоправка второго слова",
+      autoFix: true,
+      suggestion: { replace: "лист" },
+      anchors: [
+        {
+          versionId: "00000000-0000-4000-8000-0000000000a2",
+          blockId: "b_aaaaaaaa01",
+          start: 13,
+          end: 22,
+          quote: text.slice(13, 22),
+          prefix: text.slice(0, 13),
+          suffix: text.slice(22),
+          status: "exact",
+        },
+      ],
+    });
+    stubArticleResponses({ canEdit: true, findings: [findingOne, findingTwo] });
+    renderPage();
+
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    act(() => lastUpdateHandler(onSpy)());
+    expect(await screen.findByTestId("findings-autofix-batch")).toHaveTextContent(
+      "Применить все автоправки (2)",
+    );
+  });
+
+  it("hides auto-fix controls when the user cannot edit", async () => {
+    const finding = sampleFinding({
+      id: "00000000-0000-4000-8000-000000000201",
+      title: "Автоправка",
+      autoFix: true,
+      suggestion: { replace: "параграф" },
+    });
+    stubArticleResponses({ canEdit: false, findings: [finding] });
+    renderPage();
+
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+    expect(await screen.findByText("Автоправка")).toBeInTheDocument();
+    expect(screen.queryByTestId("findings-autofix-batch")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("finding-autofix-apply")).not.toBeInTheDocument();
+  });
 });

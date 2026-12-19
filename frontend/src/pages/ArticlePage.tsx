@@ -16,7 +16,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import {
   useCallback,
@@ -40,6 +40,8 @@ import { ArticleEditor } from "../editor/ArticleEditor";
 import { ChecksPassportPanel } from "../findings/ChecksPassportPanel";
 import type { FindingLivePresentation } from "../findings/findingDecorations";
 import { activateFindingInEditor, isFindingNavigable } from "../findings/findingSelection";
+import { applyBatchAutoFixes, planBatchAutoFixes } from "../findings/autoFix";
+import { FindingAutoFixControl } from "../findings/FindingAutoFixControl";
 import { FindingDecisionControls } from "../findings/FindingDecisionControls";
 import {
   canRememberInOffice,
@@ -48,7 +50,7 @@ import {
 import { FindingMarginList, groupMarginFindings } from "../findings/FindingMarginList";
 import { FindingsBatchBar } from "../findings/FindingsBatchBar";
 import { FindingsFilterBar } from "../findings/FindingsFilterBar";
-import { listFindings, type Finding } from "../findings/findingsApi";
+import { decideFindingsBatch, listFindings, type Finding } from "../findings/findingsApi";
 import type { FindingSeverity, FindingType } from "../findings/findingsSource";
 import type { TrackedAnchor } from "../findings/liveAnchorTracking";
 import {
@@ -77,6 +79,7 @@ function ArticleWorkspace({
   warnings: string[];
 }) {
   const autosave = useDraftAutosave({ articleId, initialDraft, editable: article.canEdit });
+  const queryClient = useQueryClient();
   const meQuery = useMe();
   const findingsQuery = useQuery({
     queryKey: queryKeys.findingsAll(articleId),
@@ -96,6 +99,7 @@ function ArticleWorkspace({
   const [layoutRoot, setLayoutRoot] = useState<HTMLDivElement | null>(null);
   const [laneRoot, setLaneRoot] = useState<HTMLDivElement | null>(null);
   const [batchSelected, setBatchSelected] = useState<Set<string>>(() => new Set());
+  const [autoFixBatchSummary, setAutoFixBatchSummary] = useState<string | null>(null);
   const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
 
   const canRemember = useMemo(
@@ -114,6 +118,42 @@ function ArticleWorkspace({
     if (severityFilter) list = list.filter((finding) => finding.severity === severityFilter);
     return list;
   }, [allFindings, showAllStatuses, typeFilter, severityFilter]);
+
+  const autoFixPlan = useMemo(
+    () => planBatchAutoFixes(visibleFindings, tracked),
+    [visibleFindings, tracked],
+  );
+
+  const showAutoFixBatchButton =
+    article.canEdit &&
+    articleMode === "work" &&
+    editor != null &&
+    autoFixPlan.applicable.length > 0;
+
+  const batchAutoFixMutation = useMutation({
+    mutationFn: async () => {
+      if (!editor) throw new Error("Редактор недоступен");
+      const findingIds = applyBatchAutoFixes(editor, autoFixPlan.applicable);
+      if (findingIds.length === 0) throw new Error("Не удалось применить автоправки");
+      return decideFindingsBatch({
+        findingIds,
+        decision: { decision: "accept", remember: false },
+      });
+    },
+    onSuccess: async () => {
+      const applied = autoFixPlan.applicable.length;
+      const parts = [`Применено автоправок: ${applied}`];
+      if (autoFixPlan.skippedRelocated > 0) {
+        parts.push(`Пропущено (перепривязанные): ${autoFixPlan.skippedRelocated}`);
+      }
+      if (autoFixPlan.skippedOverlap > 0) {
+        parts.push(`пересечения: ${autoFixPlan.skippedOverlap}`);
+      }
+      setAutoFixBatchSummary(parts.join(". "));
+      await queryClient.invalidateQueries({ queryKey: queryKeys.findingsAll(articleId) });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.passport(articleId) });
+    },
+  });
 
   const effectiveBatchIds = useMemo(() => {
     const openIds = new Set(
@@ -208,11 +248,22 @@ function ArticleWorkspace({
     onCardActivate: handleCardActivate,
     mode: layoutMode as "flow" | "aligned",
     renderCardFooter: (finding: Finding) => (
-      <FindingDecisionControls
-        articleId={articleId}
-        finding={finding}
-        canRemember={canRemember}
-      />
+      <Stack gap="xs">
+        {article.canEdit && editor != null ? (
+          <FindingAutoFixControl
+            articleId={articleId}
+            finding={finding}
+            editor={editor}
+            tracked={tracked}
+            editable={article.canEdit}
+          />
+        ) : null}
+        <FindingDecisionControls
+          articleId={articleId}
+          finding={finding}
+          canRemember={canRemember}
+        />
+      </Stack>
     ),
     renderCardLeading: (finding: Finding) =>
       isFindingOpenForDecision(finding) ? (
@@ -311,31 +362,70 @@ function ArticleWorkspace({
                 <Text size="sm">Редактор доступен; список замечаний временно недоступен.</Text>
               </Alert>
             )}
+            {autoFixBatchSummary ? (
+              <Alert color="green" variant="light">
+                {autoFixBatchSummary}
+              </Alert>
+            ) : null}
             {showMargin && !narrow && (
-              <FindingsFilterBar
-                openCount={openCount}
-                showAllStatuses={showAllStatuses}
-                onShowAllStatusesChange={setShowAllStatuses}
-                typeFilter={typeFilter}
-                onTypeFilterChange={setTypeFilter}
-                severityFilter={severityFilter}
-                onSeverityFilterChange={setSeverityFilter}
-              />
+              <Group justify="space-between" align="flex-end" wrap="wrap">
+                <FindingsFilterBar
+                  openCount={openCount}
+                  showAllStatuses={showAllStatuses}
+                  onShowAllStatusesChange={setShowAllStatuses}
+                  typeFilter={typeFilter}
+                  onTypeFilterChange={setTypeFilter}
+                  severityFilter={severityFilter}
+                  onSeverityFilterChange={setSeverityFilter}
+                />
+                {showAutoFixBatchButton ? (
+                  <Button
+                    size="sm"
+                    variant="light"
+                    data-testid="findings-autofix-batch"
+                    disabled={batchAutoFixMutation.isPending}
+                    loading={batchAutoFixMutation.isPending}
+                    onClick={() => {
+                      setAutoFixBatchSummary(null);
+                      batchAutoFixMutation.mutate();
+                    }}
+                  >
+                    Применить все автоправки ({autoFixPlan.applicable.length})
+                  </Button>
+                ) : null}
+              </Group>
             )}
             {showMargin ? (
               <Box ref={setLayoutRef} data-testid="findings-layout" data-layout-mode={layoutMode}>
                 {narrow ? (
                   <Stack gap="md">
                     {showMargin && (
-                      <FindingsFilterBar
-                        openCount={openCount}
-                        showAllStatuses={showAllStatuses}
-                        onShowAllStatusesChange={setShowAllStatuses}
-                        typeFilter={typeFilter}
-                        onTypeFilterChange={setTypeFilter}
-                        severityFilter={severityFilter}
-                        onSeverityFilterChange={setSeverityFilter}
-                      />
+                      <Group justify="space-between" align="flex-end" wrap="wrap">
+                        <FindingsFilterBar
+                          openCount={openCount}
+                          showAllStatuses={showAllStatuses}
+                          onShowAllStatusesChange={setShowAllStatuses}
+                          typeFilter={typeFilter}
+                          onTypeFilterChange={setTypeFilter}
+                          severityFilter={severityFilter}
+                          onSeverityFilterChange={setSeverityFilter}
+                        />
+                        {showAutoFixBatchButton ? (
+                          <Button
+                            size="sm"
+                            variant="light"
+                            data-testid="findings-autofix-batch"
+                            disabled={batchAutoFixMutation.isPending}
+                            loading={batchAutoFixMutation.isPending}
+                            onClick={() => {
+                              setAutoFixBatchSummary(null);
+                              batchAutoFixMutation.mutate();
+                            }}
+                          >
+                            Применить все автоправки ({autoFixPlan.applicable.length})
+                          </Button>
+                        ) : null}
+                      </Group>
                     )}
                     {editorBlock}
                     {batchBar}
