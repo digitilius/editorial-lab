@@ -72,4 +72,13 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 `web.Dockerfile` собирает `frontend/` на Node.js 22 и отдаёт `dist` через непривилегированный nginx на порту 8080 внутри контейнера. `nginx.conf` проксирует `/api`, `/oauth2` (кроме маршрута SPA `/oauth2/callback`), `/.well-known`, `/as-login` вместе с его стилями в `/aslogin/` и подписанные ссылки `/files/` на `app:8090` с заголовками `Host` браузера и `X-Forwarded-Proto`, поэтому API и сервер авторизации живут на origin SPA и ядру не нужен CORS. В приложении задано `server.forward-headers-strategy=native`: внешний TLS-терминатор должен передавать `X-Forwarded-Proto: https` (и обычно сохранять `Host`), чтобы issuer, редиректы и cookie сессии использовали HTTPS. Прямой доступ к ядру на `127.0.0.1:8090` по-прежнему доверяет forwarded-заголовкам — удобно для локального Jmix admin, но не публикуйте этот порт в интернет без доверенного прокси перед ядром. Потоки событий (`/api/v1/.../events`) не буферизуются. Файлы с хешем в `/assets/` кешируются на год, `index.html` не кешируется.
 
+Образ `web` добавляет заголовки безопасности браузера только к статическим ответам SPA от nginx (`/`, клиентские маршруты, `/oauth2/callback` и `/assets/*`), а не к проксируемым путям API или сервера авторизации. Dev-сервер Vite (`localhost:5173`) эти заголовки не выставляет. На таких ответах:
+
+- `Content-Security-Policy`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'` (`style-src 'unsafe-inline'` нужен для inline-стилей Mantine и TipTap)
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: no-referrer`
+- `X-Frame-Options: DENY`
+
+`/as-login` и `/aslogin/` намеренно без CSP SPA, чтобы страница входа сервера авторизации не ограничивалась этой политикой. Подписанные файлы в `/files/**` получают заголовки только от ядра (`default-src 'none'; sandbox`, плюс `nosniff` и `no-referrer`). **HTTP Strict Transport Security** на этом контейнере не задаётся (plain HTTP); настройте HSTS на HTTPS-терминаторе перед стеком.
+
 `EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` приложения заданы в `compose.yaml`: порт web и dev-сервер Vite (`http://localhost:5173`), так что оба работают с одним стеком.

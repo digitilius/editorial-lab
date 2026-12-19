@@ -17,6 +17,7 @@ RUN npm run build
 # Runtime stage: static files only, served by nginx as a non-root user on port 8080.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx-spa-security-headers.conf /etc/nginx/includes/spa-security-headers.conf
 COPY --from=build /src/frontend/dist /usr/share/nginx/html
 COPY LICENSE /usr/share/licenses/editorial-lab/LICENSE
 EXPOSE 8080
