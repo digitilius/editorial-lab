@@ -84,6 +84,7 @@ function panelResponse(overrides: Record<string, unknown> = {}) {
 }
 
 const findingsPath = `/api/v1/articles/${articleId}/findings`;
+const runsPath = `/api/v1/articles/${articleId}/runs`;
 
 function sampleFinding(
   overrides: Partial<components["schemas"]["Finding"]> & Pick<components["schemas"]["Finding"], "id" | "title">,
@@ -156,6 +157,9 @@ function stubArticleResponses({
     }
     if (path === findingsPath) {
       return jsonResponse(200, findings);
+    }
+    if (path === runsPath && input.method === "GET") {
+      return jsonResponse(200, []);
     }
     if (path === mediaPath) {
       return jsonResponse(200, media);
@@ -439,6 +443,9 @@ describe("ArticlePage", () => {
       if (path === findingsPath) {
         return jsonResponse(200, []);
       }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, versions);
@@ -523,6 +530,9 @@ describe("ArticlePage", () => {
       if (path === findingsPath) {
         return jsonResponse(200, []);
       }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, []);
@@ -577,6 +587,15 @@ describe("ArticlePage", () => {
         return jsonResponse(200, { articleId, revision: 3, doc: paragraphDoc(), dirty: false });
       }
       if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
+      }
+      if (path === findingsPath) {
+        return jsonResponse(200, []);
+      }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, []);
       }
@@ -677,6 +696,15 @@ describe("ArticlePage", () => {
         });
       }
       if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
+      }
+      if (path === findingsPath) {
+        return jsonResponse(200, []);
+      }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, [
           versionSummary({
@@ -780,6 +808,15 @@ describe("ArticlePage", () => {
         });
       }
       if (path === mediaPath) return jsonResponse(200, []);
+      if (path === `/api/v1/articles/${articleId}/panel`) {
+        return jsonResponse(200, panelResponse());
+      }
+      if (path === findingsPath) {
+        return jsonResponse(200, []);
+      }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, [
           versionSummary({ id: "v-1", number: 1, comment: "Первая" }),
@@ -946,6 +983,9 @@ describe("ArticlePage", () => {
         findingsLoads += 1;
         return jsonResponse(200, []);
       }
+      if (path === runsPath && input.method === "GET") {
+        return jsonResponse(200, []);
+      }
       if (path === mediaPath) return jsonResponse(200, []);
       if (path === `/api/v1/articles/${articleId}/versions` && input.method === "GET") {
         return jsonResponse(200, versions);
@@ -979,5 +1019,16 @@ describe("ArticlePage", () => {
     await waitFor(() => {
       expect(findingsLoads).toBeGreaterThanOrEqual(2);
     });
+  });
+
+  it("renders ChecksPassportPanel when the Проверки tab is selected", async () => {
+    stubArticleResponses();
+    renderPage();
+    expect(await screen.findByText("Первый абзац черновика")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Проверки" }));
+
+    expect(await screen.findByText("Запуск проверок")).toBeInTheDocument();
+    expect(screen.getByText("Журнал прогонов")).toBeInTheDocument();
   });
 });

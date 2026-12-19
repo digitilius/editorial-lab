@@ -35,6 +35,7 @@ import { DraftSaveStatus } from "../articles/DraftSaveStatus";
 import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
 import { VersionsPanel } from "../articles/VersionsPanel";
 import { ArticleEditor } from "../editor/ArticleEditor";
+import { ChecksPassportPanel } from "../findings/ChecksPassportPanel";
 import type { FindingLivePresentation } from "../findings/findingDecorations";
 import { activateFindingInEditor, isFindingNavigable } from "../findings/findingSelection";
 import { FindingMarginList, groupMarginFindings } from "../findings/FindingMarginList";
@@ -225,6 +226,7 @@ function ArticleWorkspace({
         <Tabs.List>
           <Tabs.Tab value="text">Текст</Tabs.Tab>
           <Tabs.Tab value="versions">Версии</Tabs.Tab>
+          <Tabs.Tab value="checks">Проверки</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="text" pt="md">
           <Stack gap="md">
@@ -296,6 +298,9 @@ function ArticleWorkspace({
         </Tabs.Panel>
         <Tabs.Panel value="versions" pt="md">
           <VersionsPanel articleId={articleId} />
+        </Tabs.Panel>
+        <Tabs.Panel value="checks" pt="md">
+          <ChecksPassportPanel articleId={articleId} />
         </Tabs.Panel>
       </Tabs>
     </Stack>
