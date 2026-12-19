@@ -49,7 +49,7 @@ Use the **«Режим правок»** switch to preview read-only vs editable 
 
 ## Backend proxy
 
-The dev server proxies `/api`, `/oauth2`, `/.well-known`, and `/as-login` to the backend. The SPA
+The dev server proxies `/api`, `/oauth2`, `/.well-known`, `/as-login`, and `/files` to the backend. The SPA
 route `/oauth2/callback` is handled by the frontend itself (the Vite proxy bypasses it and returns
 `index.html`), while other `/oauth2/*` paths go to the authorization server. The target defaults to
 `http://localhost:8090` (the local compose stack from `deploy/`) and can be changed with the

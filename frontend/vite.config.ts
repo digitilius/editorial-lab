@@ -28,6 +28,7 @@ export default defineConfig({
       "/.well-known": { target: backendUrl, changeOrigin: false },
       // The authorization server login page (GET and POST) lives on the backend.
       "/as-login": { target: backendUrl, changeOrigin: false },
+      "/files": { target: backendUrl, changeOrigin: false },
     },
   },
   test: {
