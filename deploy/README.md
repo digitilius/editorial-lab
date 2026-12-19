@@ -63,6 +63,7 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 | `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / required | REST account of the application |
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
 | `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
+| `EDITORIAL_SESSION_TIMEOUT` | `12h` (from app defaults) | Passed into the `app` container if set; controls AS `JSESSIONID` lifetime for SPA reload / silent authorize |
 
 `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application reaches the engine at `http://engine:8080` with the `ENGINE_APP_USER` account, deploys the process definitions at startup and starts a process for each new article; it starts after the engine is healthy but keeps working if the engine goes down.
 
@@ -82,3 +83,5 @@ The composed `web` image adds browser security headers only on nginx-served SPA 
 `/as-login` and `/aslogin/` are intentionally excluded so the Authorization Server login page is not restricted by the SPA policy. Signed media under `/files/**` uses security headers from the core only (`default-src 'none'; sandbox`, plus `nosniff` and `no-referrer`). For `/files/` only, nginx access logs use a `noquery` format that records the path (`$uri`) without the query string, so HMAC parameters `exp` and `sig` do not appear in container access logs (other locations keep the default `combined` format). Rare nginx **error** log lines may still include the full request URI with query; if you terminate TLS on an external reverse proxy, apply the same path-only access-log pattern there. **HTTP Strict Transport Security** is not set on this container (plain HTTP); configure HSTS on the HTTPS-terminating reverse proxy in front of the stack.
 
 The app's `EDITORIAL_SPA_REDIRECT_URIS` and `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` are set in `compose.yaml` to the web port and to the Vite dev server (`http://localhost:5173`), so both work against the same stack.
+
+Reloading the SPA clears in-memory OAuth tokens; silent re-authentication still needs a valid Authorization Server HTTP session (`JSESSIONID`, default idle timeout **12h** in `application.properties`). Override with `EDITORIAL_SESSION_TIMEOUT` on the **app** service, not `web`.

@@ -38,7 +38,7 @@
 | F5 | Medium | Защита от XSS | Нет CSP и заголовков безопасности браузера на SPA в `deploy/nginx.conf` | Исправить до релиза |
 | F6 | Medium | Публичный клиент / лимиты | Мелкое ужесточение кастомного OAuth2-конвертера/провайдера/генератора; нет теста против обхода для confidential-клиента; нет rate limit на `/as-login` и `/oauth2/*` | Мелочи конвертера отложить; регрессионный тест можно добавить; rate limit — до публикации в интернет |
 | F7 | Medium | Подписанные `/files/**` | Ссылки без Bearer действуют до `exp`; `sig` в access-логах (смягчено #238); TTL 15 мин для одноразовых экспортов | Принятый дизайн; `Referrer-Policy: no-referrer` (F5 + ядро) и access-логи `/files/` без query (#238); TTL экспорта без изменений |
-| F8 | Low | Сроки жизни | Refresh-токен в памяти `7d` против не заданного `server.servlet.session.timeout` (30 мин по умолчанию) даёт неожиданный релогин при F5 | Задать таймаут сессии до релиза; refresh `7d` не сокращать |
+| F8 | Low | Сроки жизни | Refresh-токен в памяти `7d` против не заданного `server.servlet.session.timeout` (30 мин по умолчанию) даёт неожиданный релогин при F5 | **Сделано:** `server.servlet.session.timeout=12h` (`EDITORIAL_SESSION_TIMEOUT`); refresh остаётся `7d` |
 | F9 | Low | Security chain | `EditorialLabSecurityConfiguration` безусловно открывает `/public/**` и `/v3/api-docs/**` | Отложить (почистить до релиза) |
 | F10 | Low | Краевые случаи SPA | Фолбэк `storeTokenResponse` на `previousRefreshToken`; сырой `error` из query в `CallbackPage`; проверка `\` в `safeReturnPath` | Отложить (мелкий hardening PR) |
 
@@ -103,8 +103,8 @@
   - `access-token-time-to-live`: `15m` — хорошо (reference-токен, отзывается мгновенно).
   - `authorization-code-time-to-live`: `5m` — допустимо (для same-origin SPA можно сжать до `1m`-`2m`).
   - `refresh-token-time-to-live`: `7d` — допустимо при ротации и reuse detection, но с учётом хранения только в памяти JS токен на `7d` живёт лишь пока открыта вкладка без перезагрузки.
-  - `server.servlet.session.timeout`: **не задан** (действует дефолт Spring Boot `30m`). Поскольку перезагрузка страницы сбрасывает токены из памяти и использует cookie `JSESSIONID` для входа без пароля, редактор после 30 минут работы в SPA (на тихих refresh-ах) при нажатии F5 неожиданно попадёт на `/as-login`.
-- **Рекомендация:** явно задать `server.servlet.session.timeout` (например, `8h` или `12h` на рабочий день) вместе с `Secure`/`HttpOnly`/`SameSite=Lax` и решить, оставить ли `refresh-token-time-to-live` равным `7d` или приблизить к `24h`.
+  - `server.servlet.session.timeout`: **12h** (`EDITORIAL_SESSION_TIMEOUT`, переопределяется). При перезагрузке по-прежнему нужна cookie `JSESSIONID` для входа без пароля; лимит неактивности сессии согласован с рабочим днём, а не с дефолтом Spring Boot `30m`.
+- **Решение:** внедрено до релиза; `refresh-token-time-to-live` остаётся **`7d`**.
 
 ### F9 [Low]: лишние `permitAll`-пути в `EditorialLabSecurityConfiguration`
 - **Где:** `backend/src/main/java/com/digitilius/editoriallab/security/EditorialLabSecurityConfiguration.java:35-44`.

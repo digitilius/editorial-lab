@@ -63,6 +63,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 | `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / обязателен | REST-учётная запись приложения |
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / обязателен | REST-учётная запись администратора движка |
 | `ENGINE_HISTORY_LEVEL` | `audit` | уровень истории Flowable |
+| `EDITORIAL_SESSION_TIMEOUT` | `12h` (дефолт в приложении) | Если задано — передаётся в контейнер `app`; срок жизни cookie `JSESSIONID` для перезагрузки SPA / тихого authorize |
 
 У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение обращается к движку по `http://engine:8080` под учёткой `ENGINE_APP_USER`, при старте деплоит определения процессов и запускает процесс для каждого нового материала; оно стартует, когда движок здоров, но продолжает работать, если движок упал.
 
@@ -82,3 +83,5 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 `/as-login` и `/aslogin/` намеренно без CSP SPA, чтобы страница входа сервера авторизации не ограничивалась этой политикой. Подписанные файлы в `/files/**` получают заголовки только от ядра (`default-src 'none'; sandbox`, плюс `nosniff` и `no-referrer`). Только для `/files/` access-лог nginx использует формат `noquery`: в строке пишется путь (`$uri`) без query-строки, поэтому параметры HMAC `exp` и `sig` не попадают в логи контейнера (остальные location остаются на `combined`). В редких строках **error**-лога nginx полный URI с query может всё же появиться; на внешнем TLS-прокси стоит применить тот же приём для access-логов. **HTTP Strict Transport Security** на этом контейнере не задаётся (plain HTTP); настройте HSTS на HTTPS-терминаторе перед стеком.
 
 `EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` приложения заданы в `compose.yaml`: порт web и dev-сервер Vite (`http://localhost:5173`), так что оба работают с одним стеком.
+
+Перезагрузка SPA сбрасывает OAuth-токены в памяти; тихий повторный вход всё равно требует живой HTTP-сессии сервера авторизации (`JSESSIONID`, по умолчанию **12h** неактивности в `application.properties`). Переопределение — `EDITORIAL_SESSION_TIMEOUT` на сервисе **app**, не `web`.
