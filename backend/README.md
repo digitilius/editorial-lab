@@ -39,7 +39,7 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `SERVER_PORT` | `8090` | HTTP port |
 | `EDITORIAL_SESSION_TIMEOUT` | `12h` | Max inactive time for the Authorization Server HTTP session (`JSESSIONID`). After a SPA reload, passwordless re-entry via `/oauth2/authorize` depends on this; in-memory OAuth tokens are separate (`EDITORIAL_SPA_*_TOKEN_TTL` in `application.properties`). |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Secret of the placeholder OAuth client, which has no roles |
-| `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key at startup) | HMAC key of signed file URLs (`/files/**`), at least 32 characters; set it outside local development, otherwise issued image and export links stop working after a restart |
+| `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key at startup) | HMAC key of signed file URLs (`/files/**`), at least 32 characters; **required** with `SPRING_PROFILES_ACTIVE=prod`, otherwise set outside local development or links break on restart |
 | `EDITORIAL_FILES_PUBLIC_BASE_URL` | empty (base URL of the request) | Absolute base URL of the core in signed file URLs, for example behind a reverse proxy |
 | `EDITORIAL_ENGINE_ENABLED` | `true` | Whether the core talks to flowable-engine; `false` runs it without processes |
 | `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Base URL of flowable-engine |
@@ -70,6 +70,26 @@ The core converts documents with [Pandoc](https://pandoc.org/) (see "Build and t
 - Images and export files are served at `/files/**` by HMAC-signed URLs without a Bearer token (15 minutes by default); set `EDITORIAL_FILES_SIGNING_SECRET` outside local development. When `EDITORIAL_FILES_PUBLIC_BASE_URL` is empty, URLs use the current request host (same-origin proxy via nginx or Vite). Behind a TLS terminator the proxy must send `X-Forwarded-Proto: https` (`server.forward-headers-strategy=native`); session cookies are `HttpOnly` and `SameSite=Lax`, with `Secure` when the request is HTTPS. The Authorization Server servlet session idle limit defaults to **12h** (`EDITORIAL_SESSION_TIMEOUT`), not Spring Boot’s implicit 30m — separate from the **15m** access token.
 
 A db-scheduler job periodically deletes unused imports (`article` unset) older than the retention period, removing their source docx and staged media files from `ContentStorage`. Imports already linked to an article are kept with their files.
+
+## Non-local deployment (`prod` profile)
+
+Local `./gradlew bootRun` and the compose stack intentionally keep development defaults (pre-filled `admin` login, optional signing secret, localhost OAuth redirect URIs). For any non-local deployment, activate the opt-in `prod` profile:
+
+```bash
+export SPRING_PROFILES_ACTIVE=prod
+```
+
+Required environment variables (startup fails with a clear message if they are missing or invalid):
+
+| Variable | Requirement |
+| --- | --- |
+| `EDITORIAL_FILES_SIGNING_SECRET` | At least 32 characters |
+| `EDITORIAL_SPA_REDIRECT_URIS` | HTTPS SPA callback URL(s), comma-separated if several |
+| `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` | HTTPS post-logout URL(s) |
+
+Optional: `EDITORIAL_SEED_ENABLED=true` only when the first-slice demo office and users are intended (default with `prod` is off). The Jmix login form is not pre-filled when `prod` is active.
+
+See also [deploy/README.md](../deploy/README.md) (compose remains a local stack and does not enable `prod`).
 
 | Variable / property | Default | Purpose |
 | --- | --- | --- |

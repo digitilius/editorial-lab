@@ -39,7 +39,7 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 | `SERVER_PORT` | `8090` | HTTP-порт |
 | `EDITORIAL_SESSION_TIMEOUT` | `12h` | Максимальное время неактивности HTTP-сессии сервера авторизации (`JSESSIONID`). После перезагрузки SPA вход без пароля через `/oauth2/authorize` зависит от этого; OAuth-токены в памяти настраиваются отдельно (`EDITORIAL_SPA_*_TOKEN_TTL` в `application.properties`). |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | Секрет клиента-заглушки OAuth без ролей |
-| `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ при старте) | HMAC-ключ подписанных ссылок на файлы (`/files/**`), не короче 32 символов; задайте его вне локальной разработки, иначе выданные ссылки на картинки и экспорт перестают работать после перезапуска |
+| `EDITORIAL_FILES_SIGNING_SECRET` | пусто (случайный ключ при старте) | HMAC-ключ подписанных ссылок на файлы (`/files/**`), не короче 32 символов; **обязателен** при `SPRING_PROFILES_ACTIVE=prod`, иначе задайте вне локальной разработки или ссылки ломаются при перезапуске |
 | `EDITORIAL_FILES_PUBLIC_BASE_URL` | пусто (адрес из запроса) | Абсолютный базовый адрес ядра в подписанных ссылках, например за обратным прокси |
 | `EDITORIAL_ENGINE_ENABLED` | `true` | Обращается ли ядро к flowable-engine; `false` — работа без процессов |
 | `EDITORIAL_ENGINE_URL` | `http://localhost:8086` | Базовый URL flowable-engine |
@@ -70,6 +70,26 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 - Картинки и файлы экспорта отдаются на `/files/**` по подписанным HMAC ссылкам без Bearer (по умолчанию 15 минут); вне локальной разработки задайте `EDITORIAL_FILES_SIGNING_SECRET`. При пустом `EDITORIAL_FILES_PUBLIC_BASE_URL` ссылки строятся от хоста текущего запроса (same-origin через nginx или Vite). За TLS-прокси он должен передавать `X-Forwarded-Proto: https` (`server.forward-headers-strategy=native`); cookie сессии — `HttpOnly` и `SameSite=Lax`, с `Secure` при HTTPS-запросе. Лимит неактивности servlet-сессии сервера авторизации по умолчанию **12h** (`EDITORIAL_SESSION_TIMEOUT`), а не скрытые 30 мин Spring Boot — это отдельно от **15m** access-токена.
 
 Задача db-scheduler периодически удаляет неиспользованные импорты (без связанного материала), старше срока хранения, вместе с исходным docx и промежуточными картинками в `ContentStorage`. Импорты, уже привязанные к материалу, и их файлы сохраняются.
+
+## Нелокальное развёртывание (профиль `prod`)
+
+Локальный `./gradlew bootRun` и стенд compose намеренно сохраняют значения для разработки (предзаполненный вход `admin`, необязательный секрет подписи, localhost для OAuth redirect). Для любого нелокального развёртывания включите опциональный профиль `prod`:
+
+```bash
+export SPRING_PROFILES_ACTIVE=prod
+```
+
+Обязательные переменные окружения (при отсутствии или неверном значении старт завершится с понятным сообщением):
+
+| Переменная | Требование |
+| --- | --- |
+| `EDITORIAL_FILES_SIGNING_SECRET` | Не короче 32 символов |
+| `EDITORIAL_SPA_REDIRECT_URIS` | HTTPS callback URL SPA, через запятую при нескольких |
+| `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` | HTTPS URL после выхода |
+
+Опционально: `EDITORIAL_SEED_ENABLED=true` только если нужны демо-редакция и пользователи первого среза (с `prod` по умолчанию выключено). Форма входа Jmix при активном `prod` не предзаполняется.
+
+См. также [deploy/README.ru.md](../deploy/README.ru.md) (compose — локальный стенд и не включает `prod`).
 
 | Переменная / свойство | По умолчанию | Назначение |
 | --- | --- | --- |

@@ -51,6 +51,8 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 ## Настройка
 
+Этот стенд compose предназначен **только для локальной разработки**; он **не** задаёт `SPRING_PROFILES_ACTIVE=prod`. Для нелокальных развёртываний используйте `SPRING_PROFILES_ACTIVE=prod` и обязательные переменные из [backend/README.ru.md](../backend/README.ru.md#нелокальное-развёртывание-профиль-prod) (`EDITORIAL_FILES_SIGNING_SECRET`, HTTPS `EDITORIAL_SPA_REDIRECT_URIS`, `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS`).
+
 Все значения берутся из `deploy/.env` (копия `.env.example`). В примере только значения для разработки: перед любым нелокальным использованием смените все пароли.
 
 | Переменная | По умолчанию | Назначение |
