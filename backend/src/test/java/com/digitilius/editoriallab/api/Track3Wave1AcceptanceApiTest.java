@@ -184,16 +184,9 @@ class Track3Wave1AcceptanceApiTest extends FindingsApiIntegrationTest {
                 .filter(f -> !typographyFindingId.toString().equals(f.path("id").asString()))
                 .count();
 
-        HttpResponse<String> authorRemember = client.postJson(
-                "/api/v1" + decisionPath(typographyFindingId),
-                authorToken,
-                "{\"decision\":\"reject\",\"remember\":true}");
-        assertThat(authorRemember.statusCode()).isEqualTo(403);
-        assertThat(client.readProblem(authorRemember).path("code").asString()).isEqualTo("ROLE_REQUIRED");
-
         String decidePath = decisionPath(typographyFindingId);
         HttpResponse<String> decide = client.postJson(
-                "/api/v1" + decidePath, editorToken, "{\"decision\":\"reject\",\"remember\":true}");
+                "/api/v1" + decidePath, authorToken, "{\"decision\":\"reject\",\"remember\":true}");
         assertThat(decide.statusCode()).isEqualTo(200);
         OpenApiResponseValidator.assertValidPost(decidePath, decide);
 

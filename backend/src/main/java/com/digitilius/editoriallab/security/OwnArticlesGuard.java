@@ -4,8 +4,12 @@
 package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.MemoryScope;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.TextVersion;
@@ -94,6 +98,33 @@ public class OwnArticlesGuard {
      * Office-level events ({@code article == null}) are allowed when {@link IsolationRole} already
      * confirmed membership; article-bound events require the same access as the article.
      */
+    /**
+     * Editors may create any memory row; authors may create article-scoped memory only for their draft
+     * article (API enforces the same rules).
+     */
+    public boolean canCreateEditorialMemory(@Nullable EditorialMemory memory) {
+        if (memory == null || memory.getOffice() == null || memory.getOffice().getId() == null) {
+            return false;
+        }
+        UUID userId = currentUserId();
+        if (userId == null) {
+            return false;
+        }
+        UUID officeId = memory.getOffice().getId();
+        if (membershipService.findRole(userId, officeId).orElse(null) == MembershipRole.EDITOR) {
+            return true;
+        }
+        if (memory.getScope() != MemoryScope.ARTICLE) {
+            return false;
+        }
+        Finding sourceFinding = memory.getSourceFinding();
+        Article article = sourceFinding == null ? null : sourceFinding.getArticle();
+        if (article == null || article.getState() != ArticleState.DRAFT) {
+            return false;
+        }
+        return isUserOfMembership(userId, article.getAuthor());
+    }
+
     public boolean canCreateEvent(@Nullable Event event) {
         if (event == null) {
             return false;

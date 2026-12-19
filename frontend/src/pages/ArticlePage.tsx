@@ -47,6 +47,7 @@ import { FindingAutoFixControl } from "../findings/FindingAutoFixControl";
 import { FindingDecisionControls } from "../findings/FindingDecisionControls";
 import { FindingDiscussionThread } from "../findings/FindingDiscussionThread";
 import {
+  canRememberForArticle,
   canRememberInOffice,
   isFindingOpenForDecision,
 } from "../findings/findingDecisionUtils";
@@ -116,8 +117,13 @@ function ArticleWorkspace({
   const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
 
   const canRemember = useMemo(
-    () => canRememberInOffice(meQuery.data, article.office.id),
-    [meQuery.data, article.office.id],
+    () => canRememberForArticle(meQuery.data, article),
+    [meQuery.data, article],
+  );
+
+  const rememberAppliesToArticleOnly = useMemo(
+    () => canRemember && !canRememberInOffice(meQuery.data, article.office.id),
+    [canRemember, meQuery.data, article.office.id],
   );
 
   const allFindings = useMemo(
@@ -275,6 +281,7 @@ function ArticleWorkspace({
           articleId={articleId}
           finding={finding}
           canRemember={canRemember}
+          rememberAppliesToArticleOnly={rememberAppliesToArticleOnly}
         />
         <FindingDiscussionThread findingId={finding.id} />
       </Stack>
