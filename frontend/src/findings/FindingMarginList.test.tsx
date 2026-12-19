@@ -129,6 +129,28 @@ describe("FindingMarginList", () => {
     expect(activate).toHaveBeenCalledWith(advisory.id);
   });
 
+  it("does not activate the card when a footer control is clicked", () => {
+    const advisory = mockFindings.find((finding) => finding.id.endsWith("102"))!;
+    const activate = vi.fn();
+    render(
+      <MantineProvider>
+        <FindingMarginList
+          findings={[advisory]}
+          livePresentation={new Map()}
+          tracked={[]}
+          onCardActivate={activate}
+          renderCardFooter={() => (
+            <button type="button" data-testid="footer-action">
+              Действие
+            </button>
+          )}
+        />
+      </MantineProvider>,
+    );
+    fireEvent.click(screen.getByTestId("footer-action"));
+    expect(activate).not.toHaveBeenCalled();
+  });
+
   it("fades only cards with live changed, not partial or valid", () => {
     const live = new Map([
       [mockFindings[0]!.id, "changed" as const],
