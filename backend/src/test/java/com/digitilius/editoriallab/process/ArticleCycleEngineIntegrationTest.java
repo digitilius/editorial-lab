@@ -241,13 +241,22 @@ class ArticleCycleEngineIntegrationTest {
                     java.time.Duration.ofSeconds(30),
                     20,
                     "engine-test-worker");
+            EngineExternalJob match = null;
+            // The whole batch is locked by this worker: give back every job that is not ours, also the ones
+            // after the match.
             for (EngineExternalJob job : jobs) {
-                if (processInstanceId.equals(job.processInstanceId()) && elementId.equals(job.elementId())) {
-                    return job;
+                if (match == null
+                        && processInstanceId.equals(job.processInstanceId())
+                        && elementId.equals(job.elementId())) {
+                    match = job;
+                    continue;
                 }
                 int retries = job.retries() == null ? 3 : job.retries();
                 engineClient.fail(job.id(), "engine-test-worker", "foreign job for another test", retries,
                         java.time.Duration.ofSeconds(1));
+            }
+            if (match != null) {
+                return match;
             }
             try {
                 Thread.sleep(200);

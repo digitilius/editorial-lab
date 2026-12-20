@@ -195,15 +195,18 @@ abstract class AbstractEngineIntegrationTest {
                     if (jobs.isEmpty()) {
                         return false;
                     }
+                    // The whole batch is locked by this worker: release every job that is not ours, also the ones
+                    // after the match, or another test would wait for their lock to expire.
                     for (EngineExternalJob job : jobs) {
-                        if (processInstanceId.equals(job.processInstanceId())
+                        if (found[0] == null
+                                && processInstanceId.equals(job.processInstanceId())
                                 && elementId.equals(job.elementId())) {
                             found[0] = job;
-                            return true;
+                        } else {
+                            releaseForeignJob(job);
                         }
-                        releaseForeignJob(job);
                     }
-                    return false;
+                    return found[0] != null;
                 },
                 JOB_ACQUIRE_TIMEOUT,
                 JOB_ACQUIRE_POLL,
@@ -258,15 +261,17 @@ abstract class AbstractEngineIntegrationTest {
                     if (jobs.isEmpty()) {
                         return false;
                     }
+                    String processInstanceId = reload(article).getProcessInstanceId();
                     for (EngineExternalJob job : jobs) {
-                        if (reload(article).getProcessInstanceId().equals(job.processInstanceId())
+                        if (expireJob[0] == null
+                                && processInstanceId.equals(job.processInstanceId())
                                 && ArticleCycleProcess.ELEMENT_ST_EXPIRE1.equals(job.elementId())) {
                             expireJob[0] = job;
-                            return true;
+                        } else {
+                            releaseForeignJob(job);
                         }
-                        releaseForeignJob(job);
                     }
-                    return false;
+                    return expireJob[0] != null;
                 },
                 JOB_ACQUIRE_TIMEOUT,
                 JOB_ACQUIRE_POLL,
