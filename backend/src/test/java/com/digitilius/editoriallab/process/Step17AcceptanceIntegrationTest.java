@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.ArticleSource;
 import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.WorkActionStatus;
+import com.digitilius.editoriallab.entity.WorkActionType;
 import com.digitilius.editoriallab.test_support.Await;
 import com.digitilius.editoriallab.test_support.EngineContainers;
 import com.digitilius.editoriallab.test_support.EngineWebhookRelay;
@@ -116,12 +117,17 @@ class Step17AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
 
         assertThat(client.postJson(actionPath(article, "submit"), authorToken, "{}").statusCode()).isEqualTo(200);
         completeWave1ExternalSteps(article);
-        awaitAtLeastOne(processInstanceId, d -> isTaskEvent(d)
-                && ("task.created".equals(d.eventType()) || "task.assigned".equals(d.eventType()))
-                && ArticleCycleProcess.TASK_REVIEW.equals(d.taskDefinitionKey()));
+        // The earlier review events also match a type-only predicate, so wait for the second task's projection.
+        Await.until(() -> actions(article).stream().anyMatch(a -> a.getStatus() == WorkActionStatus.OPEN
+                        && a.getActionType() == WorkActionType.REVIEW
+                        && !Objects.equals(firstReviewTask.id(), a.getTaskId())),
+                WAIT,
+                POLL,
+                "The second review task was not projected into an open REVIEW action");
 
         EngineTask secondReviewTask = engineClient.tasksOfProcessInstance(processInstanceId).stream()
                 .filter(t -> ArticleCycleProcess.TASK_REVIEW.equals(t.taskDefinitionKey()))
+                .filter(t -> !Objects.equals(firstReviewTask.id(), t.id()))
                 .findFirst()
                 .orElseThrow();
 
