@@ -1,6 +1,6 @@
 # Перечень процессов
 
-> **2026-11-03, выровнено 2026-12-07.** Исполняемый цикл MVP — `../process/mvp-article-cycle.bpmn` (внешний движок Flowable 8, сервис `digitilius/flowable-engine`, `isExecutable=true`, PNG рядом). Схемы `../process/v1/*`, `../process/v2/*` — **устаревшие** аналитические (`isExecutable=false`, дорожки, ТЗ, без «Отклонён» и самопроверки), не править и не исполнять.
+> **2026-11-03, выровнено 2026-12-20 (трек 5).** Исполняемый полный цикл MVP — `../process/article-cycle.bpmn` (внешний движок Flowable 8, `digitilius/flowable-engine`, `isExecutable=true`; диаграмма — `../process/article-cycle.png` и `.svg`). Первый срез — `../process/first-slice.bpmn` (деплоится до переключения в 5.3). Схемы `../process/v1/*`, `../process/v2/*` — **устаревшие** аналитические (`isExecutable=false`), не исполнять.
 
 ## Основные (BPMN)
 1. Рассмотрение брифа — подача → рассмотрение → принят / возвращён / отклонён; принятие порождает материал.
@@ -60,19 +60,21 @@
 8. Синхронизация состояния — по вебхуку, на входе в этап ядро обновляет состояние материала (фильтры без запросов к движку).
 9. Изоляция — в процессе храним только ID материала (business key) и `tenantId`, остальное берём из модели.
 
-## Исполняемый цикл MVP (2026-11-03)
-Файл `../process/mvp-article-cycle.bpmn`, процесс `mvpArticleCycle`. Переменные: `articleId`, `writerMode`, `reviewDecision` (closeMeaning / return / reject), `transitionAllowed`. **Устарело для внешнего движка, переводится перед треком 5** (см. ниже); первый срез — `../process/first-slice.bpmn`.
-1. Старт при создании материала (`ArticleService`): upload / paste; путь писателя при `writerMode`.
-2. Состояние «Черновик» → (если пишет агент) отдельный user task агента «Писатель: источники, план, черновик» (не внутри задачи автора) → задача автора «Черновик и самопроверка» (самопроверка — ручные прогоны вне процесса). Редактор может отклонить (граничное message `rejectRequested`).
-3. Сдача: версия фиксируется с передачей редактору → волна 1 в очередь → событийный шлюз: message `runsFinished` или таймер 15 мин (`checkRunTimeoutDelegate` помечает незавершённые прогоны failed) → «На проверке».
-4. Редактор «Приёмка и разбор смысла»: вернуть (версия фиксируется, автору) / отклонить / смысл закрыт → проверка перехода (`transitionGuardDelegate`), при запрете — обратно в задачу.
-5. «Смысл закрыт» → волна 2 в очередь → «Выверка» → проверка перехода → «Готов к выпуску» → «Выпуск: экспорт, отметка» → «Опубликован».
-Обвязка в ядре (сервисы тонкого клиента и обработки вебхуков, не слушатели в одном JVM с движком): `articleStateDelegate`, `checkRunTimeoutDelegate`, `versionHandoverDelegate`, `checkRunEnqueueDelegate`, `transitionGuardDelegate`, `assigneeResolver` (`modules.md`, модуль 8). Блокирующие находки — `../model/states-and-checks.md`, «Переход → блокирующие находки». _Названия делегатов — историческая схема 2026-11-03: на внешнем движке они становятся external worker (topic) и обработкой вебхуков в ядре._
+## Исполняемый цикл MVP (BPMN v2, 2026-12-20)
+Файл `../process/article-cycle.bpmn`, процесс `mvpArticleCycle` (тот же ключ, что у первого среза; при деплое в **5.3** станет версия 2). В BPMN **нет** служебных шагов состояния/передачи/guard, `delegateExpression`, слушателей и ветки писателя (писатель — **трек 6**).
 
-> **Решено (Станислав, 2026-12-08, вопрос 3 вычитки).** `mvp-article-cycle.bpmn` написан до перехода на внешний движок: служебные шаги — `flowable:delegateExpression` (`articleStateDelegate` и др.), события задач — `taskListener`, исполнители — выражения `${assigneeResolver.candidates(...)}`, группы `author` / `editor` без префикса редакции. Таких бинов во внешнем движке нет, файл в нынешнем виде там не исполнится; он оставлен как есть с пометкой «устарело для внешнего движка, переводится перед треком 5». Схема перевода: исполнители — переменные старта (`authorId`, `officeId`) и выражения `assignee="${authorId}"`, `candidateGroups="${officeId}:editor"`; служебные шаги — external worker (`flowable:type="external-worker"`, topic), которые забирает ядро; слушателей нет (их заменяет вебхук), делегатов и Spring-бинов нет. Первый срез использует новый тонкий BPMN `../process/first-slice.bpmn` (шаг 1.7 плана; ниже). Подробнее — `addons/flowable-engine.md`, §4.
+**Переменные старта** (ядро при `ArticleService`): `articleId` (business key), `authorId`, `officeId` (`tenantId`), `waveTimeout` (ISO-8601 duration; в проде по умолчанию **PT15M**, в тестах — например **PT3S**). **`reviewDecision`** ядро передаёт при complete задачи `tReview`: `closeMeaning` | `return` | `reject`.
+
+**Граф (id элементов — контракт для ядра и вебхуков):** старт → `tDraft` (author) → по submit → `stWave1` (`checks.enqueue`, волна по element id) → событийный шлюз `evGw`: message `runsFinished` или таймер `${waveTimeout}` → при таймауте `stExpire1` (`checks.expire`) → `tReview` (редактор) → `gwReview`: смысл закрыт → `stWave2` (`checks.enqueue`, волна 2, **без ожидания в BPMN**) → `tVerify` → `tRelease` → `endPublished`; возврат (default) → снова `tDraft`; отклонение с приёмки — `reviewDecision = reject` на complete `tReview`, не message. **Граничное** interrupting message `rejectRequested` (`bRej`) **только на `tDraft`** (отклонение из черновика). Концы: `endPublished`, `endRejected`.
+
+**Пока нет активной user task** (ожидание волны 1 между submit и `tReview`) ядро **сохраняет состояние DRAFT** — в BPMN нет задачи «на проверке» на этом участке.
+
+**Состояние материала** ядро **выводит** из активной user task (не пишет service task в движке): `tDraft` → DRAFT (`self_check`); `tReview` → REVIEW (`review`); `tVerify` → MEANING_CLOSED (`close_meaning`); `tRelease` → READY_TO_RELEASE (`release`); процесс завершён на `endPublished` → PUBLISHED, на `endRejected` → REJECTED. Фиксация версий при передаче и проверки переходов — **в ядре при действии** (`FindingGuard` / `TransitionRules`): при запрете **422** `TRANSITION_BLOCKED`, override с причиной; не в BPMN. Блокирующие находки — `../model/states-and-checks.md`.
+
+**External worker topics:** `checks.enqueue` (`stWave1`, `stWave2`), `checks.expire` (`stExpire1`). **Messages:** `runsFinished` (волна 1), `rejectRequested` (только граница на черновике).
 
 ## Первый срез: тонкий BPMN (2026-12-08)
-Файл `../process/first-slice.bpmn` (+ PNG, SVG), ключ `mvpArticleCycle`, версия 1 (номер присваивает Flowable при деплое); полный цикл придёт новой версией того же ключа.
+Файл `../process/first-slice.bpmn` (+ PNG, SVG), ключ `mvpArticleCycle`, версия 1 (номер присваивает Flowable при деплое). Полный цикл — `../process/article-cycle.bpmn` (та же ключевая пара; версия 2 при переключении деплоя в **5.3**); до 5.3 в проде деплоится только first-slice.
 - Старт при создании материала; переменные: `articleId` (он же business key), `authorId`, `officeId` (он же `tenantId`); `reviewDecision` (`closeMeaning` / `return`) ядро передаёт при complete задачи редактора.
 - Цепочка: старт «Материал создан» → user task `tDraft` «Черновик и самопроверка» (`assignee="${authorId}"`, состояние DRAFT, `self_check`) → `submit` → user task `tReview` «Приёмка и разбор смысла» (`candidateGroups="${officeId}:editor"`, состояние REVIEW, `review`) → шлюз «Решение редактора?»: `closeMeaning` («принять», `close-meaning`) → конец «Смысл закрыт» (MEANING_CLOSED); иначе `return` («вернуть») → снова `tDraft`.
 - Состояния ядро ставит по вебхукам (создана `tDraft` → DRAFT, создана `tReview` → REVIEW, процесс завершён → MEANING_CLOSED). Служебных шагов и шага агента в срезе нет; шаг агента придёт отдельной user task. **Агент в модели (решено Станиславом 2026-12-08, вопрос 5 вычитки):** агент — участник редакции, `User.kind` (human / agent: человек / агент) с обычным членством `editor` или `author` (у `MembershipRole` нет значения `agent`, решено Станиславом 2026-12-13); группа кандидатов `candidateGroups="${officeId}:agent"` («редакция:agent»), `WorkAction.membership` без изменений. В первый срез не входит, нужно до следующего среза. Как агент получает задачу и контекст — `security-roles.md`, «Агент получает задачу и контекст».
@@ -87,8 +89,8 @@
 3. Волна 2 — автоматически на входе в «Смысл закрыт» или только кнопкой → **решено:** автоматически + повтор кнопкой.
 4. Отклонение из «Смысл закрыт» → **решено:** в MVP нет (по `mvp-scope.md` только с черновика и проверки).
 5. Возврат из выверки на разбор смысла → **решено:** в MVP нет; при необходимости — комментарий и правка в выверке.
-6. Чем помечать путь писателя на старте → **решено:** новое значение `writer` в enum `ArticleSource`, процесс получает `writerMode`.
-7. Исполнитель шага писателя: системный (`agent-writer.md`) или автор → **решено (выровнено 2026-12-07):** отдельный user task агента, как у человека; взаимозаменяемость через переназначение; версия 1 — `authorKind = agent`. Снимает формулировку «агент работает асинхронно внутри задачи автора».
+6. Чем помечать путь писателя на старте → **решено:** новое значение `writer` в enum `ArticleSource`, процесс получает `writerMode`. _В BPMN v2 (`article-cycle.bpmn`) ветки писателя нет — трек 6._
+7. Исполнитель шага писателя: системный (`agent-writer.md`) или автор → **решено (выровнено 2026-12-07):** отдельный user task агента, как у человека; взаимозаменяемость через переназначение; версия 1 — `authorKind = agent`. _Не входит в `article-cycle.bpmn` v2 (трек 6)._
 8. Упавшие (failed) прогоны держат «Готов к выпуску» → **решено:** да, до перезапуска или override редактора с причиной.
 9. Где хранить override перехода → **решено:** в Event `state.changed` (payload: причина, список находок) и в `ReleaseDecision.comment`; статусы находок не трогать.
 10. Старт от брифа → **решено:** позже (брифы вне MVP); точка входа — тот же старт с `source = brief`.

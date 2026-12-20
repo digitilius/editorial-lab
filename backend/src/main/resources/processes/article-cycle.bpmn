@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:flowable="http://flowable.org/bpmn" id="defs_article_cycle" targetNamespace="http://www.flowable.org/processdef">
+  <message id="msgRunsFinished" name="runsFinished" />
+  <message id="msgRejectRequested" name="rejectRequested" />
+  <collaboration id="collab">
+    <participant id="pool" name="Цикл материала MVP" processRef="mvpArticleCycle" />
+  </collaboration>
+  <process id="mvpArticleCycle" name="Цикл материала MVP" isExecutable="true">
+    <documentation>Трек 5, BPMN v2 (2026-12-20). Исполняется на внешнем движке Flowable 8 (digitilius/flowable-engine): в BPMN нет delegateExpression, taskListener и Spring-бинов. Ядро стартует процесс при создании материала и передаёт переменные: articleId (business key), authorId, officeId (tenantId), waveTimeout (ISO-8601 duration; в проде по умолчанию PT15M задаёт ядро при старте, в тестах — например PT3S). Исход приёмки — в reviewDecision при complete задачи tReview (closeMeaning, return, reject). Состояние материала, передача версий и проверки переходов — в ядре (состояние выводится из активной user task; guards при действии → 422 TRANSITION_BLOCKED и override). Ветка писателя — трек 6. Тот же ключ процесса, что у first-slice (mvpArticleCycle); при переключении деплоя в 5.3 это будет версия 2. Отклонение на приёмке (REVIEW): reviewDecision = reject при complete tReview, шлюз gwReview → endRejected; граничное message rejectRequested (bRej) только на tDraft. Между сдачей (complete tDraft) и появлением tReview (ожидание волны 1) активной user task нет — ядро сохраняет состояние DRAFT.</documentation>
+    <startEvent id="start" name="Материал создан">
+      <documentation>Ядро стартует процесс при создании материала (ArticleService), business key = articleId; переменные articleId, authorId, officeId, waveTimeout.</documentation>
+      <outgoing>f1</outgoing>
+    </startEvent>
+    <userTask id="tDraft" name="Черновик и самопроверка" flowable:assignee="${authorId}">
+      <documentation>Исполнитель: автор (assignee = ${authorId}). Состояние DRAFT, тип действия self_check. Действие submit («Сдать»): ядро фиксирует версию с передачей и завершает задачу → stWave1. Редактор может отклонить из черновика — граничное interrupting message rejectRequested (bRej), не с приёмки.</documentation>
+      <incoming>f1</incoming>
+      <incoming>fReturn</incoming>
+      <outgoing>f2</outgoing>
+    </userTask>
+    <boundaryEvent id="bRej" name="Отклонить" attachedToRef="tDraft">
+      <documentation>Отклонение из черновика: ядро коррелирует message rejectRequested (кнопка reject в панели на DRAFT). Прерывает tDraft → endRejected. Отклонение с приёмки — только через reviewDecision = reject на gwReview, не через это событие.</documentation>
+      <outgoing>fRejB</outgoing>
+      <messageEventDefinition messageRef="msgRejectRequested" />
+    </boundaryEvent>
+    <serviceTask id="stWave1" name="Волна 1: поставить прогоны" flowable:type="external-worker" flowable:topic="checks.enqueue">
+      <documentation>External worker topic checks.enqueue; волна 1 определяется element id stWave1. После complete job ядро ждёт завершения прогонов (волна 1) или таймер.</documentation>
+      <incoming>f2</incoming>
+      <outgoing>f3</outgoing>
+    </serviceTask>
+    <eventBasedGateway id="evGw" name="">
+      <incoming>f3</incoming>
+      <outgoing>f6a</outgoing>
+      <outgoing>f6b</outgoing>
+    </eventBasedGateway>
+    <intermediateCatchEvent id="catchRuns1" name="Прогоны волны 1 готовы">
+      <documentation>Ядро коррелирует message runsFinished, когда все прогоны волны 1 терминальны.</documentation>
+      <incoming>f6a</incoming>
+      <outgoing>f7</outgoing>
+      <messageEventDefinition messageRef="msgRunsFinished" />
+    </intermediateCatchEvent>
+    <intermediateCatchEvent id="timer1" name="Таймаут волны 1">
+      <documentation>timeDuration ${waveTimeout}; по срабатыванию → stExpire1 (checks.expire).</documentation>
+      <incoming>f6b</incoming>
+      <outgoing>f6c</outgoing>
+      <timerEventDefinition>
+        <timeDuration xsi:type="tFormalExpression">${waveTimeout}</timeDuration>
+      </timerEventDefinition>
+    </intermediateCatchEvent>
+    <serviceTask id="stExpire1" name="Пометить незавершённые прогоны failed" flowable:type="external-worker" flowable:topic="checks.expire">
+      <documentation>External worker topic checks.expire для волны 1.</documentation>
+      <incoming>f6c</incoming>
+      <outgoing>f6d</outgoing>
+    </serviceTask>
+    <userTask id="tReview" name="Приёмка и разбор смысла" flowable:candidateGroups="${officeId}:editor">
+      <documentation>Исполнитель: редактор (${officeId}:editor). Состояние REVIEW, тип действия review. closeMeaning / return / reject в reviewDecision при complete; reject → gwReview → endRejected (не message bRej).</documentation>
+      <incoming>f7</incoming>
+      <incoming>f6d</incoming>
+      <outgoing>f9</outgoing>
+    </userTask>
+    <exclusiveGateway id="gwReview" name="Решение редактора?" default="fReturn">
+      <incoming>f9</incoming>
+      <outgoing>fClose</outgoing>
+      <outgoing>fReject</outgoing>
+      <outgoing>fReturn</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="stWave2" name="Волна 2: поставить прогоны" flowable:type="external-worker" flowable:topic="checks.enqueue">
+      <documentation>External worker topic checks.enqueue; волна 2 — element id stWave2. Ожидания волны 2 в BPMN нет; guards волны 2 — в ядре при действиях.</documentation>
+      <incoming>fClose</incoming>
+      <outgoing>f12</outgoing>
+    </serviceTask>
+    <userTask id="tVerify" name="Выверка: факты, требования, стиль" flowable:candidateGroups="${officeId}:editor">
+      <documentation>Исполнитель: редактор. Состояние MEANING_CLOSED (выводится ядром), тип действия close_meaning. Действие ready («Готов к выпуску»).</documentation>
+      <incoming>f12</incoming>
+      <outgoing>f13</outgoing>
+    </userTask>
+    <userTask id="tRelease" name="Выпуск: экспорт, отметка о публикации" flowable:candidateGroups="${officeId}:editor">
+      <documentation>Исполнитель: редактор. Состояние READY_TO_RELEASE, тип действия release. Действие publish.</documentation>
+      <incoming>f13</incoming>
+      <outgoing>f16</outgoing>
+    </userTask>
+    <endEvent id="endPublished" name="Опубликован">
+      <documentation>Состояние PUBLISHED; ядро определяет исход по id конечного события.</documentation>
+      <incoming>f16</incoming>
+    </endEvent>
+    <endEvent id="endRejected" name="Отклонён">
+      <documentation>Состояние REJECTED.</documentation>
+      <incoming>fReject</incoming>
+      <incoming>fRejB</incoming>
+    </endEvent>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="tDraft" />
+    <sequenceFlow id="f2" name="Сдать" sourceRef="tDraft" targetRef="stWave1" />
+    <sequenceFlow id="f3" sourceRef="stWave1" targetRef="evGw" />
+    <sequenceFlow id="f6a" sourceRef="evGw" targetRef="catchRuns1" />
+    <sequenceFlow id="f6b" sourceRef="evGw" targetRef="timer1" />
+    <sequenceFlow id="f7" sourceRef="catchRuns1" targetRef="tReview" />
+    <sequenceFlow id="f6c" sourceRef="timer1" targetRef="stExpire1" />
+    <sequenceFlow id="f6d" sourceRef="stExpire1" targetRef="tReview" />
+    <sequenceFlow id="f9" sourceRef="tReview" targetRef="gwReview" />
+    <sequenceFlow id="fClose" name="Смысл закрыт" sourceRef="gwReview" targetRef="stWave2">
+      <conditionExpression xsi:type="tFormalExpression">${reviewDecision == 'closeMeaning'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fReject" name="Отклонить" sourceRef="gwReview" targetRef="endRejected">
+      <conditionExpression xsi:type="tFormalExpression">${reviewDecision == 'reject'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fReturn" name="Вернуть" sourceRef="gwReview" targetRef="tDraft" />
+    <sequenceFlow id="f12" sourceRef="stWave2" targetRef="tVerify" />
+    <sequenceFlow id="f13" sourceRef="tVerify" targetRef="tRelease" />
+    <sequenceFlow id="f16" sourceRef="tRelease" targetRef="endPublished" />
+    <sequenceFlow id="fRejB" sourceRef="bRej" targetRef="endRejected" />
+  </process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="collab">
+      <bpmndi:BPMNShape id="pool_di" bpmnElement="pool" isHorizontal="true"><dc:Bounds x="60" y="30" width="1870" height="470" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start" bioc:fill="#e9f4ed" bioc:stroke="#529563" color:background-color="#e9f4ed" color:border-color="#529563"><dc:Bounds x="100" y="212" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="70" y="254" width="96" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tDraft_di" bpmnElement="tDraft" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="170" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="bRej_di" bpmnElement="bRej" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="222" y="252" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="200" y="292" width="80" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stWave1_di" bpmnElement="stWave1" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="360" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="evGw_di" bpmnElement="evGw" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="550" y="205" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="catchRuns1_di" bpmnElement="catchRuns1" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="660" y="112" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="632" y="76" width="92" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer1_di" bpmnElement="timer1" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="660" y="322" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="640" y="362" width="76" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stExpire1_di" bpmnElement="stExpire1" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="740" y="300" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tReview_di" bpmnElement="tReview" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="930" y="190" width="150" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwReview_di" bpmnElement="gwReview" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="1130" y="205" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1165" y="160" width="110" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stWave2_di" bpmnElement="stWave2" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1290" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tVerify_di" bpmnElement="tVerify" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1480" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tRelease_di" bpmnElement="tRelease" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1670" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endPublished_di" bpmnElement="endPublished" bioc:fill="#f9e9e9" bioc:stroke="#b1413c" color:background-color="#f9e9e9" color:border-color="#b1413c"><dc:Bounds x="1860" y="212" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1842" y="254" width="72" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endRejected_di" bpmnElement="endRejected" bioc:fill="#f9e9e9" bioc:stroke="#b1413c" color:background-color="#f9e9e9" color:border-color="#b1413c"><dc:Bounds x="1137" y="400" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1125" y="440" width="60" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="136" y="230" /><di:waypoint x="170" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="310" y="230" /><di:waypoint x="360" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="318" y="206" width="36" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="500" y="230" /><di:waypoint x="550" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6a_di" bpmnElement="f6a" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="575" y="205" /><di:waypoint x="575" y="130" /><di:waypoint x="660" y="130" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6b_di" bpmnElement="f6b" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="575" y="255" /><di:waypoint x="575" y="340" /><di:waypoint x="660" y="340" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="696" y="130" /><di:waypoint x="1005" y="130" /><di:waypoint x="1005" y="190" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6c_di" bpmnElement="f6c" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="696" y="340" /><di:waypoint x="740" y="340" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6d_di" bpmnElement="f6d" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="880" y="340" /><di:waypoint x="1005" y="340" /><di:waypoint x="1005" y="270" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1080" y="230" /><di:waypoint x="1130" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fClose_di" bpmnElement="fClose" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1180" y="230" /><di:waypoint x="1290" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="1188" y="206" width="74" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReject_di" bpmnElement="fReject" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1155" y="255" /><di:waypoint x="1155" y="400" /><bpmndi:BPMNLabel><dc:Bounds x="1163" y="320" width="55" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReturn_di" bpmnElement="fReturn" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1155" y="205" /><di:waypoint x="1155" y="62" /><di:waypoint x="240" y="62" /><di:waypoint x="240" y="190" /><bpmndi:BPMNLabel><dc:Bounds x="1163" y="40" width="42" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f12_di" bpmnElement="f12" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1430" y="230" /><di:waypoint x="1480" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1620" y="230" /><di:waypoint x="1670" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f16_di" bpmnElement="f16" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1810" y="230" /><di:waypoint x="1860" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fRejB_di" bpmnElement="fRejB" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="240" y="288" /><di:waypoint x="240" y="418" /><di:waypoint x="1137" y="418" /><bpmndi:BPMNLabel><dc:Bounds x="250" y="396" width="55" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
