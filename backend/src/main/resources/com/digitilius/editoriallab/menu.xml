@@ -10,6 +10,8 @@
               title="msg://com.digitilius.editoriallab.view.membership/MembershipListView.title"/>
         <item view="editlab_Prompt.list"
               title="msg://com.digitilius.editoriallab.view.prompt/PromptListView.title"/>
+        <item view="editlab_LlmTrace.list"
+              title="msg://com.digitilius.editoriallab.view.llmtrace/LlmTraceListView.title"/>
     </menu>
 
 </menu-config>

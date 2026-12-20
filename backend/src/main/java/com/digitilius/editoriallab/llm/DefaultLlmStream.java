@@ -186,7 +186,8 @@ final class DefaultLlmStream implements LlmStream {
                 tokens.estimated(),
                 prepared.systemPrompt(),
                 prepared.userPrompt(),
-                text));
+                text,
+                model));
         attemptLogger.logStreamSuccess(
                 prepared.ctx().correlationId(),
                 prepared.ctx().officeId(),
@@ -220,7 +221,8 @@ final class DefaultLlmStream implements LlmStream {
                 tokens.estimated(),
                 prepared.systemPrompt(),
                 prepared.userPrompt(),
-                text));
+                text,
+                model));
         attemptLogger.logStreamCancelled(
                 prepared.ctx().correlationId(),
                 prepared.ctx().officeId(),
@@ -258,7 +260,8 @@ final class DefaultLlmStream implements LlmStream {
                     tokens.estimated(),
                     prepared.systemPrompt(),
                     prepared.userPrompt(),
-                    text));
+                    text,
+                    model));
             attemptLogger.logStreamFailure(
                     prepared.ctx().correlationId(),
                     prepared.ctx().officeId(),
@@ -285,7 +288,8 @@ final class DefaultLlmStream implements LlmStream {
                     false,
                     prepared.systemPrompt(),
                     prepared.userPrompt(),
-                    null));
+                    null,
+                    model));
             attemptLogger.logStreamFailure(
                     prepared.ctx().correlationId(),
                     prepared.ctx().officeId(),

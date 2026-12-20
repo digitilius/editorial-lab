@@ -36,7 +36,9 @@ class AdminScreensAccessTest {
             "editlab_UserMembershipInvite.detail",
             "editlab_Prompt.list",
             "editlab_Prompt.detail",
-            "editlab_PromptVersion.detail"
+            "editlab_PromptVersion.detail",
+            "editlab_LlmTrace.list",
+            "editlab_LlmTrace.detail"
     );
 
     @Autowired

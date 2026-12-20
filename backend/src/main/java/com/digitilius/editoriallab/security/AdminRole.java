@@ -56,7 +56,7 @@ public interface AdminRole {
     @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Prompt.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = PromptVersion.class, actions = {EntityPolicyAction.ALL})
-    @EntityPolicy(entityClass = LlmTrace.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = LlmTrace.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = EditorialOffice.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Membership.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = OfficeSettings.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
@@ -76,7 +76,8 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = Prompt.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = PromptVersion.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
-    @EntityAttributePolicy(entityClass = LlmTrace.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = LlmTrace.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     @ViewPolicy(viewIds = {
             "editlab_User.list",
             "editlab_User.detail",
@@ -87,14 +88,17 @@ public interface AdminRole {
             "editlab_UserMembershipInvite.detail",
             "editlab_Prompt.list",
             "editlab_Prompt.detail",
-            "editlab_PromptVersion.detail"
+            "editlab_PromptVersion.detail",
+            "editlab_LlmTrace.list",
+            "editlab_LlmTrace.detail"
     })
     @MenuPolicy(menuIds = {
             "application",
             "editlab_User.list",
             "editlab_EditorialOffice.list",
             "editlab_Membership.list",
-            "editlab_Prompt.list"
+            "editlab_Prompt.list",
+            "editlab_LlmTrace.list"
     })
     void admin();
 }

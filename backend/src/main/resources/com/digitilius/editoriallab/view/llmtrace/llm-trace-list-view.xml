@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://LlmTraceListView.title"
+      focusComponent="tracesDataGrid">
+    <data>
+        <collection id="tracesDc"
+                    class="com.digitilius.editoriallab.entity.LlmTrace">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+                <property name="usageRecord" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="tracesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select t from editlab_LlmTrace t
+                        order by t.at desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="tracesDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="viewButton" action="tracesDataGrid.viewAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="tracesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="tracesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="tracesDc">
+            <actions>
+                <action id="viewAction" type="list_read"/>
+            </actions>
+            <columns resizable="true">
+                <column property="office"/>
+                <column property="at"/>
+                <column property="usageRecord.purpose"/>
+                <column property="correlationId"/>
+                <column property="model"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

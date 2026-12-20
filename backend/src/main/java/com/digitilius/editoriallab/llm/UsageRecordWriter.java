@@ -31,10 +31,15 @@ class UsageRecordWriter {
 
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
+    private final LlmTraceWriter llmTraceWriter;
 
-    UsageRecordWriter(DataManager dataManager, SystemAuthenticator systemAuthenticator) {
+    UsageRecordWriter(
+            DataManager dataManager,
+            SystemAuthenticator systemAuthenticator,
+            LlmTraceWriter llmTraceWriter) {
         this.dataManager = dataManager;
         this.systemAuthenticator = systemAuthenticator;
+        this.llmTraceWriter = llmTraceWriter;
     }
 
     void write(
@@ -49,7 +54,8 @@ class UsageRecordWriter {
             boolean estimated,
             String systemPrompt,
             String userPrompt,
-            String content) {
+            String content,
+            String model) {
         try {
             systemAuthenticator.withSystem(() -> {
                 UsageRecord record = dataManager.create(UsageRecord.class);
@@ -79,6 +85,24 @@ class UsageRecordWriter {
                 record.setOutputTokens(tokens.output());
                 record.setEstimated(estimated || tokens.estimated());
                 dataManager.save(record);
+                try {
+                    llmTraceWriter.write(
+                            ctx,
+                            record,
+                            promptVersion,
+                            attempt,
+                            model,
+                            systemPrompt,
+                            userPrompt,
+                            content);
+                } catch (Exception traceFailure) {
+                    LOG.warn(
+                            "event=llmTraceWriteFailed correlationId={} officeId={} attempt={} errorCode={}",
+                            ctx.correlationId(),
+                            ctx.officeId(),
+                            attempt,
+                            LlmTraceWriter.LLM_TRACE_WRITE_FAILED);
+                }
                 return null;
             });
         } catch (Exception writeFailure) {

@@ -7,7 +7,9 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.security.AdminPrincipalAccess;
 import com.digitilius.editoriallab.view.main.MainView;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.DataManager;
 import io.jmix.core.EntityStates;
@@ -34,10 +36,14 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
     private EntityStates entityStates;
     @Autowired
     private Notifications notifications;
+    @Autowired
+    private AdminPrincipalAccess adminPrincipalAccess;
     @ViewComponent
     private MessageBundle messageBundle;
     @ViewComponent
     private InstanceContainer<OfficeSettings> settingsDc;
+    @ViewComponent
+    private Checkbox llmTraceEnabledField;
 
     @Install(to = "settingsDl", target = Target.DATA_LOADER)
     private List<OfficeSettings> settingsDlLoadDelegate(LoadContext<OfficeSettings> loadContext) {
@@ -63,6 +69,7 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
         if (!entityStates.isNew(getEditedEntity())) {
             getViewData().loadAll();
         }
+        llmTraceEnabledField.setReadOnly(!adminPrincipalAccess.isAdminOrSystem());
     }
 
     @Subscribe("suspendAction")

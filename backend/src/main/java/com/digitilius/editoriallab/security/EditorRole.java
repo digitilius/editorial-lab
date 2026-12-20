@@ -40,6 +40,8 @@ public interface EditorRole extends MemberRole {
             EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
     @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = OfficeSettings.class, attributes = "llmTraceEnabled",
+            action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = UsageRecord.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)

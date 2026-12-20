@@ -116,7 +116,7 @@ class DefaultLlmGatewayTest {
         assertThat(result.inputTokens()).isEqualTo(3);
         assertThat(result.outputTokens()).isEqualTo(5);
         verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), any(), eq(true), isNull(), any(), anyBoolean(),
-                any(), any(), eq("hello"));
+                any(), any(), eq("hello"), any());
         assertThat(modelInvoker.remaining()).isZero();
     }
 
@@ -126,7 +126,7 @@ class DefaultLlmGatewayTest {
         LlmResult<Map> result = gateway.call(harness.context(), harness.mapRequest());
         assertThat(result.value()).containsEntry("ok", true);
         verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), any(), eq(true), isNull(), any(), anyBoolean(),
-                any(), any(), any());
+                any(), any(), any(), any());
     }
 
     @Test
@@ -140,7 +140,7 @@ class DefaultLlmGatewayTest {
         ArgumentCaptor<Integer> attempts = ArgumentCaptor.forClass(Integer.class);
         verify(usageRecordWriter, times(2))
                 .write(any(), any(), any(), attempts.capture(), any(), anyBoolean(), any(), any(), anyBoolean(),
-                        any(), any(), any());
+                        any(), any(), any(), any());
         assertThat(attempts.getAllValues()).containsExactly(1, 2);
     }
 
@@ -151,7 +151,7 @@ class DefaultLlmGatewayTest {
         assertThatThrownBy(() -> gateway.call(harness.context(), harness.mapRequest()))
                 .isInstanceOf(InvalidOutputException.class);
         verify(usageRecordWriter, times(2)).write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(),
-                anyBoolean(), any(), any(), any());
+                anyBoolean(), any(), any(), any(), any());
     }
 
     @Test
@@ -161,7 +161,7 @@ class DefaultLlmGatewayTest {
         LlmResult<String> result = gateway.call(harness.context(), harness.stringRequest("text", Map.of()));
         assertThat(result.value()).isEqualTo("ok");
         verify(usageRecordWriter, times(2)).write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(),
-                anyBoolean(), any(), any(), any());
+                anyBoolean(), any(), any(), any(), any());
         assertThat(sleeper.sleeps()).containsExactly(Duration.ofSeconds(2));
     }
 
@@ -175,7 +175,7 @@ class DefaultLlmGatewayTest {
                 .satisfies(ex -> assertThat(((TransientLlmException) ex).getCode())
                         .isEqualTo(DefaultLlmGateway.TRANSIENT_EXHAUSTED));
         verify(usageRecordWriter, times(3)).write(any(), any(), any(), anyInt(), any(), eq(false), any(), any(),
-                eq(false), any(), any(), isNull());
+                eq(false), any(), any(), isNull(), any());
         assertThat(sleeper.sleeps()).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(8));
     }
 
@@ -194,7 +194,7 @@ class DefaultLlmGatewayTest {
         assertThatThrownBy(() -> gateway.call(harness.context(), harness.stringRequest("t", Map.of())))
                 .isInstanceOf(ByokKeyFailedException.class);
         verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(),
-                eq(false), any(), any(), isNull());
+                eq(false), any(), any(), isNull(), any());
         assertThat(modelInvoker.remaining()).isZero();
     }
 
@@ -213,7 +213,7 @@ class DefaultLlmGatewayTest {
         assertThatThrownBy(() -> gateway.call(harness.context(), harness.stringRequest("t", Map.of())))
                 .isInstanceOf(ContextTooLongException.class);
         verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(),
-                eq(false), any(), any(), isNull());
+                eq(false), any(), any(), isNull(), any());
     }
 
     @Test
@@ -223,7 +223,7 @@ class DefaultLlmGatewayTest {
                 .isInstanceOf(LlmException.class)
                 .satisfies(ex -> assertThat(((LlmException) ex).getCode()).isEqualTo(DefaultLlmGateway.QUOTA_DENIED));
         verify(usageRecordWriter, never()).write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(),
-                anyBoolean(), any(), any(), any());
+                anyBoolean(), any(), any(), any(), any());
         assertThat(modelInvoker.remaining()).isEqualTo(0);
     }
 
@@ -236,7 +236,7 @@ class DefaultLlmGatewayTest {
                 .satisfies(ex -> assertThat(((LlmException) ex).getCode())
                         .isEqualTo(PromptTemplateRenderer.PROMPT_VAR_MISSING));
         verify(usageRecordWriter, never()).write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(),
-                anyBoolean(), any(), any(), any());
+                anyBoolean(), any(), any(), any(), any());
     }
 
     @Test
@@ -254,7 +254,7 @@ class DefaultLlmGatewayTest {
         doThrow(new RuntimeException("db down"))
                 .when(usageRecordWriter)
                 .write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(),
-                        any());
+                        any(), any());
         modelInvoker.thenReturn("ok", 1, 1);
         LlmResult<String> result = gateway.call(harness.context(), harness.stringRequest("plain", Map.of()));
         assertThat(result.value()).isEqualTo("ok");
@@ -284,7 +284,7 @@ class DefaultLlmGatewayTest {
         assertThat(stream.interrupted()).isFalse();
         assertThat(stream.tokens().collectList().block(Duration.ofSeconds(2))).containsExactly("hel", "lo");
         verify(usageRecordWriter, times(1))
-                .write(any(), any(), any(), eq(1), any(), eq(true), isNull(), any(), eq(false), any(), any(), eq("hello"));
+                .write(any(), any(), any(), eq(1), any(), eq(true), isNull(), any(), eq(false), any(), any(), eq("hello"), any());
         assertThat(modelInvoker.remaining()).isZero();
     }
 
@@ -303,7 +303,7 @@ class DefaultLlmGatewayTest {
         LlmStream stream = gateway.stream(harness.context(), harness.stringRequest("tmpl", Map.of()));
         stream.completion().block(Duration.ofSeconds(2));
         verify(usageRecordWriter, times(1))
-                .write(any(), any(), any(), eq(1), isNull(), eq(true), isNull(), any(), eq(true), any(), any(), eq("12345678"));
+                .write(any(), any(), any(), eq(1), isNull(), eq(true), isNull(), any(), eq(true), any(), any(), eq("12345678"), any());
     }
 
     @Test
@@ -318,7 +318,7 @@ class DefaultLlmGatewayTest {
         assertThat(result.value()).isEqualTo("part");
         assertThat(stream.interrupted()).isTrue();
         verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), isNull(), eq(true), isNull(), any(),
-                eq(true), any(), any(), eq("part"));
+                eq(true), any(), any(), eq("part"), any());
         assertThat(modelInvoker.streamSubscriptionDisposed()).isTrue();
     }
 
@@ -336,7 +336,7 @@ class DefaultLlmGatewayTest {
                 .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(TransientLlmException.class));
         verify(usageRecordWriter, times(1))
                 .write(any(), any(), any(), eq(1), isNull(), eq(true), eq("transientFailure"), any(), eq(true), any(),
-                        any(), eq("x"));
+                        any(), eq("x"), any());
     }
 
     @Test
@@ -349,7 +349,7 @@ class DefaultLlmGatewayTest {
                         .block(Duration.ofSeconds(2)))
                 .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(ByokKeyFailedException.class));
         verify(usageRecordWriter, times(1))
-                .write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(), eq(false), any(), any(), isNull());
+                .write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(), eq(false), any(), any(), isNull(), any());
         assertThat(modelInvoker.remaining()).isZero();
     }
 
@@ -358,7 +358,7 @@ class DefaultLlmGatewayTest {
         doThrow(new RuntimeException("db down"))
                 .when(usageRecordWriter)
                 .write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(),
-                        any());
+                        any(), any());
         modelInvoker.thenStreamChunks(new LlmStreamChunk("ok", null, null));
         LlmResult<String> result = gateway.stream(harness.context(), harness.stringRequest("plain", Map.of()))
                 .completion()
@@ -387,7 +387,7 @@ class DefaultLlmGatewayTest {
                 .isInstanceOf(LlmException.class)
                 .satisfies(ex -> assertThat(((LlmException) ex).getCode()).isEqualTo(DefaultLlmGateway.QUOTA_DENIED));
         verify(usageRecordWriter, never()).write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(),
-                anyBoolean(), any(), any(), any());
+                anyBoolean(), any(), any(), any(), any());
         assertThat(modelInvoker.remaining()).isZero();
     }
 
