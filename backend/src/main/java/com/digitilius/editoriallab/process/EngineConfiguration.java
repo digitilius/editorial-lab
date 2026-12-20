@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.process;
 
+import com.digitilius.editoriallab.process.worker.EngineWorkerProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,7 +15,7 @@ import org.springframework.web.client.RestClient;
  * Registers the engine settings and the REST client of flowable-engine, and enables the polling job.
  */
 @Configuration
-@EnableConfigurationProperties(EngineProperties.class)
+@EnableConfigurationProperties({EngineProperties.class, EngineWorkerProperties.class})
 @EnableScheduling
 public class EngineConfiguration {
 
