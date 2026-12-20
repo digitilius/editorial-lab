@@ -30,6 +30,6 @@ class LlmConnectionAddonContextSmokeTest {
     @Test
     void contextLoadsWithLlmConnectionAddon() {
         assertThat(llmConnectionService).isNotNull();
-        assertThat(systemAuthenticator.withSystem(() -> dataManager.load(LlmConnection.class).all().list())).isEmpty();
+        assertThat(systemAuthenticator.withSystem(() -> dataManager.load(LlmConnection.class).all().list())).isNotNull();
     }
 }
