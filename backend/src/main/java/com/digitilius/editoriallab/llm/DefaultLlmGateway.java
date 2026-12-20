@@ -293,7 +293,7 @@ public class DefaultLlmGateway implements LlmGateway {
             Duration latency = Duration.ZERO;
             safeRecord(ctx, attempt, () -> usageRecordWriter.write(
                     ctx, resolved, promptVersion, attempt, null, false, errorCode, latency, false,
-                    systemPrompt, userPrompt, null));
+                    systemPrompt, userPrompt, null, effectiveModel));
             attemptLogger.logFailure(
                     ctx.correlationId(),
                     ctx.officeId(),
@@ -323,7 +323,8 @@ public class DefaultLlmGateway implements LlmGateway {
                 tokens.estimated(),
                 systemPrompt,
                 userPrompt,
-                invocation.content()));
+                invocation.content(),
+                effectiveModel));
         attemptLogger.logSuccess(
                 ctx.correlationId(),
                 ctx.officeId(),

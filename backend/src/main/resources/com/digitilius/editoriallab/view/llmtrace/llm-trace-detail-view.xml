@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://LlmTraceDetailView.title"
+      focusComponent="requestField">
+    <data>
+        <instance id="traceDc"
+                  class="com.digitilius.editoriallab.entity.LlmTrace">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+                <property name="usageRecord" fetchPlan="_base"/>
+                <property name="promptVersion" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="traceDl" readOnly="true"/>
+        </instance>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="traceForm" dataContainer="traceDc">
+            <textField id="officeField" property="office" readOnly="true"/>
+            <dateTimePicker id="atField" property="at" readOnly="true"/>
+            <textField id="purposeField" property="usageRecord.purpose" readOnly="true"/>
+            <textField id="correlationIdField" property="correlationId" readOnly="true"/>
+            <textField id="modelField" property="model" readOnly="true"/>
+            <textField id="promptVersionField" property="promptVersion" readOnly="true"/>
+            <textArea id="requestField" property="request" readOnly="true" height="24em"/>
+            <textArea id="responseField" property="response" readOnly="true" height="24em"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

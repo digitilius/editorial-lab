@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.llm;
 
 import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.LlmTrace;
 import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.Prompt;
@@ -82,6 +83,7 @@ class DefaultLlmGatewayIntegrationTest {
     @AfterEach
     void tearDown() {
         if (office != null) {
+            jdbcTemplate.update("delete from EDITLAB_LLM_TRACE where OFFICE_ID = ?", office.getId());
             jdbcTemplate.update("delete from EDITLAB_USAGE_RECORD where OFFICE_ID = ?", office.getId());
         }
         TestEventCleanup.deleteForOffices(dataManager, office != null ? List.of(office) : List.of());
@@ -181,6 +183,113 @@ class DefaultLlmGatewayIntegrationTest {
         assertThat(record.getEstimated()).isFalse();
     }
 
+    @Test
+    void doesNotWriteTraceWhenDisabled() throws LlmException {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        llmConnection = saveLlmConnection();
+        modelConnection = saveModelConnection(office, llmConnection, OffsetDateTime.parse("2026-02-01T12:00:00+03:00"));
+        officeSettings = saveOfficeSettings(office, modelConnection);
+        prompt = savePrompt(office);
+        approved = saveApprovedVersion(prompt, admin, "Echo {{x}}");
+
+        FAKE_INVOKER.thenReturn("no-trace", 1, 1);
+
+        CallContext ctx = new CallContext(office.getId(), null, null, null, null, Purpose.CHECK, "trace-off");
+        LlmRequest<String> req =
+                new LlmRequest<>(prompt.getCode(), Map.of("x", "value"), List.of(), String.class, null, null, null);
+        llmGateway.call(ctx, req);
+
+        assertThat(countTraces()).isZero();
+    }
+
+    @Test
+    void writesTraceWhenEnabled() throws LlmException {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        llmConnection = saveLlmConnection();
+        modelConnection = saveModelConnection(office, llmConnection, OffsetDateTime.parse("2026-02-01T12:00:00+03:00"));
+        officeSettings = saveOfficeSettings(office, modelConnection);
+        enableTrace();
+        prompt = savePrompt(office);
+        approved = saveApprovedVersion(prompt, admin, "Echo {{x}}");
+
+        FAKE_INVOKER.thenReturn("trace-ok", 1, 1);
+
+        CallContext ctx = new CallContext(office.getId(), null, null, null, null, Purpose.CHECK, "trace-on");
+        LlmRequest<String> req =
+                new LlmRequest<>(prompt.getCode(), Map.of("x", "value"), List.of(), String.class, null, null, null);
+        llmGateway.call(ctx, req);
+
+        List<LlmTrace> traces = loadTraces();
+        assertThat(traces).hasSize(1);
+        LlmTrace trace = traces.getFirst();
+        assertThat(trace.getUsageRecord()).isNotNull();
+        assertThat(trace.getResponse()).isEqualTo("trace-ok");
+        assertThat(trace.getRequest()).contains(LlmTraceWriter.MARKER_SYSTEM).contains(LlmTraceWriter.MARKER_USER);
+        assertThat(trace.getModel()).isEqualTo("gpt-4o-mini");
+    }
+
+    @Test
+    void streamWritesTraceWhenEnabled() throws LlmException {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        llmConnection = saveLlmConnection();
+        modelConnection = saveModelConnection(office, llmConnection, OffsetDateTime.parse("2026-02-01T12:00:00+03:00"));
+        officeSettings = saveOfficeSettings(office, modelConnection);
+        enableTrace();
+        prompt = savePrompt(office);
+        approved = saveApprovedVersion(prompt, admin, "Echo {{x}}");
+
+        FAKE_INVOKER.thenStreamChunks(
+                new LlmStreamChunk("s", null, null),
+                new LlmStreamChunk("", new LlmUsage(1, 1, null), "gpt-it"));
+
+        CallContext ctx = new CallContext(office.getId(), null, null, null, null, Purpose.CHECK, "stream-trace");
+        LlmRequest<String> req =
+                new LlmRequest<>(prompt.getCode(), Map.of("x", "value"), List.of(), String.class, null, null, null);
+        LlmStream stream = llmGateway.stream(ctx, req);
+        stream.completion().block(Duration.ofSeconds(5));
+
+        assertThat(loadTraces()).hasSize(1);
+    }
+
+    @Test
+    void repairWritesTwoTracesWhenEnabled() throws LlmException {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        llmConnection = saveLlmConnection();
+        modelConnection = saveModelConnection(office, llmConnection, OffsetDateTime.parse("2026-02-01T12:00:00+03:00"));
+        officeSettings = saveOfficeSettings(office, modelConnection);
+        enableTrace();
+        prompt = savePrompt(office);
+        approved = saveApprovedVersion(prompt, admin, "Return JSON");
+
+        String schema = """
+                {"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false}
+                """;
+        FAKE_INVOKER.thenReturn("not-json", 1, 1);
+        FAKE_INVOKER.thenReturn("{\"ok\":true}", 1, 1);
+
+        CallContext ctx = new CallContext(office.getId(), null, null, null, null, Purpose.CHECK, "repair-trace");
+        LlmRequest<Map> req = new LlmRequest<>(
+                prompt.getCode(),
+                Map.of(),
+                List.of(),
+                Map.class,
+                new JsonSchema(schema),
+                null,
+                null);
+        llmGateway.call(ctx, req);
+
+        assertThat(loadTraces()).hasSize(2);
+        assertThat(dataManager.load(UsageRecord.class)
+                        .query("select r from editlab_UsageRecord r where r.office.id = :officeId")
+                        .parameter("officeId", office.getId())
+                        .list())
+                .hasSize(2);
+    }
+
     @TestConfiguration
     static class GatewayTestConfig {
 
@@ -252,6 +361,26 @@ class DefaultLlmGatewayIntegrationTest {
         version.setStatus(PromptStatus.APPROVED);
         version.setAuthor(admin);
         return dataManager.save(version);
+    }
+
+    private void enableTrace() {
+        officeSettings.setLlmTraceEnabled(true);
+        officeSettings = systemAuthenticator.withSystem(() -> dataManager.save(officeSettings));
+    }
+
+    private long countTraces() {
+        return dataManager.loadValue(
+                        "select count(t) from editlab_LlmTrace t where t.office.id = :officeId",
+                        Long.class)
+                .parameter("officeId", office.getId())
+                .one();
+    }
+
+    private List<LlmTrace> loadTraces() {
+        return dataManager.load(LlmTrace.class)
+                .query("select t from editlab_LlmTrace t where t.office.id = :officeId order by t.at")
+                .parameter("officeId", office.getId())
+                .list();
     }
 
     private void remove(Object entity) {
