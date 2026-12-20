@@ -7,14 +7,14 @@ import com.digitilius.editoriallab.api.generated.api.ProcessApi;
 import com.digitilius.editoriallab.api.generated.model.ActionButton;
 import com.digitilius.editoriallab.api.generated.model.ActionPanel;
 import com.digitilius.editoriallab.api.generated.model.ActionRequest;
+import com.digitilius.editoriallab.api.generated.model.Blocker;
 import com.digitilius.editoriallab.api.generated.model.PanelAction;
 import com.digitilius.editoriallab.api.mapper.ArticleApiMapper;
 import com.digitilius.editoriallab.process.ArticleActionService;
 import com.digitilius.editoriallab.security.CurrentUserService;
-import org.springframework.web.bind.annotation.RestController;
-
 import java.util.ArrayList;
 import java.util.UUID;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Action panel of an article and its actions ({@code process} tag of the contract).
@@ -37,8 +37,10 @@ public class ProcessController implements ProcessApi {
     @Override
     public ActionPanel doAction(UUID id, PanelAction action, ActionRequest actionRequest) {
         UUID userId = currentUserService.requireUserId();
+        boolean override = actionRequest != null && Boolean.TRUE.equals(actionRequest.getOverride());
+        String reason = actionRequest == null ? null : actionRequest.getReason();
         String comment = actionRequest == null ? null : actionRequest.getComment();
-        return toApi(articleActionService.perform(id, userId, action.getValue(), comment));
+        return toApi(articleActionService.perform(id, userId, action.getValue(), comment, reason, override));
     }
 
     @Override
@@ -59,10 +61,25 @@ public class ProcessController implements ProcessApi {
             api.setLabel(button.label());
             api.setEnabled(button.enabled());
             api.setRequiresReason(button.requiresReason());
-            api.setCanOverride(false);
+            api.setCanOverride(button.canOverride());
             return api;
         }).toList()));
-        model.setBlockers(new ArrayList<>());
+        model.setBlockers(new ArrayList<>(panel.blockers().stream().map(ProcessController::toApiBlocker).toList()));
         return model;
+    }
+
+    private static Blocker toApiBlocker(com.digitilius.editoriallab.process.guard.Blocker blocker) {
+        Blocker api = new Blocker();
+        api.setKind(switch (blocker.kind()) {
+            case FINDING -> Blocker.KindEnum.FINDING;
+            case RUN -> Blocker.KindEnum.RUN;
+            case REQUIREMENT -> Blocker.KindEnum.REQUIREMENT;
+            case OTHER -> Blocker.KindEnum.OTHER;
+        });
+        if (blocker.id() != null) {
+            api.setId(blocker.id());
+        }
+        api.setTitle(blocker.title());
+        return api;
     }
 }

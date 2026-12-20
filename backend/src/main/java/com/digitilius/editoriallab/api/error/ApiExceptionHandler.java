@@ -3,7 +3,10 @@
 
 package com.digitilius.editoriallab.api.error;
 
+import com.digitilius.editoriallab.api.generated.model.Blocker;
+import com.digitilius.editoriallab.process.OverrideReasonRequiredException;
 import com.digitilius.editoriallab.process.ProcessActionException;
+import com.digitilius.editoriallab.process.TransitionBlockedException;
 
 import com.digitilius.editoriallab.document.DocumentErrorCode;
 import com.digitilius.editoriallab.document.DocumentValidationDetail;
@@ -131,6 +134,29 @@ public class ApiExceptionHandler {
                 HttpStatus.CONFLICT.value(),
                 HttpStatus.CONFLICT.getReasonPhrase(),
                 exception.getMessage()));
+    }
+
+    @ExceptionHandler(TransitionBlockedException.class)
+    ResponseEntity<ProblemResponse> handleTransitionBlocked(TransitionBlockedException exception) {
+        List<Blocker> blockers = exception.getBlockers().stream()
+                .map(ApiExceptionHandler::toApiBlocker)
+                .toList();
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, ProblemResponse.withBlockers(
+                ErrorCode.TRANSITION_BLOCKED,
+                HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                HttpStatus.UNPROCESSABLE_ENTITY.getReasonPhrase(),
+                exception.getMessage(),
+                blockers));
+    }
+
+    @ExceptionHandler(OverrideReasonRequiredException.class)
+    ResponseEntity<ProblemResponse> handleOverrideReasonRequired(OverrideReasonRequiredException exception) {
+        return problem(HttpStatus.BAD_REQUEST, ProblemResponse.of(
+                ErrorCode.VALIDATION,
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                exception.getMessage(),
+                List.of(new ProblemFieldError("reason", exception.getMessage()))));
     }
 
     @ExceptionHandler(ProcessActionException.class)
@@ -265,6 +291,21 @@ public class ApiExceptionHandler {
 
     private static ProblemFieldError toFieldError(DocumentValidationDetail detail) {
         return new ProblemFieldError(detail.pointer(), detail.message());
+    }
+
+    private static Blocker toApiBlocker(com.digitilius.editoriallab.process.guard.Blocker blocker) {
+        Blocker api = new Blocker();
+        api.setKind(switch (blocker.kind()) {
+            case FINDING -> Blocker.KindEnum.FINDING;
+            case RUN -> Blocker.KindEnum.RUN;
+            case REQUIREMENT -> Blocker.KindEnum.REQUIREMENT;
+            case OTHER -> Blocker.KindEnum.OTHER;
+        });
+        if (blocker.id() != null) {
+            api.setId(blocker.id());
+        }
+        api.setTitle(blocker.title());
+        return api;
     }
 
     private static ResponseEntity<ProblemResponse> problem(HttpStatus status, ProblemResponse body) {
