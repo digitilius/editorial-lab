@@ -69,7 +69,7 @@
 
 **Пока нет активной user task** (ожидание волны 1 между submit и `tReview`) ядро **сохраняет состояние DRAFT** — в BPMN нет задачи «на проверке» на этом участке.
 
-**Состояние материала** ядро **выводит** из активной user task (не пишет service task в движке): `tDraft` → DRAFT (`self_check`); `tReview` → REVIEW (`review`); `tVerify` → MEANING_CLOSED (`close_meaning`); `tRelease` → READY_TO_RELEASE (`release`); процесс завершён на `endPublished` → PUBLISHED, на `endRejected` → REJECTED. Фиксация версий при передаче и проверки переходов — **в ядре при действии** (`FindingGuard` / `TransitionRules`): при запрете **422** `TRANSITION_BLOCKED`, override с причиной; не в BPMN. Блокирующие находки — `../model/states-and-checks.md`.
+**Состояние материала** ядро **выводит** из активной user task (не пишет service task в движке): `tDraft` → DRAFT (`self_check`); `tReview` → REVIEW (`review`); `tVerify` → MEANING_CLOSED (`close_meaning`); `tRelease` → READY_TO_RELEASE (`release`); процесс завершён на `endPublished` → PUBLISHED, на `endRejected` → REJECTED. Фиксация версий при передаче и проверки переходов — **в ядре при действии** (`FindingGuard` / `TransitionRules`): при запрете **422** `TRANSITION_BLOCKED`, override с причиной; не в BPMN. Незавершённая волна для guard — только пока на текущей версии есть прогоны волны в `QUEUED`/`RUNNING`; кнопки close-meaning и ready в UI доступны лишь при активных `tReview`/`tVerify`, к которым процесс приходит после успешного `checks.enqueue` соответствующей волны. Блокирующие находки — `../model/states-and-checks.md`.
 
 **External worker topics:** `checks.enqueue` (`stWave1`, `stWave2`), `checks.expire` (`stExpire1`). **Messages:** `runsFinished` (волна 1), `rejectRequested` (только граница на черновике).
 
