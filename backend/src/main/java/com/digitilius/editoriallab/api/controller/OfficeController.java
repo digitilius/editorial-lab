@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.api.controller;
 
 import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
+import com.digitilius.editoriallab.api.service.ModelConnectionApiService;
 import com.digitilius.editoriallab.api.generated.api.OfficeApi;
 import com.digitilius.editoriallab.api.generated.model.Dictionary;
 import com.digitilius.editoriallab.api.generated.model.DictionaryEntry;
@@ -29,15 +30,18 @@ public class OfficeController implements OfficeApi {
     private final OfficeSettingsApiService officeSettingsApiService;
     private final DictionaryApiService dictionaryApiService;
     private final MemoryApiService memoryApiService;
+    private final ModelConnectionApiService modelConnectionApiService;
 
     public OfficeController(CurrentUserService currentUserService,
                             OfficeSettingsApiService officeSettingsApiService,
                             DictionaryApiService dictionaryApiService,
-                            MemoryApiService memoryApiService) {
+                            MemoryApiService memoryApiService,
+                            ModelConnectionApiService modelConnectionApiService) {
         this.currentUserService = currentUserService;
         this.officeSettingsApiService = officeSettingsApiService;
         this.dictionaryApiService = dictionaryApiService;
         this.memoryApiService = memoryApiService;
+        this.modelConnectionApiService = modelConnectionApiService;
     }
 
     @Override
@@ -67,7 +71,7 @@ public class OfficeController implements OfficeApi {
 
     @Override
     public ModelConnection getModelConnection(UUID id) {
-        throw new OperationNotImplementedException("getModelConnection");
+        return modelConnectionApiService.getModelConnection(currentUserService.requireUserId(), id);
     }
 
     @Override
@@ -107,7 +111,8 @@ public class OfficeController implements OfficeApi {
 
     @Override
     public ModelConnection putModelConnection(UUID id, ModelConnectionPut modelConnectionPut) {
-        throw new OperationNotImplementedException("putModelConnection");
+        return modelConnectionApiService.putModelConnection(
+                currentUserService.requireUserId(), id, modelConnectionPut);
     }
 
     @Override

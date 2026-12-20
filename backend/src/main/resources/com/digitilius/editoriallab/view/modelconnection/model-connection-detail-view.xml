@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://ModelConnectionDetailView.title"
+      focusComponent="hostForm">
+    <data>
+        <instance id="modelConnectionDc"
+                  class="com.digitilius.editoriallab.entity.ModelConnection">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+                <property name="llmConnection" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="modelConnectionDl"/>
+        </instance>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="hostForm" dataContainer="modelConnectionDc">
+            <entityComboBox id="officeField" property="office"
+                            label="msg://field.office">
+                <itemsQuery class="com.digitilius.editoriallab.entity.EditorialOffice"
+                            searchStringFormat="(?i)%${inputString}%"
+                            escapeValueForLike="true">
+                    <query>
+                        <![CDATA[
+                            select o from editlab_EditorialOffice o
+                            where lower(o.name) like lower(:searchString)
+                            order by o.name
+                        ]]>
+                    </query>
+                </itemsQuery>
+            </entityComboBox>
+            <checkbox id="activeField" property="active"/>
+            <checkbox id="supportsWebSearchField" property="supportsWebSearch"/>
+        </formLayout>
+        <formLayout id="llmForm">
+            <comboBox id="providerField" label="msg://field.provider" required="true"/>
+            <textField id="chatModelField" label="msg://field.model" required="true"/>
+            <textField id="baseUrlField" label="msg://field.baseUrl"/>
+            <checkbox id="llmEnabledField" label="msg://field.llmEnabled"/>
+            <passwordField id="apiKeyField" label="msg://field.apiKey"
+                           helperText="msg://field.apiKey.helper"/>
+            <textField id="dataLeavesRussiaField" label="msg://field.dataLeavesRussia"
+                       readOnly="true"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

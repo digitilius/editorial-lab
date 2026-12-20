@@ -90,7 +90,9 @@ public interface AdminRole {
             "editlab_Prompt.detail",
             "editlab_PromptVersion.detail",
             "editlab_LlmTrace.list",
-            "editlab_LlmTrace.detail"
+            "editlab_LlmTrace.detail",
+            "editlab_ModelConnection.list",
+            "editlab_ModelConnection.detail"
     })
     @MenuPolicy(menuIds = {
             "application",
@@ -98,7 +100,8 @@ public interface AdminRole {
             "editlab_EditorialOffice.list",
             "editlab_Membership.list",
             "editlab_Prompt.list",
-            "editlab_LlmTrace.list"
+            "editlab_LlmTrace.list",
+            "editlab_ModelConnection.list"
     })
     void admin();
 }
