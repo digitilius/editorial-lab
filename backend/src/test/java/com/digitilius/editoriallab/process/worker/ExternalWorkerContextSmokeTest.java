@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.digitilius.editoriallab.process.ArticleCycleProcess;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -24,6 +26,7 @@ class ExternalWorkerContextSmokeTest {
     void contextLoadsExternalWorkerBeans() {
         assertThat(runner).isNotNull();
         assertThat(registry).isNotNull();
-        assertThat(registry.isEmpty()).isTrue();
+        assertThat(registry.isEmpty()).isFalse();
+        assertThat(registry.topics()).contains(ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE);
     }
 }

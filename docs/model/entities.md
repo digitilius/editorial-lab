@@ -138,6 +138,7 @@ article, authorKind (human / agent), membership (для человека), text,
 | blockIds | массив, опц. | для частичной перепроверки |
 | initiator | → Членство | |
 | selfCheck | bool | самопроверка автора |
+| wave | int, опц. | номер волны процесса (1 / 2); `null` — ручной/API прогон |
 | status | enum: queued / running / done / failed / outdated | |
 | startedAt, finishedAt, error | | |
 | report | jsonb | для требований — пункты, разобранные на лету |

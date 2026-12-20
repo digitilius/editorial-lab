@@ -95,6 +95,17 @@ public class CheckRunService {
             @Nullable RunScope requestedScope,
             boolean selfCheck,
             @Nullable UUID initiatorMembershipId) {
+        return enqueue(articleId, types, requestedScope, selfCheck, initiatorMembershipId, null);
+    }
+
+    @Transactional
+    public List<CheckRun> enqueue(
+            UUID articleId,
+            Collection<CheckType> types,
+            @Nullable RunScope requestedScope,
+            boolean selfCheck,
+            @Nullable UUID initiatorMembershipId,
+            @Nullable Integer wave) {
         if (types == null || types.isEmpty()) {
             throw new IllegalArgumentException("At least one check type is required");
         }
@@ -147,6 +158,7 @@ public class CheckRunService {
             run.setBlockIds(resolved.blockIdsJson());
             run.setInitiator(initiator);
             run.setSelfCheck(selfCheck);
+            run.setWave(wave);
 
             List<String> scheduledBlocks = jobsForRun(checkType, run.getScope(), resolved.changedBlockIds());
             if (!scheduledBlocks.isEmpty()) {
@@ -173,6 +185,35 @@ public class CheckRunService {
 
         scheduleAfterCommit(pendingJobs);
         return List.copyOf(created);
+    }
+
+    /**
+     * Check types that already have a run for the given article version and wave. Counts runs in any status
+     * except {@link CheckRunStatus#FAILED} so a retried enqueue job stays idempotent, while expired wave runs
+     * (failed in 5.5) allow the wave to run again after resubmit.
+     */
+    @Transactional(readOnly = true)
+    public Set<CheckType> existingTypesForWave(UUID articleId, UUID textVersionId, int wave) {
+        List<String> typeIds = dataManager.loadValue(
+                        "select distinct r.checkType from editlab_CheckRun r "
+                                + "where r.article.id = :articleId "
+                                + "and r.textVersion.id = :textVersionId "
+                                + "and r.wave = :wave "
+                                + "and r.status <> :failedStatus",
+                        String.class)
+                .parameter("articleId", articleId)
+                .parameter("textVersionId", textVersionId)
+                .parameter("wave", wave)
+                .parameter("failedStatus", CheckRunStatus.FAILED.getId())
+                .list();
+        LinkedHashSet<CheckType> types = new LinkedHashSet<>();
+        for (String typeId : typeIds) {
+            CheckType type = CheckType.fromId(typeId);
+            if (type != null) {
+                types.add(type);
+            }
+        }
+        return types;
     }
 
     private Membership resolveInitiator(Article article, @Nullable UUID initiatorMembershipId) {
