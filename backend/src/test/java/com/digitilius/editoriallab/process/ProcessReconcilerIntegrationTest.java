@@ -71,6 +71,7 @@ class ProcessReconcilerIntegrationTest extends AbstractEngineIntegrationTest {
     void pollingCatchesUpLostWebhooks() {
         Article article = createArticle("Lost webhook");
         engineClient.complete(activeTask(article).id(), Map.of());
+        completeWave1(article);
         EngineTask review = activeTask(article);
         engineClient.claim(review.id(), editorMembership.getId().toString());
 
@@ -83,11 +84,14 @@ class ProcessReconcilerIntegrationTest extends AbstractEngineIntegrationTest {
                 .singleElement()
                 .satisfies(a -> assertThat(a.getMembership().getId()).isEqualTo(editorMembership.getId()));
 
-        engineClient.complete(review.id(), Map.of(FirstSliceProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+        engineClient.complete(review.id(), Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+        completeWave2(article);
         processReconciler.reconcileAll();
 
         assertThat(reload(article).getState()).isEqualTo(ArticleState.MEANING_CLOSED);
-        assertThat(actions(article)).extracting(WorkAction::getStatus).containsOnly(WorkActionStatus.DONE);
+        assertThat(actions(article)).filteredOn(a -> a.getStatus() == WorkActionStatus.OPEN)
+                .singleElement()
+                .satisfies(a -> assertThat(a.getActionType()).isEqualTo(WorkActionType.CLOSE_MEANING));
     }
 
     @Test
@@ -107,6 +111,7 @@ class ProcessReconcilerIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(actionTypes(client.get("/api/v1/actions", editorToken), article)).isEmpty();
 
         client.postJson("/api/v1/articles/" + article.getId() + "/actions/submit", authorToken, "{}");
+        completeWave1(article);
 
         assertThat(actionTypes(client.get("/api/v1/actions", authorToken), article)).isEmpty();
         assertThat(actionTypes(client.get("/api/v1/actions", editorToken), article)).containsExactly("review");
@@ -127,6 +132,10 @@ class ProcessReconcilerIntegrationTest extends AbstractEngineIntegrationTest {
         HttpResponse<String> foreignOffice = client.get("/api/v1/actions?office=" + UUID.randomUUID(), editorToken);
         OpenApiResponseValidator.assertValidGet("/actions", foreignOffice);
         assertThat(foreignOffice.statusCode()).isEqualTo(403);
+
+        client.postJson("/api/v1/articles/" + article.getId() + "/actions/close-meaning", editorToken, "{}");
+        completeWave2(article);
+        assertThat(actionTypes(client.get("/api/v1/actions", editorToken), article)).containsExactly("close_meaning");
     }
 
     private void setDeadline(Article article, LocalDate deadline) {

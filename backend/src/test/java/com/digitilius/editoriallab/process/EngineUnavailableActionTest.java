@@ -58,7 +58,7 @@ class EngineUnavailableActionTest extends AbstractEngineIntegrationTest {
         assertThat(client.readProblem(response).get("code").asString()).isEqualTo("ENGINE_UNAVAILABLE");
         OpenApiResponseValidator.assertValidPost(actionPath(article).substring("/api/v1".length()), response);
         assertThat(reload(article).getState()).isEqualTo(ArticleState.DRAFT);
-        assertThat(activeTask(article).taskDefinitionKey()).isEqualTo(FirstSliceProcess.TASK_DRAFT);
+        assertThat(activeTask(article).taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_DRAFT);
     }
 
     private static String actionPath(Article article) {

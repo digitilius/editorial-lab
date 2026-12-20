@@ -55,12 +55,12 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         HttpResponse<String> submitted = client.postJson(actionPath(article, "submit"), authorToken, "{\"comment\":\"ready\"}");
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "submit")), submitted);
         assertThat(submitted.statusCode()).isEqualTo(200);
-        JsonNode review = json(submitted);
-        assertThat(review.get("state").asString()).isEqualTo("review");
-        assertThat(review.get("currentAction").asString()).isEqualTo("review");
-        assertThat(button(review, "close-meaning").get("enabled").asBoolean()).isFalse();
-        // The draft was never changed, so submit records no version.
+        JsonNode afterSubmit = json(submitted);
+        assertThat(afterSubmit.get("state").asString()).isEqualTo("draft");
+        assertThat(afterSubmit.get("buttons")).isEmpty();
         assertThat(versions(article)).isEmpty();
+
+        completeWave1(article);
 
         JsonNode editorPanel = json(client.get(panelPath(article), editorToken));
         assertThat(button(editorPanel, "close-meaning").get("enabled").asBoolean()).isTrue();
@@ -70,13 +70,21 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
                 actionPath(article, "close-meaning"), editorToken, "{\"comment\":\"accepted\"}");
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "close-meaning")), closed);
         assertThat(closed.statusCode()).isEqualTo(200);
-        JsonNode done = json(closed);
+        JsonNode afterClose = json(closed);
+        assertThat(afterClose.get("state").asString()).isEqualTo("review");
+        assertThat(afterClose.get("buttons")).isEmpty();
+
+        completeWave2(article);
+
+        JsonNode done = json(client.get(panelPath(article), editorToken));
         assertThat(done.get("state").asString()).isEqualTo("meaningClosed");
         assertThat(done.get("buttons")).isEmpty();
 
         assertThat(reload(article).getState()).isEqualTo(ArticleState.MEANING_CLOSED);
-        assertThat(actions(article)).extracting(WorkAction::getStatus).containsOnly(WorkActionStatus.DONE);
-        assertThat(engineClient.getProcessInstance(reload(article).getProcessInstanceId())).isEmpty();
+        assertThat(actions(article)).filteredOn(a -> a.getStatus() == WorkActionStatus.OPEN)
+                .singleElement()
+                .satisfies(a -> assertThat(a.getActionType()).isEqualTo(WorkActionType.CLOSE_MEANING));
+        assertThat(engineClient.getProcessInstance(reload(article).getProcessInstanceId())).isPresent();
         // The editor's first action claimed the review: handover version from the author to the editor.
         List<TextVersion> versions = versions(article);
         assertThat(versions).singleElement().satisfies(v -> {
@@ -96,6 +104,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
 
         assertThat(client.postJson(actionPath(article, "submit"), authorToken, "{\"comment\":\"ready\"}").statusCode())
                 .isEqualTo(200);
+        completeWave1(article);
         assertThat(versions(article)).singleElement().satisfies(v -> {
             assertThat(v.getReason()).isEqualTo(VersionReason.MANUAL);
             assertThat(v.getComment()).isEqualTo("ready");
@@ -106,11 +115,13 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(client.postJson(actionPath(article, "return"), editorToken, "{}").statusCode()).isEqualTo(200);
         assertThat(versions(article)).hasSize(3);
         assertThat(client.postJson(actionPath(article, "submit"), authorToken, "{}").statusCode()).isEqualTo(200);
+        completeWave1(article);
         assertThat(versions(article)).hasSize(3);
 
         // The second editor takes the review this time: the handover names that editor.
         String secondToken = client.obtainAccessToken(secondEditor.getUsername(), PASSWORD);
         assertThat(client.postJson(actionPath(article, "close-meaning"), secondToken, "{}").statusCode()).isEqualTo(200);
+        completeWave2(article);
         List<TextVersion> versions = versions(article);
         assertThat(versions).hasSize(4);
         TextVersion last = versions.get(versions.size() - 1);
@@ -125,7 +136,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         String authorToken = client.obtainAccessToken(author.getUsername(), PASSWORD);
         String secondToken = client.obtainAccessToken(secondEditor.getUsername(), PASSWORD);
         assertThat(client.postJson(actionPath(article, "submit"), authorToken, "{}").statusCode()).isEqualTo(200);
-        // The first editor takes the task (for example in another tab, at the same moment).
+        completeWave1(article);
         engineClient.claim(activeTask(article).id(), editorMembership.getId().toString());
 
         HttpResponse<String> conflict = client.postJson(actionPath(article, "close-meaning"), secondToken, "{}");
@@ -133,7 +144,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "close-meaning")), conflict);
         assertThat(conflict.statusCode()).isEqualTo(409);
         assertThat(reload(article).getState()).isEqualTo(ArticleState.REVIEW);
-        assertThat(activeTask(article).taskDefinitionKey()).isEqualTo(FirstSliceProcess.TASK_REVIEW);
+        assertThat(activeTask(article).taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_REVIEW);
     }
 
     @Test
@@ -142,6 +153,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         String authorToken = client.obtainAccessToken(author.getUsername(), PASSWORD);
         String editorToken = client.obtainAccessToken(editor.getUsername(), PASSWORD);
         client.postJson(actionPath(article, "submit"), authorToken, "{}");
+        completeWave1(article);
 
         HttpResponse<String> returned = client.postJson(actionPath(article, "return"), editorToken, "{\"comment\":\"rework\"}");
 
@@ -187,6 +199,7 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(notInSlice.statusCode()).isEqualTo(409);
 
         client.postJson(actionPath(article, "submit"), authorToken, "{}");
+        completeWave1(article);
         HttpResponse<String> authorReview = client.postJson(actionPath(article, "close-meaning"), authorToken, "{}");
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "close-meaning")), authorReview);
         assertThat(authorReview.statusCode()).isEqualTo(403);

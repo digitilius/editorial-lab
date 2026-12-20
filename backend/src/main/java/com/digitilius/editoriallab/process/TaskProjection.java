@@ -40,9 +40,11 @@ import java.util.UUID;
  * assignee. It always reads the current tasks of the process over REST and never trusts the order or
  * the content of webhooks, so it is idempotent and can be called from webhooks, polling and actions.
  *
- * <p>Mapping of the first slice: an active {@code tDraft} means DRAFT and the author, an active
- * {@code tReview} means REVIEW and its assignee (empty while it waits in the editor pool), a finished
- * process means MEANING_CLOSED.
+ * <p>Mapping of article-cycle v2: active user tasks {@code tDraft}, {@code tReview}, {@code tVerify} and
+ * {@code tRelease} drive DRAFT, REVIEW, MEANING_CLOSED and READY_TO_RELEASE; while the process waits on
+ * a wave ({@code stWave*}) with no user task, the article state is unchanged. A finished process maps
+ * {@code endPublished}, {@code endRejected} and legacy {@code end} to PUBLISHED, REJECTED and
+ * MEANING_CLOSED.
  */
 @Service
 public class TaskProjection {
@@ -74,13 +76,9 @@ public class TaskProjection {
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** Work action type of a task definition key of the first slice; empty for an unknown task. */
+    /** Work action type of a user task definition key; empty for an unknown task. */
     public static Optional<WorkActionType> actionTypeOf(String taskDefinitionKey) {
-        return switch (taskDefinitionKey) {
-            case FirstSliceProcess.TASK_DRAFT -> Optional.of(WorkActionType.SELF_CHECK);
-            case FirstSliceProcess.TASK_REVIEW -> Optional.of(WorkActionType.REVIEW);
-            default -> Optional.empty();
-        };
+        return ArticleCycleProcess.actionTypeOf(taskDefinitionKey);
     }
 
     /**
@@ -97,10 +95,25 @@ public class TaskProjection {
             }
             String processInstanceId = found.get().getProcessInstanceId();
             List<EngineTask> active = engineClient.tasksOfProcessInstance(processInstanceId);
-            boolean finished = active.isEmpty() && engineClient.getHistoricProcessInstance(processInstanceId)
-                    .map(EngineHistoricProcessInstance::finished)
-                    .orElse(false);
-            return Optional.ofNullable(requiresNew.execute(status -> apply(articleId, active, finished)));
+            boolean finished = false;
+            String endActivityId = null;
+            if (active.isEmpty()) {
+                Optional<EngineHistoricProcessInstance> historic =
+                        engineClient.getHistoricProcessInstance(processInstanceId);
+                if (historic.map(EngineHistoricProcessInstance::finished).orElse(false)) {
+                    finished = true;
+                    String fromHistoric = historic.get().endActivityId();
+                    if (fromHistoric != null && !fromHistoric.isBlank()) {
+                        endActivityId = fromHistoric;
+                    } else {
+                        endActivityId = engineClient.endEventActivityId(processInstanceId).orElse(null);
+                    }
+                }
+            }
+            boolean processFinished = finished;
+            String resolvedEndId = endActivityId;
+            return Optional.ofNullable(requiresNew.execute(
+                    status -> apply(articleId, active, processFinished, resolvedEndId)));
         });
     }
 
@@ -113,7 +126,10 @@ public class TaskProjection {
                 .map(Article::getId));
     }
 
-    private ArticleState apply(UUID articleId, List<EngineTask> active, boolean finished) {
+    private ArticleState apply(UUID articleId,
+                               List<EngineTask> active,
+                               boolean finished,
+                               @Nullable String endActivityId) {
         Article article = dataManager.load(Article.class)
                 .id(articleId)
                 .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
@@ -125,6 +141,7 @@ public class TaskProjection {
 
         Set<String> activeTaskIds = new HashSet<>();
         EngineTask current = null;
+        int currentPriority = -1;
         for (EngineTask task : active) {
             Optional<WorkActionType> type = actionTypeOf(task.taskDefinitionKey());
             if (type.isEmpty()) {
@@ -132,10 +149,12 @@ public class TaskProjection {
                 continue;
             }
             activeTaskIds.add(task.id());
-            Membership assignee = resolveMembership(article, task.assignee());
+            Membership assignee = assigneeForTask(article, task);
             upsertOpenAction(article, task, type.get(), assignee, now);
-            if (current == null || FirstSliceProcess.TASK_REVIEW.equals(task.taskDefinitionKey())) {
+            int priority = taskStagePriority(task.taskDefinitionKey());
+            if (priority > currentPriority) {
                 current = task;
+                currentPriority = priority;
             }
         }
         closeFinishedActions(articleId, activeTaskIds, now);
@@ -143,15 +162,15 @@ public class TaskProjection {
         ArticleState newState = article.getState();
         Membership newAssignee = article.getCurrentAssignee();
         if (current != null) {
-            if (FirstSliceProcess.TASK_REVIEW.equals(current.taskDefinitionKey())) {
-                newState = ArticleState.REVIEW;
-                newAssignee = resolveMembership(article, current.assignee());
-            } else {
-                newState = ArticleState.DRAFT;
-                newAssignee = article.getAuthor();
-            }
+            newState = ArticleCycleProcess.stateOfActiveTask(current.taskDefinitionKey()).orElse(newState);
+            newAssignee = assigneeForTask(article, current);
         } else if (finished) {
-            newState = ArticleState.MEANING_CLOSED;
+            Optional<ArticleState> endState = ArticleCycleProcess.stateOfEndEvent(endActivityId);
+            if (endState.isEmpty()) {
+                log.warn("Article {} finished with unknown end activity {}", articleId, endActivityId);
+            } else {
+                newState = endState.get();
+            }
         }
 
         ArticleState oldState = article.getState();
@@ -170,6 +189,23 @@ public class TaskProjection {
             domainEventSsePublisher.publishArticleChanged(saved.getOffice(), saved);
         }
         return newState;
+    }
+
+    private static int taskStagePriority(String taskDefinitionKey) {
+        return switch (taskDefinitionKey) {
+            case ArticleCycleProcess.TASK_RELEASE -> 4;
+            case ArticleCycleProcess.TASK_VERIFY -> 3;
+            case ArticleCycleProcess.TASK_REVIEW -> 2;
+            case ArticleCycleProcess.TASK_DRAFT -> 1;
+            default -> 0;
+        };
+    }
+
+    private Membership assigneeForTask(Article article, EngineTask task) {
+        if (ArticleCycleProcess.TASK_DRAFT.equals(task.taskDefinitionKey())) {
+            return article.getAuthor();
+        }
+        return resolveMembership(article, task.assignee());
     }
 
     private void upsertOpenAction(Article article,

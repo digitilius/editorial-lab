@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Starts the first-slice process for an article.
+ * Starts the article-cycle process for an article.
  *
  * <p>Article creation never fails because of the engine: the start runs after the creating transaction
  * commits, and an engine error is only logged; the article then keeps an empty
@@ -132,10 +132,11 @@ public class ArticleProcessStarter {
                 log.info("Article {} already has running process {}", articleId, processInstanceId);
             } else {
                 Map<String, String> variables = new LinkedHashMap<>();
-                variables.put(FirstSliceProcess.VAR_ARTICLE_ID, businessKey);
-                variables.put(FirstSliceProcess.VAR_AUTHOR_ID, article.getAuthor().getId().toString());
-                variables.put(FirstSliceProcess.VAR_OFFICE_ID, tenantId);
-                processInstanceId = engineClient.startProcess(FirstSliceProcess.PROCESS_KEY, businessKey, tenantId, variables).id();
+                variables.put(ArticleCycleProcess.VAR_ARTICLE_ID, businessKey);
+                variables.put(ArticleCycleProcess.VAR_AUTHOR_ID, article.getAuthor().getId().toString());
+                variables.put(ArticleCycleProcess.VAR_OFFICE_ID, tenantId);
+                variables.put(ArticleCycleProcess.VAR_WAVE_TIMEOUT, properties.getWaveTimeout().toString());
+                processInstanceId = engineClient.startProcess(ArticleCycleProcess.PROCESS_KEY, businessKey, tenantId, variables).id();
                 log.info("Started process {} for article {}", processInstanceId, articleId);
             }
             storeProcessInstanceId(articleId, processInstanceId);

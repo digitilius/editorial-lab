@@ -134,7 +134,11 @@ public class ProcessReconciler {
                 .query("select e from editlab_Article e where e.office.id = :office "
                         + "and e.processInstanceId is not null and e.state in :states")
                 .parameter("office", officeId)
-                .parameter("states", List.of(ArticleState.DRAFT.getId(), ArticleState.REVIEW.getId()))
+                .parameter("states", List.of(
+                        ArticleState.DRAFT.getId(),
+                        ArticleState.REVIEW.getId(),
+                        ArticleState.MEANING_CLOSED.getId(),
+                        ArticleState.READY_TO_RELEASE.getId()))
                 .list());
         if (articles.isEmpty()) {
             return;

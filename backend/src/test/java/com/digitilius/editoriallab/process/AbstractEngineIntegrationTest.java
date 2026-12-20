@@ -20,6 +20,7 @@ import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.OwnArticlesRole;
 import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
+import com.digitilius.editoriallab.test_support.Await;
 import com.digitilius.editoriallab.test_support.EngineContainers;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
@@ -45,9 +46,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Shared setup of the web-level engine tests: the real engine image, an office with an author and an
@@ -60,6 +66,10 @@ import java.util.UUID;
 abstract class AbstractEngineIntegrationTest {
 
     static final String PASSWORD = "secret";
+    static final String INTEGRATION_WORKER_ID = "editorial-integration-test";
+    static final Duration EXTERNAL_JOB_LOCK = Duration.ofSeconds(30);
+    private static final Duration JOB_ACQUIRE_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration JOB_ACQUIRE_POLL = Duration.ofMillis(200);
 
     @DynamicPropertySource
     static void engineProperties(DynamicPropertyRegistry registry) {
@@ -80,6 +90,9 @@ abstract class AbstractEngineIntegrationTest {
 
     @Autowired
     EngineClient engineClient;
+
+    @Autowired
+    TaskProjection taskProjection;
 
     final HttpClient http = HttpClient.newHttpClient();
     final List<Object> toRemove = new ArrayList<>();
@@ -170,7 +183,111 @@ abstract class AbstractEngineIntegrationTest {
     }
 
     EngineTask activeTask(Article article) {
-        return engineClient.tasksOfProcessInstance(reload(article).getProcessInstanceId()).getFirst();
+        return requireActiveUserTask(article, null);
+    }
+
+    EngineExternalJob acquireExternalJob(String topic, Article article, String elementId) {
+        String processInstanceId = reload(article).getProcessInstanceId();
+        EngineExternalJob[] found = new EngineExternalJob[1];
+        Await.until(() -> {
+                    List<EngineExternalJob> jobs = engineClient.acquire(
+                            topic, EXTERNAL_JOB_LOCK, 20, INTEGRATION_WORKER_ID);
+                    if (jobs.isEmpty()) {
+                        return false;
+                    }
+                    for (EngineExternalJob job : jobs) {
+                        if (processInstanceId.equals(job.processInstanceId())
+                                && elementId.equals(job.elementId())) {
+                            found[0] = job;
+                            return true;
+                        }
+                        releaseForeignJob(job);
+                    }
+                    return false;
+                },
+                JOB_ACQUIRE_TIMEOUT,
+                JOB_ACQUIRE_POLL,
+                "No external job for process " + processInstanceId + " topic " + topic + " element " + elementId);
+        return found[0];
+    }
+
+    void releaseForeignJob(EngineExternalJob job) {
+        int retries = job.retries() == null ? 3 : job.retries();
+        // No retry timeout: a timeout keeps the lock set until the engine's expired-job reset runs (about a minute),
+        // while a plain fail with unchanged retries makes the job acquirable again at once.
+        engineClient.fail(job.id(), INTEGRATION_WORKER_ID, "foreign job for another test", retries, null);
+    }
+
+    void completeExternalJob(EngineExternalJob job) {
+        engineClient.complete(job.id(), INTEGRATION_WORKER_ID, Map.of());
+    }
+
+    /** Completes wave-1 jobs and correlates {@code runsFinished}; does not reconcile. */
+    protected void completeWave1ExternalSteps(Article article) {
+        completeExternalJob(acquireExternalJob(
+                ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE, article, ArticleCycleProcess.ELEMENT_ST_WAVE1));
+        assertThat(engineClient.correlateMessage(
+                tenant(),
+                article.getId().toString(),
+                ArticleCycleProcess.MESSAGE_RUNS_FINISHED,
+                Map.of())).isEqualTo(MessageCorrelationResult.DELIVERED);
+    }
+
+    void completeWave1(Article article) {
+        completeWave1ExternalSteps(article);
+        taskProjection.reconcileArticle(article.getId());
+    }
+
+    protected void completeWave2ExternalSteps(Article article) {
+        completeExternalJob(acquireExternalJob(
+                ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE, article, ArticleCycleProcess.ELEMENT_ST_WAVE2));
+    }
+
+    void completeWave2(Article article) {
+        completeWave2ExternalSteps(article);
+        taskProjection.reconcileArticle(article.getId());
+    }
+
+    void completeWave1ViaExpire(Article article) {
+        completeExternalJob(acquireExternalJob(
+                ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE, article, ArticleCycleProcess.ELEMENT_ST_WAVE1));
+        EngineExternalJob[] expireJob = new EngineExternalJob[1];
+        Await.until(() -> {
+                    List<EngineExternalJob> jobs = engineClient.acquire(
+                            ArticleCycleProcess.TOPIC_CHECKS_EXPIRE, EXTERNAL_JOB_LOCK, 20, INTEGRATION_WORKER_ID);
+                    if (jobs.isEmpty()) {
+                        return false;
+                    }
+                    for (EngineExternalJob job : jobs) {
+                        if (reload(article).getProcessInstanceId().equals(job.processInstanceId())
+                                && ArticleCycleProcess.ELEMENT_ST_EXPIRE1.equals(job.elementId())) {
+                            expireJob[0] = job;
+                            return true;
+                        }
+                        releaseForeignJob(job);
+                    }
+                    return false;
+                },
+                JOB_ACQUIRE_TIMEOUT,
+                JOB_ACQUIRE_POLL,
+                "No stExpire1 job for article " + article.getId());
+        completeExternalJob(expireJob[0]);
+        taskProjection.reconcileArticle(article.getId());
+    }
+
+    Optional<EngineTask> findActiveUserTask(Article article, @org.springframework.lang.Nullable String taskDefinitionKey) {
+        return engineClient.tasksOfProcessInstance(reload(article).getProcessInstanceId()).stream()
+                .filter(t -> ArticleCycleProcess.actionTypeOf(t.taskDefinitionKey()).isPresent())
+                .filter(t -> taskDefinitionKey == null || taskDefinitionKey.equals(t.taskDefinitionKey()))
+                .findFirst();
+    }
+
+    EngineTask requireActiveUserTask(Article article, @org.springframework.lang.Nullable String taskDefinitionKey) {
+        return findActiveUserTask(article, taskDefinitionKey).orElseThrow(() -> new AssertionError(
+                "No active user task"
+                        + (taskDefinitionKey == null ? "" : " " + taskDefinitionKey)
+                        + " on article "
+                        + article.getId()));
     }
 
     String tenant() {

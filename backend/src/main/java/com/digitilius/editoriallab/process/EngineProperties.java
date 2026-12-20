@@ -43,6 +43,9 @@ public class EngineProperties {
     /** Read timeout of an engine call. */
     private Duration readTimeout = Duration.ofSeconds(10);
 
+    /** ISO-8601 duration passed as {@code waveTimeout} when a process starts (wave-1 gateway timer). */
+    private Duration waveTimeout = Duration.ofMinutes(15);
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -105,5 +108,13 @@ public class EngineProperties {
 
     public void setReadTimeout(Duration readTimeout) {
         this.readTimeout = readTimeout;
+    }
+
+    public Duration getWaveTimeout() {
+        return waveTimeout;
+    }
+
+    public void setWaveTimeout(Duration waveTimeout) {
+        this.waveTimeout = waveTimeout;
     }
 }
