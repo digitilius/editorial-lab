@@ -89,8 +89,8 @@ dependencies {
     implementation 'io.jmix.datatools:jmix-datatools-flowui-starter'
 
     implementation 'com.digitilius:jmix-sse-starter:0.1.0'
-    implementation 'online.digitilius:llm-connection-starter:0.2.0'
-    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.0'
+    implementation 'online.digitilius:llm-connection-starter:0.2.1'
+    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.1'
 
     implementation 'com.github.kagkarlsson:db-scheduler-spring-boot-4-starter:17.0.0'
 

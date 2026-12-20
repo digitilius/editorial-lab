@@ -23,6 +23,8 @@ import io.jmix.data.PersistenceHints;
 import online.digitilius.llmconnection.entity.LlmConnection;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import online.digitilius.llmconnection.entity.LlmProviders;
+import online.digitilius.llmconnection.runtime.LlmStreamChunk;
+import online.digitilius.llmconnection.runtime.LlmUsage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +141,44 @@ class DefaultLlmGatewayIntegrationTest {
         assertThat(record.getEstimated()).isFalse();
         assertThat(record.getOwnKey()).isTrue();
         assertThat(record.getPromptVersion().getId()).isEqualTo(approved.getId());
+    }
+
+    @Test
+    void persistsUsageRecordForSuccessfulStream() throws LlmException {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        llmConnection = saveLlmConnection();
+        modelConnection = saveModelConnection(office, llmConnection, OffsetDateTime.parse("2026-02-01T12:00:00+03:00"));
+        officeSettings = saveOfficeSettings(office, modelConnection);
+        prompt = savePrompt(office);
+        approved = saveApprovedVersion(prompt, admin, "Echo {{x}}");
+
+        FAKE_INVOKER.thenStreamChunks(
+                new LlmStreamChunk("a", null, null),
+                new LlmStreamChunk("b", null, null),
+                new LlmStreamChunk("", new LlmUsage(11, 7, null), "gpt-it"));
+
+        CallContext ctx = new CallContext(office.getId(), null, null, null, null, Purpose.CHECK, "stream-corr");
+        LlmRequest<String> req =
+                new LlmRequest<>(prompt.getCode(), Map.of("x", "value"), List.of(), String.class, null, null, null);
+
+        LlmStream stream = llmGateway.stream(ctx, req);
+        LlmResult<String> result = stream.completion().block(Duration.ofSeconds(5));
+        assertThat(result).isNotNull();
+        assertThat(result.value()).isEqualTo("ab");
+        assertThat(result.promptVersionId()).isEqualTo(approved.getId());
+        assertThat(result.connectionId()).isEqualTo(modelConnection.getId());
+
+        List<UsageRecord> records = dataManager.load(UsageRecord.class)
+                .query("select r from editlab_UsageRecord r where r.office.id = :officeId")
+                .parameter("officeId", office.getId())
+                .list();
+        assertThat(records).hasSize(1);
+        UsageRecord record = records.getFirst();
+        assertThat(record.getAttempt()).isEqualTo(1);
+        assertThat(record.getInputTokens()).isEqualTo(11);
+        assertThat(record.getOutputTokens()).isEqualTo(7);
+        assertThat(record.getEstimated()).isFalse();
     }
 
     @TestConfiguration

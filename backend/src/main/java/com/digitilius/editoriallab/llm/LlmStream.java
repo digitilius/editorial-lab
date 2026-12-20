@@ -15,6 +15,9 @@ public interface LlmStream extends AutoCloseable {
 
     void cancel();
 
+    /** Whether the stream ended early due to {@link #cancel()} (user-initiated). */
+    boolean interrupted();
+
     @Override
     default void close() {
         cancel();

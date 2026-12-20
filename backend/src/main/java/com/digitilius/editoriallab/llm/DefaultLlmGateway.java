@@ -29,9 +29,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Component
 public class DefaultLlmGateway implements LlmGateway {
 
-    static final String NOT_IMPLEMENTED = "notImplemented";
     static final String OUTPUT_SCHEMA_REQUIRED = "outputSchemaRequired";
     static final String QUOTA_DENIED = "quotaDenied";
+    static final String STREAM_OUTPUT_UNSUPPORTED = "streamOutputUnsupported";
     static final String TRANSIENT_EXHAUSTED = "transientExhausted";
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultLlmGateway.class);
@@ -50,6 +50,7 @@ public class DefaultLlmGateway implements LlmGateway {
     private final LlmAttemptLogger attemptLogger;
     private final Sleeper sleeper;
     private final Clock clock;
+    private final LlmStreamProperties streamProperties;
 
     public DefaultLlmGateway(
             PromptRegistry promptRegistry,
@@ -63,7 +64,8 @@ public class DefaultLlmGateway implements LlmGateway {
             UsageRecordWriter usageRecordWriter,
             LlmAttemptLogger attemptLogger,
             Sleeper sleeper,
-            Clock clock) {
+            Clock clock,
+            LlmStreamProperties streamProperties) {
         this.promptRegistry = promptRegistry;
         this.connectionResolver = connectionResolver;
         this.quotaHook = quotaHook;
@@ -76,6 +78,7 @@ public class DefaultLlmGateway implements LlmGateway {
         this.attemptLogger = attemptLogger;
         this.sleeper = sleeper;
         this.clock = clock == null ? Clock.systemUTC() : clock;
+        this.streamProperties = streamProperties == null ? new LlmStreamProperties() : streamProperties;
     }
 
     @Override
@@ -84,19 +87,13 @@ public class DefaultLlmGateway implements LlmGateway {
         Objects.requireNonNull(req, "req");
         Instant callStart = clock.instant();
         validateRequest(req);
-        PromptVersion promptVersion = promptRegistry.approved(req.promptCode(), ctx.officeId());
-        ResolvedConnection resolved =
-                connectionResolver.resolve(ctx.officeId(), ctx.purpose(), req.modelHint());
-        if (quotaHook.canSpend(ctx.officeId(), ctx.purpose(), resolved.ownKey()) == QuotaDecision.DENY) {
-            throw new LlmException(QUOTA_DENIED, "Quota denied for model usage");
-        }
-        String effectiveModel = modelSelector.effectiveModel(
-                req.modelHint(), promptVersion.getModel(), resolved.snapshot());
-        LlmConnectionSnapshot snapshotForCall =
-                SnapshotWithModel.apply(resolved.snapshot(), effectiveModel);
-        String rendered = PromptTemplateRenderer.render(promptVersion.getText(), req.vars());
-        String userPrompt = ChatHistoryFormatter.prependHistory(req.history(), rendered);
-        String systemPrompt = systemPrompt(req);
+        PreparedLlmCall prepared = prepareInvocation(ctx, req);
+        PromptVersion promptVersion = prepared.promptVersion();
+        ResolvedConnection resolved = prepared.resolved();
+        String effectiveModel = prepared.effectiveModel();
+        LlmConnectionSnapshot snapshotForCall = prepared.snapshot();
+        String systemPrompt = prepared.systemPrompt();
+        String userPrompt = prepared.userPrompt();
 
         AtomicInteger nextAttempt = new AtomicInteger(1);
         SuccessfulInvocation primary = invokeWithTransientRetries(
@@ -142,7 +139,39 @@ public class DefaultLlmGateway implements LlmGateway {
 
     @Override
     public LlmStream stream(CallContext ctx, LlmRequest<String> req) throws LlmException {
-        throw new LlmException(NOT_IMPLEMENTED, "LLM streaming is not implemented until track 4.4");
+        Objects.requireNonNull(ctx, "ctx");
+        Objects.requireNonNull(req, "req");
+        validateRequest(req);
+        if (req.outputType() != String.class) {
+            throw new LlmException(STREAM_OUTPUT_UNSUPPORTED, "Streaming requires plain text output type");
+        }
+        PreparedLlmCall prepared = prepareInvocation(ctx, req);
+        return new DefaultLlmStream(
+                prepared,
+                modelInvoker,
+                usageRecordWriter,
+                errorClassifier,
+                attemptLogger,
+                clock,
+                streamProperties.getTimeout());
+    }
+
+    private <T> PreparedLlmCall prepareInvocation(CallContext ctx, LlmRequest<T> req) throws LlmException {
+        PromptVersion promptVersion = promptRegistry.approved(req.promptCode(), ctx.officeId());
+        ResolvedConnection resolved =
+                connectionResolver.resolve(ctx.officeId(), ctx.purpose(), req.modelHint());
+        if (quotaHook.canSpend(ctx.officeId(), ctx.purpose(), resolved.ownKey()) == QuotaDecision.DENY) {
+            throw new LlmException(QUOTA_DENIED, "Quota denied for model usage");
+        }
+        String effectiveModel = modelSelector.effectiveModel(
+                req.modelHint(), promptVersion.getModel(), resolved.snapshot());
+        LlmConnectionSnapshot snapshotForCall =
+                SnapshotWithModel.apply(resolved.snapshot(), effectiveModel);
+        String rendered = PromptTemplateRenderer.render(promptVersion.getText(), req.vars());
+        String userPrompt = ChatHistoryFormatter.prependHistory(req.history(), rendered);
+        String systemPrompt = systemPrompt(req);
+        return new PreparedLlmCall(
+                ctx, resolved, promptVersion, snapshotForCall, systemPrompt, userPrompt, effectiveModel, req.promptCode());
     }
 
     private static <T> void validateRequest(LlmRequest<T> req) throws LlmException {
@@ -260,7 +289,7 @@ public class DefaultLlmGateway implements LlmGateway {
             invocation = modelInvoker.invoke(snapshot, systemPrompt, userPrompt);
         } catch (RuntimeException failure) {
             LlmErrorClassifier.Outcome outcome = errorClassifier.classify(failure, resolved.ownKey());
-            String errorCode = loggableErrorCode(outcome);
+            String errorCode = LlmGatewaySupport.loggableErrorCode(outcome);
             Duration latency = Duration.ZERO;
             safeRecord(ctx, attempt, () -> usageRecordWriter.write(
                     ctx, resolved, promptVersion, attempt, null, false, errorCode, latency, false,
@@ -330,32 +359,11 @@ public class DefaultLlmGateway implements LlmGateway {
         return errorClassifier.toException(outcome, cause);
     }
 
-    private static String loggableErrorCode(LlmErrorClassifier.Outcome outcome) {
-        return switch (outcome.kind()) {
-            case TRANSIENT -> "transientFailure";
-            case BYOK_AUTH -> ByokKeyFailedException.CODE;
-            case PLATFORM_AUTH -> LlmErrorClassifier.PLATFORM_KEY_FAILED;
-            case CONTEXT_TOO_LONG -> ContextTooLongException.CODE;
-            case FATAL -> outcome.errorCode() == null ? LlmErrorClassifier.CALL_FAILED : outcome.errorCode();
-        };
-    }
-
     private static TokenAccounting tokensFrom(
             ModelInvocationResult invocation, String systemPrompt, String userPrompt, String content) {
-        LlmUsage usage = invocation.usage();
-        if (usage != null && usage.promptTokens() != null && usage.completionTokens() != null) {
-            return new TokenAccounting(usage.promptTokens(), usage.completionTokens(), false);
-        }
-        int input = estimateChars(systemPrompt) + estimateChars(userPrompt);
-        int output = estimateChars(content);
-        return new TokenAccounting(input, output, true);
-    }
-
-    private static int estimateChars(String text) {
-        if (text == null || text.isEmpty()) {
-            return 0;
-        }
-        return Math.max(1, text.length() / 4);
+        LlmTokenAccounting.TokenCounts counts =
+                LlmTokenAccounting.fromUsage(invocation.usage(), systemPrompt, userPrompt, content);
+        return new TokenAccounting(counts.input(), counts.output(), counts.estimated());
     }
 
     private static String modelName(ModelInvocationResult invocation, String fallback) {

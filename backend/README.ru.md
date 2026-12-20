@@ -5,7 +5,7 @@
 Бэкенд Editorial Lab на Jmix 3 (Jmix 3.1.1, Spring Boot 4.1, Java 21, Gradle 9.8, базовый пакет `com.digitilius.editoriallab`).
 Каркас шага 1.1: админка Jmix, аддон Authorization Server (только клиент-заглушка), русский перевод, PostgreSQL через Liquibase и Spring Boot Actuator.
 
-Зависимости из GitHub Packages: `com.digitilius:jmix-sse-starter` и `online.digitilius:llm-connection-starter:0.2.0` (те же `gpr.user`/`gpr.key`, что в корневом [README](../README.ru.md)).
+Зависимости из GitHub Packages: `com.digitilius:jmix-sse-starter` и `online.digitilius:llm-connection-starter:0.2.1` (те же `gpr.user`/`gpr.key`, что в корневом [README](../README.ru.md)).
 
 ## Сборка и тесты
 

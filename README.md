@@ -22,7 +22,7 @@ Digitilius Editorial Lab is an editorial laboratory where people and AI agents m
 
 - [digitilius/flowable-engine](https://github.com/digitilius/flowable-engine): external process engine (Apache-2.0), run from the published image `ghcr.io/digitilius/flowable-engine:0.1.0`.
 - [digitilius/jmix-sse](https://github.com/digitilius/jmix-sse): live updates over SSE (used from step 1.5).
-- [digitilius/digitilius-llm-connection](https://github.com/digitilius/digitilius-llm-connection): BYOK LLM connections (`online.digitilius:llm-connection-starter:0.2.0`).
+- [digitilius/digitilius-llm-connection](https://github.com/digitilius/digitilius-llm-connection): BYOK LLM connections (`online.digitilius:llm-connection-starter:0.2.1`).
 - [digitilius/jmix-notify](https://github.com/digitilius/jmix-notify): notifications.
 - Task board: [Digitilius Editorial Lab](https://github.com/orgs/digitilius/projects/1).
 
@@ -71,7 +71,7 @@ Every published port is bound to `127.0.0.1` only; the engine database is not pu
 
 ## Build and tests
 
-The backend is built with the Gradle wrapper; Java 21 is required. It depends on [`jmix-sse`](https://github.com/digitilius/jmix-sse) and [`digitilius-llm-connection`](https://github.com/digitilius/digitilius-llm-connection) from GitHub Packages (`com.digitilius:jmix-sse-starter`, `online.digitilius:llm-connection-starter:0.2.0`). One token covers both repositories. GitHub Packages needs a token with the `read:packages` scope even for public packages. Put your GitHub user name and token in `~/.gradle/gradle.properties`:
+The backend is built with the Gradle wrapper; Java 21 is required. It depends on [`jmix-sse`](https://github.com/digitilius/jmix-sse) and [`digitilius-llm-connection`](https://github.com/digitilius/digitilius-llm-connection) from GitHub Packages (`com.digitilius:jmix-sse-starter`, `online.digitilius:llm-connection-starter:0.2.1`). One token covers both repositories. GitHub Packages needs a token with the `read:packages` scope even for public packages. Put your GitHub user name and token in `~/.gradle/gradle.properties`:
 
 ```properties
 gpr.user=<GitHub user name>

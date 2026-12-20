@@ -22,7 +22,7 @@ Digitilius Editorial Lab — редакторская лаборатория, в
 
 - [digitilius/flowable-engine](https://github.com/digitilius/flowable-engine): внешний движок процессов (Apache-2.0), запускается из опубликованного образа `ghcr.io/digitilius/flowable-engine:0.1.0`.
 - [digitilius/jmix-sse](https://github.com/digitilius/jmix-sse): живые обновления по SSE (нужен начиная с шага 1.5).
-- [digitilius/digitilius-llm-connection](https://github.com/digitilius/digitilius-llm-connection): подключения LLM BYOK (`online.digitilius:llm-connection-starter:0.2.0`).
+- [digitilius/digitilius-llm-connection](https://github.com/digitilius/digitilius-llm-connection): подключения LLM BYOK (`online.digitilius:llm-connection-starter:0.2.1`).
 - [digitilius/jmix-notify](https://github.com/digitilius/jmix-notify): уведомления.
 - Доска задач: [Digitilius Editorial Lab](https://github.com/orgs/digitilius/projects/1).
 
@@ -71,7 +71,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 
 ## Сборка и тесты
 
-Бэкенд собирается Gradle wrapper, нужна Java 21. Он тянет [`jmix-sse`](https://github.com/digitilius/jmix-sse) и [`digitilius-llm-connection`](https://github.com/digitilius/digitilius-llm-connection) из GitHub Packages (`com.digitilius:jmix-sse-starter`, `online.digitilius:llm-connection-starter:0.2.0`). Одного токена хватает на оба репозитория. Даже для публичного пакета нужен токен со scope `read:packages`. Укажите имя пользователя GitHub и токен в `~/.gradle/gradle.properties`:
+Бэкенд собирается Gradle wrapper, нужна Java 21. Он тянет [`jmix-sse`](https://github.com/digitilius/jmix-sse) и [`digitilius-llm-connection`](https://github.com/digitilius/digitilius-llm-connection) из GitHub Packages (`com.digitilius:jmix-sse-starter`, `online.digitilius:llm-connection-starter:0.2.1`). Одного токена хватает на оба репозитория. Даже для публичного пакета нужен токен со scope `read:packages`. Укажите имя пользователя GitHub и токен в `~/.gradle/gradle.properties`:
 
 ```properties
 gpr.user=<имя пользователя GitHub>
