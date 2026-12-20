@@ -23,12 +23,17 @@ public class EngineConfiguration {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.getConnectTimeout());
         requestFactory.setReadTimeout(properties.getReadTimeout());
-        String baseUrl = properties.getUrl().replaceAll("/+$", "") + "/process-api";
-        RestClient restClient = RestClient.builder()
-                .baseUrl(baseUrl)
+        String root = properties.getUrl().replaceAll("/+$", "");
+        RestClient processApi = RestClient.builder()
+                .baseUrl(root + "/process-api")
                 .requestFactory(requestFactory)
                 .defaultHeaders(headers -> headers.setBasicAuth(properties.getUsername(), properties.getPassword()))
                 .build();
-        return new EngineClient(restClient);
+        RestClient externalJobApi = RestClient.builder()
+                .baseUrl(root + "/external-job-api")
+                .requestFactory(requestFactory)
+                .defaultHeaders(headers -> headers.setBasicAuth(properties.getUsername(), properties.getPassword()))
+                .build();
+        return new EngineClient(processApi, externalJobApi);
     }
 }

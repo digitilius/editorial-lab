@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class EngineClientTest {
 
     private static final String BASE = "http://engine.test/process-api";
+    private static final String BASE_EXTERNAL = "http://engine.test/external-job-api";
 
     MockRestServiceServer server;
     EngineClient client;
@@ -143,5 +145,288 @@ class EngineClientTest {
 
         assertThatThrownBy(() -> unreachable.findProcessInstances("office-1", "article-1"))
                 .isInstanceOf(EngineUnavailableException.class);
+    }
+
+    @Test
+    void acquirePostsTopicLockDurationMaxJobsAndWorkerId() {
+        RestClient.Builder processBuilder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer processServer = MockRestServiceServer.bindTo(processBuilder).build();
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(processBuilder.build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.topic").value("checks.enqueue"))
+                .andExpect(jsonPath("$.lockDuration").value("PT5M"))
+                .andExpect(jsonPath("$.numberOfTasks").value(2))
+                .andExpect(jsonPath("$.workerId").value("alpha-worker"))
+                .andRespond(withSuccess("""
+                        [{"id":"j-1","elementId":"extTask","processInstanceId":"pi-1","tenantId":"office-1",
+                        "variables":[{"name":"runId","type":"string","value":"r-1"}]}]
+                        """, MediaType.APPLICATION_JSON));
+
+        var jobs = dual.acquire("checks.enqueue", Duration.ofMinutes(5), 2, "alpha-worker");
+
+        assertThat(jobs).hasSize(1);
+        assertThat(jobs.getFirst().id()).isEqualTo("j-1");
+        assertThat(jobs.getFirst().variableMap()).containsEntry("runId", "r-1");
+        externalServer.verify();
+        processServer.verify();
+    }
+
+    @Test
+    void acquireReturnsEmptyListWhenNoJobs() {
+        RestClient.Builder processBuilder = RestClient.builder().baseUrl(BASE);
+        MockRestServiceServer processServer = MockRestServiceServer.bindTo(processBuilder).build();
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(processBuilder.build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(dual.acquire("checks.enqueue", Duration.ofMinutes(5), 1, "w")).isEmpty();
+        externalServer.verify();
+        processServer.verify();
+    }
+
+    @Test
+    void completeAcquiredJobSendsWorkerIdAndVariables() {
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(RestClient.builder().baseUrl(BASE).build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs/j-1/complete"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.workerId").value("alpha-worker"))
+                .andExpect(jsonPath("$.variables[0].name").value("status"))
+                .andExpect(jsonPath("$.variables[0].value").value("done"))
+                .andRespond(withSuccess());
+
+        dual.complete("j-1", "alpha-worker", Map.of("status", "done"));
+        externalServer.verify();
+    }
+
+    @Test
+    void completeAcquiredJobWithEmptyVariablesOmitsOrEmptyVariables() {
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(RestClient.builder().baseUrl(BASE).build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs/j-1/complete"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.workerId").value("alpha-worker"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("variables"))))
+                .andRespond(withSuccess());
+
+        dual.complete("j-1", "alpha-worker", Map.of());
+        externalServer.verify();
+    }
+
+    @Test
+    void failAcquiredJobSendsErrorRetriesAndRetryTimeout() {
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(RestClient.builder().baseUrl(BASE).build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs/j-1/fail"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.workerId").value("fail-worker"))
+                .andExpect(jsonPath("$.errorMessage").value("planned test failure"))
+                .andExpect(jsonPath("$.retries").value(0))
+                .andExpect(jsonPath("$.retryTimeout").value("PT1M"))
+                .andRespond(withSuccess());
+
+        dual.fail("j-1", "fail-worker", "planned test failure", 0, Duration.ofMinutes(1));
+        externalServer.verify();
+    }
+
+    @Test
+    void completeAcquiredJobNotFound() {
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(RestClient.builder().baseUrl(BASE).build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs/j-9/complete"))
+                .andRespond(withResourceNotFound());
+
+        assertThatThrownBy(() -> dual.complete("j-9", "w", Map.of()))
+                .isInstanceOf(EngineNotFoundException.class);
+    }
+
+    @Test
+    void completeAcquiredJobConflict() {
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(RestClient.builder().baseUrl(BASE).build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs/j-1/complete"))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        assertThatThrownBy(() -> dual.complete("j-1", "w", Map.of()))
+                .isInstanceOf(EngineConflictException.class);
+    }
+
+    @Test
+    void acquireUnavailableOnServerError() {
+        RestClient.Builder externalBuilder = RestClient.builder().baseUrl(BASE_EXTERNAL);
+        MockRestServiceServer externalServer = MockRestServiceServer.bindTo(externalBuilder).build();
+        EngineClient dual = new EngineClient(RestClient.builder().baseUrl(BASE).build(), externalBuilder.build());
+
+        externalServer.expect(requestTo(BASE_EXTERNAL + "/acquire/jobs"))
+                .andRespond(withServerError());
+
+        assertThatThrownBy(() -> dual.acquire("checks.enqueue", Duration.ofMinutes(5), 1, "w"))
+                .isInstanceOf(EngineUnavailableException.class);
+    }
+
+    @Test
+    void correlateMessageDelivered() {
+        server.expect(requestTo(BASE + "/runtime/process-instances?tenantId=office-1&businessKey=article-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"pi-1","businessKey":"article-1","tenantId":"office-1","ended":false}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE
+                        + "/runtime/executions?processInstanceId=pi-1&messageEventSubscriptionName=runsFinished&tenantId=office-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"ex-1"}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "/runtime/executions/ex-1"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(jsonPath("$.action").value("messageEventReceived"))
+                .andExpect(jsonPath("$.messageName").value("runsFinished"))
+                .andExpect(jsonPath("$.variables[0].name").value("outcome"))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+        assertThat(client.correlateMessage("office-1", "article-1", "runsFinished", Map.of("outcome", "ok")))
+                .isEqualTo(MessageCorrelationResult.DELIVERED);
+        server.verify();
+    }
+
+    @Test
+    void correlateMessageNoProcessInstance() {
+        server.expect(requestTo(BASE + "/runtime/process-instances?tenantId=office-1&businessKey=article-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[],"total":0}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.correlateMessage("office-1", "article-1", "runsFinished", Map.of()))
+                .isEqualTo(MessageCorrelationResult.NO_PROCESS_INSTANCE);
+        server.verify();
+    }
+
+    @Test
+    void correlateMessageNoWaitingExecution() {
+        server.expect(requestTo(BASE + "/runtime/process-instances?tenantId=office-1&businessKey=article-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"pi-1","businessKey":"article-1","tenantId":"office-1","ended":false}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE
+                        + "/runtime/executions?processInstanceId=pi-1&messageEventSubscriptionName=runsFinished&tenantId=office-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[],"total":0}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.correlateMessage("office-1", "article-1", "runsFinished", Map.of()))
+                .isEqualTo(MessageCorrelationResult.NO_WAITING_EXECUTION);
+        server.verify();
+    }
+
+    @Test
+    void correlateMessageTriggerNotFoundReturnsNoWaiting() {
+        server.expect(requestTo(BASE + "/runtime/process-instances?tenantId=office-1&businessKey=article-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"pi-1","businessKey":"article-1","tenantId":"office-1","ended":false}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE
+                        + "/runtime/executions?processInstanceId=pi-1&messageEventSubscriptionName=runsFinished&tenantId=office-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"ex-1"}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "/runtime/executions/ex-1"))
+                .andRespond(withResourceNotFound());
+
+        assertThat(client.correlateMessage("office-1", "article-1", "runsFinished", Map.of()))
+                .isEqualTo(MessageCorrelationResult.NO_WAITING_EXECUTION);
+        server.verify();
+    }
+
+    @Test
+    void correlateMessageTriggerConflictReturnsNoWaiting() {
+        server.expect(requestTo(BASE + "/runtime/process-instances?tenantId=office-1&businessKey=article-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"pi-1","businessKey":"article-1","tenantId":"office-1","ended":false}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE
+                        + "/runtime/executions?processInstanceId=pi-1&messageEventSubscriptionName=runsFinished&tenantId=office-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"ex-1"}],"total":1}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "/runtime/executions/ex-1"))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        assertThat(client.correlateMessage("office-1", "article-1", "runsFinished", Map.of()))
+                .isEqualTo(MessageCorrelationResult.NO_WAITING_EXECUTION);
+        server.verify();
+    }
+
+    @Test
+    void finishedActivitiesPaged() {
+        server.expect(requestTo(BASE + "/history/historic-activity-instances?processInstanceId=pi-1&finished=true&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"activityId":"a-1","activityType":"serviceTask","endTime":"2026-12-13T20:50:21.179Z"}],
+                        "total":2}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "/history/historic-activity-instances?processInstanceId=pi-1&finished=true&start=1&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"activityId":"endPublished","activityType":"endEvent",
+                        "endTime":"2026-12-13T20:51:00.000Z"}],"total":2}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.finishedActivities("pi-1"))
+                .extracting(EngineHistoricActivity::activityId)
+                .containsExactly("a-1", "endPublished");
+        server.verify();
+    }
+
+    @Test
+    void historicVariablesBuildsMap() {
+        server.expect(requestTo(BASE + "/history/historic-variable-instances?processInstanceId=pi-1&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"id":"hv-1","variable":{"name":"reviewDecision","type":"string","value":"publish"}},
+                        {"id":"hv-2","variable":{"name":"articleId","type":"string","value":"article-1"}}],"total":2}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.historicVariables("pi-1"))
+                .containsEntry("reviewDecision", "publish")
+                .containsEntry("articleId", "article-1");
+        server.verify();
+    }
+
+    @Test
+    void endEventActivityIdFindsEndPublishedOrRejected() {
+        server.expect(requestTo(BASE + "/history/historic-activity-instances?processInstanceId=pi-1&finished=true&start=0&size="
+                        + EngineClient.PAGE_SIZE))
+                .andRespond(withSuccess("""
+                        {"data":[{"activityId":"tReview","activityType":"userTask","endTime":"2026-12-13T20:50:21.179Z"},
+                        {"activityId":"endRejected","activityType":"endEvent","endTime":"2026-12-13T20:51:00.000Z"}],
+                        "total":2}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.endEventActivityId("pi-1")).contains("endRejected");
+        server.verify();
     }
 }
