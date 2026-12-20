@@ -36,6 +36,7 @@ public interface LlmStream extends AutoCloseable {   // Flux<String> внутр�
     Flux<String> tokens();
     Mono<LlmResult<String>> completion();
     void cancel();
+    boolean interrupted();   // только Java: ответ оборван cancel() — вызывающий помечает сохранённый текст как прерванный
 }
 
 public interface QuotaHook { QuotaDecision canSpend(UUID officeId, Purpose p, boolean ownKey); } // MVP: всегда ALLOW
