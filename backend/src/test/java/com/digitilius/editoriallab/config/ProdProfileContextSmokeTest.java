@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles({"prod", "test"})
 @TestPropertySource(properties = {
         "editorial.files.signing-secret=test-signing-secret-of-at-least-32-chars",
+        "digitilius.llm.encryption-password=test-llm-encryption-password-32chars-min",
         "spring.security.oauth2.authorizationserver.client.editorial-lab-spa.registration.redirect-uris=https://app.example.test/oauth2/callback",
         "spring.security.oauth2.authorizationserver.client.editorial-lab-spa.registration.post-logout-redirect-uris=https://app.example.test/"
 })

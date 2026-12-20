@@ -12,6 +12,7 @@
     <include file="/io/jmix/securitydata/liquibase/changelog.xml"/>
     <include file="/io/jmix/authserver/liquibase/changelog.xml"/>
     <include file="/com/digitilius/jmixsse/liquibase/changelog.xml"/>
+    <include file="/online/digitilius/llmconnection/liquibase/changelog.xml"/>
 
     <includeAll path="/com/digitilius/editoriallab/liquibase/changelog"/>
 

@@ -39,7 +39,8 @@ def githubPackagesUser = System.getenv('GITHUB_ACTOR') ?: findProperty('gpr.user
 def githubPackagesToken = System.getenv('GITHUB_TOKEN') ?: findProperty('gpr.key')
 if (!githubPackagesUser?.toString()?.trim() || !githubPackagesToken?.toString()?.trim()) {
     throw new GradleException(
-            'GitHub Packages credentials are required to resolve com.digitilius:jmix-sse-starter. ' +
+            'GitHub Packages credentials are required to resolve com.digitilius:jmix-sse-starter ' +
+                    'and online.digitilius:llm-connection-starter. ' +
                     'Set gpr.user and gpr.key in ~/.gradle/gradle.properties, ' +
                     'or export GITHUB_ACTOR and GITHUB_TOKEN (token needs read:packages).')
 }
@@ -57,6 +58,16 @@ repositories {
         }
         content {
             includeGroup 'com.digitilius'
+        }
+    }
+    maven {
+        url = 'https://maven.pkg.github.com/digitilius/digitilius-llm-connection'
+        credentials {
+            username = githubPackagesUser
+            password = githubPackagesToken
+        }
+        content {
+            includeGroup 'online.digitilius'
         }
     }
 }
@@ -78,6 +89,8 @@ dependencies {
     implementation 'io.jmix.datatools:jmix-datatools-flowui-starter'
 
     implementation 'com.digitilius:jmix-sse-starter:0.1.0'
+    implementation 'online.digitilius:llm-connection-starter:0.2.0'
+    implementation 'online.digitilius:llm-connection-flowui-starter:0.2.0'
 
     implementation 'com.github.kagkarlsson:db-scheduler-spring-boot-4-starter:17.0.0'
 
