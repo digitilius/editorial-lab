@@ -29,7 +29,7 @@ class LlmAttemptLogger {
             Duration attemptLatency,
             int attempt) {
         logAttempt(correlationId, officeId, purpose, promptCode, promptVersionNumber,
-                model, inputTokens, outputTokens, attemptLatency, attempt, "");
+                model, inputTokens, outputTokens, attemptLatency, attempt, "", false, false);
     }
 
     void logFailure(
@@ -45,7 +45,55 @@ class LlmAttemptLogger {
             int attempt,
             String errorCode) {
         logAttempt(correlationId, officeId, purpose, promptCode, promptVersionNumber,
-                model, inputTokens, outputTokens, attemptLatency, attempt, errorCode);
+                model, inputTokens, outputTokens, attemptLatency, attempt, errorCode, false, false);
+    }
+
+    void logStreamSuccess(
+            String correlationId,
+            UUID officeId,
+            Purpose purpose,
+            String promptCode,
+            int promptVersionNumber,
+            String model,
+            int inputTokens,
+            int outputTokens,
+            Duration attemptLatency,
+            int attempt,
+            boolean cancelled) {
+        logAttempt(correlationId, officeId, purpose, promptCode, promptVersionNumber,
+                model, inputTokens, outputTokens, attemptLatency, attempt, "", true, cancelled);
+    }
+
+    void logStreamCancelled(
+            String correlationId,
+            UUID officeId,
+            Purpose purpose,
+            String promptCode,
+            int promptVersionNumber,
+            String model,
+            int inputTokens,
+            int outputTokens,
+            Duration attemptLatency,
+            int attempt) {
+        logAttempt(correlationId, officeId, purpose, promptCode, promptVersionNumber,
+                model, inputTokens, outputTokens, attemptLatency, attempt, "cancelled", true, true);
+    }
+
+    void logStreamFailure(
+            String correlationId,
+            UUID officeId,
+            Purpose purpose,
+            String promptCode,
+            int promptVersionNumber,
+            String model,
+            int inputTokens,
+            int outputTokens,
+            Duration attemptLatency,
+            int attempt,
+            String errorCode,
+            boolean cancelled) {
+        logAttempt(correlationId, officeId, purpose, promptCode, promptVersionNumber,
+                model, inputTokens, outputTokens, attemptLatency, attempt, errorCode, true, cancelled);
     }
 
     private void logAttempt(
@@ -59,23 +107,44 @@ class LlmAttemptLogger {
             int outputTokens,
             Duration attemptLatency,
             int attempt,
-            String errorCode) {
+            String errorCode,
+            boolean stream,
+            boolean cancelled) {
         long latencyMs = attemptLatency == null ? 0L : attemptLatency.toMillis();
-        LOG.info(
-                "event=llmAttempt correlationId={} officeId={} purpose={} promptCode={} "
-                        + "promptVersionNumber={} model={} inputTokens={} outputTokens={} latencyMs={} "
-                        + "attempt={} errorCode={}",
-                safe(correlationId),
-                officeId,
-                purpose,
-                safe(promptCode),
-                promptVersionNumber,
-                safe(model),
-                inputTokens,
-                outputTokens,
-                latencyMs,
-                attempt,
-                safe(errorCode));
+        if (stream) {
+            LOG.info(
+                    "event=llmAttempt correlationId={} officeId={} purpose={} promptCode={} "
+                            + "promptVersionNumber={} model={} inputTokens={} outputTokens={} latencyMs={} "
+                            + "attempt={} errorCode={} stream=true cancelled={}",
+                    safe(correlationId),
+                    officeId,
+                    purpose,
+                    safe(promptCode),
+                    promptVersionNumber,
+                    safe(model),
+                    inputTokens,
+                    outputTokens,
+                    latencyMs,
+                    attempt,
+                    safe(errorCode),
+                    cancelled);
+        } else {
+            LOG.info(
+                    "event=llmAttempt correlationId={} officeId={} purpose={} promptCode={} "
+                            + "promptVersionNumber={} model={} inputTokens={} outputTokens={} latencyMs={} "
+                            + "attempt={} errorCode={}",
+                    safe(correlationId),
+                    officeId,
+                    purpose,
+                    safe(promptCode),
+                    promptVersionNumber,
+                    safe(model),
+                    inputTokens,
+                    outputTokens,
+                    latencyMs,
+                    attempt,
+                    safe(errorCode));
+        }
     }
 
     private static String safe(String value) {

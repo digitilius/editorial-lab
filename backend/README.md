@@ -5,7 +5,7 @@
 The Jmix 3 backend of Editorial Lab (Jmix 3.1.1, Spring Boot 4.1, Java 21, Gradle 9.8, base package `com.digitilius.editoriallab`).
 Step 1.1 skeleton: the Jmix admin UI, the Authorization Server add-on (placeholder client only), Russian translation, PostgreSQL through Liquibase and Spring Boot Actuator.
 
-Dependencies on GitHub Packages: `com.digitilius:jmix-sse-starter` and `online.digitilius:llm-connection-starter:0.2.0` (same `gpr.user`/`gpr.key` as the root [README](../README.md)).
+Dependencies on GitHub Packages: `com.digitilius:jmix-sse-starter` and `online.digitilius:llm-connection-starter:0.2.1` (same `gpr.user`/`gpr.key` as the root [README](../README.md)).
 
 ## Build and test
 

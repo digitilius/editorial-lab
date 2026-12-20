@@ -13,7 +13,9 @@ import com.digitilius.editoriallab.entity.Purpose;
 import online.digitilius.llmconnection.LlmConnectionException;
 import online.digitilius.llmconnection.entity.LlmConnectionPurpose;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
+import online.digitilius.llmconnection.runtime.LlmStreamChunk;
 import online.digitilius.llmconnection.runtime.LlmUsage;
+import reactor.core.publisher.Flux;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,25 +80,16 @@ class DefaultLlmGatewayTest {
     private ListAppender<ILoggingEvent> logAppender;
 
     private DefaultLlmGateway gateway;
+    private LlmStreamProperties streamProperties;
     private EditorialHarness harness;
 
     @BeforeEach
     void setUp() throws Exception {
         LlmRetryProperties retryProperties = new LlmRetryProperties();
+        streamProperties = new LlmStreamProperties();
+        streamProperties.setTimeout(Duration.ofMinutes(10));
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
-        gateway = new DefaultLlmGateway(
-                promptRegistry,
-                connectionResolver,
-                quotaHook,
-                new ModelSelector(),
-                modelInvoker,
-                new StructuredOutputPipeline(objectMapper),
-                new LlmErrorClassifier(),
-                retryProperties,
-                usageRecordWriter,
-                new LlmAttemptLogger(),
-                sleeper,
-                clock);
+        gateway = newGateway(clock, streamProperties);
         harness = new EditorialHarness();
         when(quotaHook.canSpend(any(), any(), anyBoolean())).thenReturn(QuotaDecision.ALLOW);
         when(connectionResolver.resolve(any(), any(), any())).thenReturn(harness.resolved());
@@ -277,10 +270,167 @@ class DefaultLlmGatewayTest {
     }
 
     @Test
-    void streamStillNotImplemented() {
+    void streamCompletesWithUsageOnLastChunk() throws Exception {
+        modelInvoker.thenStreamChunks(
+                new LlmStreamChunk("hel", null, null),
+                new LlmStreamChunk("lo", null, null),
+                new LlmStreamChunk("", new LlmUsage(3, 5, null), "gpt-stream"));
+        LlmStream stream = gateway.stream(harness.context(), harness.stringRequest("plain", Map.of()));
+        LlmResult<String> result = stream.completion().block(Duration.ofSeconds(2));
+        assertThat(result).isNotNull();
+        assertThat(result.value()).isEqualTo("hello");
+        assertThat(result.inputTokens()).isEqualTo(3);
+        assertThat(result.outputTokens()).isEqualTo(5);
+        assertThat(stream.interrupted()).isFalse();
+        assertThat(stream.tokens().collectList().block(Duration.ofSeconds(2))).containsExactly("hel", "lo");
+        verify(usageRecordWriter, times(1))
+                .write(any(), any(), any(), eq(1), any(), eq(true), isNull(), any(), eq(false), any(), any(), eq("hello"));
+        assertThat(modelInvoker.remaining()).isZero();
+    }
+
+    @Test
+    void streamLateTokenSubscriberGetsReplay() throws Exception {
+        modelInvoker.thenStreamChunks(
+                new LlmStreamChunk("a", null, null), new LlmStreamChunk("b", null, null));
+        LlmStream stream = gateway.stream(harness.context(), harness.stringRequest("plain", Map.of()));
+        assertThat(stream.completion().block(Duration.ofSeconds(2)).value()).isEqualTo("ab");
+        assertThat(stream.tokens().collectList().block(Duration.ofSeconds(2))).containsExactly("a", "b");
+    }
+
+    @Test
+    void streamWithoutUsageEstimatesTokens() throws Exception {
+        modelInvoker.thenStreamChunks(new LlmStreamChunk("12345678", null, null));
+        LlmStream stream = gateway.stream(harness.context(), harness.stringRequest("tmpl", Map.of()));
+        stream.completion().block(Duration.ofSeconds(2));
+        verify(usageRecordWriter, times(1))
+                .write(any(), any(), any(), eq(1), isNull(), eq(true), isNull(), any(), eq(true), any(), any(), eq("12345678"));
+    }
+
+    @Test
+    void streamCancelAfterPartialText() throws Exception {
+        modelInvoker.thenStream(Flux.concat(
+                Flux.just(new LlmStreamChunk("part", null, null)), Flux.never()));
+        LlmStream stream = gateway.stream(harness.context(), harness.stringRequest("plain", Map.of()));
+        assertThat(stream.tokens().next().block(Duration.ofSeconds(2))).isEqualTo("part");
+        stream.cancel();
+        stream.cancel();
+        LlmResult<String> result = stream.completion().block(Duration.ofSeconds(2));
+        assertThat(result.value()).isEqualTo("part");
+        assertThat(stream.interrupted()).isTrue();
+        verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), isNull(), eq(true), isNull(), any(),
+                eq(true), any(), any(), eq("part"));
+        assertThat(modelInvoker.streamSubscriptionDisposed()).isTrue();
+    }
+
+    @Test
+    void streamMidStreamTransientFailsWithPartialAccounting() throws Exception {
+        modelInvoker.thenStream(Flux.concat(
+                Flux.just(new LlmStreamChunk("x", null, null)),
+                Flux.error(transientHttp(503, "down"))));
+        LlmStream stream = gateway.stream(harness.context(), harness.stringRequest("plain", Map.of()));
+        assertThatThrownBy(() -> stream.completion().block(Duration.ofSeconds(2)))
+                .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(TransientLlmException.class))
+                .satisfies(ex -> assertThat(((TransientLlmException) reactor.core.Exceptions.unwrap(ex)).getCode())
+                        .isEqualTo("transientFailure"));
+        assertThatThrownBy(() -> stream.tokens().collectList().block(Duration.ofSeconds(2)))
+                .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(TransientLlmException.class));
+        verify(usageRecordWriter, times(1))
+                .write(any(), any(), any(), eq(1), isNull(), eq(true), eq("transientFailure"), any(), eq(true), any(),
+                        any(), eq("x"));
+    }
+
+    @Test
+    void streamByok401AtStart() throws Exception {
+        modelInvoker.thenStreamFail(new LlmConnectionException(
+                "chatFailed", "x", response(401, "nope", new HttpHeaders())));
+        when(connectionResolver.resolve(any(), any(), any())).thenReturn(harness.resolvedOwnKey());
+        assertThatThrownBy(() -> gateway.stream(harness.context(), harness.stringRequest("t", Map.of()))
+                        .completion()
+                        .block(Duration.ofSeconds(2)))
+                .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(ByokKeyFailedException.class));
+        verify(usageRecordWriter, times(1))
+                .write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(), eq(false), any(), any(), isNull());
+        assertThat(modelInvoker.remaining()).isZero();
+    }
+
+    @Test
+    void streamWriterFailureStillCompletes() throws Exception {
+        doThrow(new RuntimeException("db down"))
+                .when(usageRecordWriter)
+                .write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(),
+                        any());
+        modelInvoker.thenStreamChunks(new LlmStreamChunk("ok", null, null));
+        LlmResult<String> result = gateway.stream(harness.context(), harness.stringRequest("plain", Map.of()))
+                .completion()
+                .block(Duration.ofSeconds(2));
+        assertThat(result.value()).isEqualTo("ok");
+    }
+
+    @Test
+    void streamTimeoutIsTransientFailure() throws Exception {
+        LlmStreamProperties shortTimeout = new LlmStreamProperties();
+        shortTimeout.setTimeout(Duration.ofMillis(30));
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        DefaultLlmGateway shortGateway = newGateway(clock, shortTimeout);
+        modelInvoker.thenStream(Flux.never());
+        LlmStream stream = shortGateway.stream(harness.context(), harness.stringRequest("plain", Map.of()));
+        assertThatThrownBy(() -> stream.completion().block(Duration.ofSeconds(2)))
+                .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(TransientLlmException.class))
+                .satisfies(ex -> assertThat(((TransientLlmException) reactor.core.Exceptions.unwrap(ex)).getCode())
+                        .isEqualTo(DefaultLlmStream.STREAM_TIMEOUT));
+    }
+
+    @Test
+    void streamQuotaDenySkipsInvoker() {
+        when(quotaHook.canSpend(any(), any(), anyBoolean())).thenReturn(QuotaDecision.DENY);
         assertThatThrownBy(() -> gateway.stream(harness.context(), harness.stringRequest("t", Map.of())))
                 .isInstanceOf(LlmException.class)
-                .satisfies(ex -> assertThat(((LlmException) ex).getCode()).isEqualTo(DefaultLlmGateway.NOT_IMPLEMENTED));
+                .satisfies(ex -> assertThat(((LlmException) ex).getCode()).isEqualTo(DefaultLlmGateway.QUOTA_DENIED));
+        verify(usageRecordWriter, never()).write(any(), any(), any(), anyInt(), any(), anyBoolean(), any(), any(),
+                anyBoolean(), any(), any(), any());
+        assertThat(modelInvoker.remaining()).isZero();
+    }
+
+    @Test
+    void streamUnsupportedOutputTypeFailsPreflight() {
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        LlmRequest<String> bad = (LlmRequest) new LlmRequest<>(
+                "check.test", Map.of(), List.of(), Map.class, new JsonSchema(OBJECT_SCHEMA), null, null);
+        assertThatThrownBy(() -> gateway.stream(harness.context(), bad))
+                .isInstanceOf(LlmException.class)
+                .satisfies(ex -> assertThat(((LlmException) ex).getCode())
+                        .isEqualTo(DefaultLlmGateway.STREAM_OUTPUT_UNSUPPORTED));
+        assertThat(modelInvoker.remaining()).isZero();
+    }
+
+    @Test
+    void streamLogsDoNotContainPromptSecrets() throws Exception {
+        String secret = "STREAM_SECRET_XYZ";
+        modelInvoker.thenStreamChunks(new LlmStreamChunk("out", null, null));
+        gateway.stream(harness.context(), harness.stringRequest("Val={{v}}", Map.of("v", secret)))
+                .completion()
+                .block(Duration.ofSeconds(2));
+        String joined = logAppender.list.stream().map(ILoggingEvent::getFormattedMessage).reduce("", String::concat);
+        assertThat(joined).doesNotContain(secret);
+        assertThat(joined).contains("stream=true");
+    }
+
+    private DefaultLlmGateway newGateway(Clock clock, LlmStreamProperties streamProps) {
+        LlmRetryProperties retryProperties = new LlmRetryProperties();
+        return new DefaultLlmGateway(
+                promptRegistry,
+                connectionResolver,
+                quotaHook,
+                new ModelSelector(),
+                modelInvoker,
+                new StructuredOutputPipeline(objectMapper),
+                new LlmErrorClassifier(),
+                retryProperties,
+                usageRecordWriter,
+                new LlmAttemptLogger(),
+                sleeper,
+                clock,
+                streamProps);
     }
 
     private static RestClientResponseException transientHttp(int status, String body) {
