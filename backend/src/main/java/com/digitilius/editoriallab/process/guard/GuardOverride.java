@@ -19,9 +19,13 @@ public final class GuardOverride {
                 && !result.blockers().isEmpty();
     }
 
-    public static void validateOverrideReason(@Nullable String reason) {
+    public static void validateNonBlankReason(@Nullable String reason, String message) {
         if (reason == null || reason.isBlank()) {
-            throw new OverrideReasonRequiredException("Override reason is required");
+            throw new OverrideReasonRequiredException(message);
         }
+    }
+
+    public static void validateOverrideReason(@Nullable String reason) {
+        validateNonBlankReason(reason, "Override reason is required");
     }
 }

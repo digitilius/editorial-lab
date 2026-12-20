@@ -43,7 +43,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * The action panel of an article and step-1.7/5.7 actions on article-cycle v2.
+ * The action panel of an article and step-1.7/5.7/5.8 actions on article-cycle v2.
  *
  * <p>An editor takes pool tasks implicitly with the first action (claim); when another editor already
  * holds it, the action is refused with {@link ProcessActionException.Reason#TAKEN}. Guarded transitions
@@ -57,6 +57,7 @@ public class ArticleActionService {
     public static final String RETURN = "return";
     public static final String READY = "ready";
     public static final String PUBLISH = "publish";
+    public static final String REJECT = "reject";
 
     private static final Logger log = LoggerFactory.getLogger(ArticleActionService.class);
 
@@ -214,6 +215,20 @@ public class ArticleActionService {
                 complete(task, Map.of());
                 publishArticle(article, caller);
             }
+            case REJECT -> {
+                membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
+                GuardOverride.validateNonBlankReason(reason, "Reject reason is required");
+                if (ArticleCycleProcess.TASK_DRAFT.equals(task.taskDefinitionKey())) {
+                    correlateRejectFromDraft(officeId, articleId);
+                } else if (ArticleCycleProcess.TASK_REVIEW.equals(task.taskDefinitionKey())) {
+                    claimIfFree(task, callerId);
+                    complete(task, Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "reject"));
+                } else {
+                    throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                            "Action " + action + " is not available in the current step");
+                }
+                recordRejection(article, caller, stateBefore, reason);
+            }
             default -> throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
                     "Action " + action + " is not available in this process");
         }
@@ -304,6 +319,29 @@ public class ArticleActionService {
         fresh.setPublishedAt(timeSource.now().toOffsetDateTime());
         Article saved = dataManager.save(fresh);
         eventLog.append(EventType.PUBLISHED, saved.getOffice(), saved, actor, null, null, null);
+    }
+
+    private void recordRejection(Article article, Membership actor, ArticleState from, String reason) {
+        Article fresh = loadArticle(article.getId());
+        fresh.setRejectReason(reason);
+        fresh.setRejectedBy(actor);
+        Article saved = dataManager.save(fresh);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("reason", reason);
+        payload.put("from", from == null ? null : from.getId());
+        eventLog.append(EventType.REJECTED, saved.getOffice(), saved, actor, null, null, payload);
+    }
+
+    private void correlateRejectFromDraft(UUID officeId, UUID articleId) {
+        MessageCorrelationResult result = engine(() -> engineClient.correlateMessage(
+                officeId.toString(),
+                articleId.toString(),
+                ArticleCycleProcess.MESSAGE_REJECT_REQUESTED,
+                Map.of()));
+        if (result != MessageCorrelationResult.DELIVERED) {
+            throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                    "Reject is not available for this article in the process engine");
+        }
     }
 
     private GuardResult guardForOpenTask(@Nullable WorkAction open, UUID articleId) {
@@ -428,6 +466,7 @@ public class ArticleActionService {
         boolean free = holder == null || holder.equals(caller.getId());
         if (article.getState() == ArticleState.DRAFT && open.getActionType() == WorkActionType.SELF_CHECK) {
             buttons.add(new Button(SUBMIT, "Сдать редактору", Objects.equals(holder, caller.getId()), false, false));
+            buttons.add(new Button(REJECT, "Отклонить", editor, true, false));
         } else if (article.getState() == ArticleState.REVIEW && open.getActionType() == WorkActionType.REVIEW) {
             buttons.add(new Button(
                     CLOSE_MEANING,
@@ -436,6 +475,7 @@ public class ArticleActionService {
                     false,
                     GuardOverride.canOverride(GuardedTransition.CLOSE_MEANING, caller.getRole(), guard)));
             buttons.add(new Button(RETURN, "Вернуть автору", editor && free, false, false));
+            buttons.add(new Button(REJECT, "Отклонить", editor && free, true, false));
         } else if (article.getState() == ArticleState.MEANING_CLOSED
                 && open.getActionType() == WorkActionType.CLOSE_MEANING) {
             buttons.add(new Button(
