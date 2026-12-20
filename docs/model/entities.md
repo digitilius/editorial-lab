@@ -208,7 +208,7 @@ user, article, kind, text, read.
 
 ### Событие (Event) [MVP]
 Пользовательский лог (не Entity Log Jmix). office, article (опц.), actor (→ Членство или машина), at, type, summary (короткий текст), targetType + targetId (версия, прогон, находка, экспорт), payload (jsonb). Пишут сервисы ядра и обработчик вебхуков движка, выполняющие действие. Только добавление, не меняется.
-Типы: article.created, article.changed, action.created, chat.message, chat.delta, version.committed, article.handed_over, run.started, run.finished, run.failed, finding.decided, state.changed, exported, published, rejected, dictionary.changed, settings.changed.
+Типы: article.created, article.changed, action.created, chat.message, chat.delta, version.committed, article.handed_over, run.started, run.finished, run.failed, finding.decided, state.changed, exported, published, rejected, dictionary.changed, settings.changed, byok.key.failed.
 `article.changed`, `action.created`, `chat.delta` (фрагмент потокового ответа агента, в лог не пишется) — сигналы обновления для SSE (`../architecture/api.md`); в ленту можно не выводить.
 Видимость: как у материала; события редакции без материала (справочники, настройки) — всем членам редакции.
 

@@ -85,6 +85,28 @@ class DomainEventSsePublisherTest {
     }
 
     @Test
+    void publishByokKeyFailedPublishesOfficeTopicAndPayload() {
+        UUID officeId = UUID.randomUUID();
+        UUID modelConnectionId = UUID.randomUUID();
+        EditorialOffice office = mock(EditorialOffice.class);
+        when(office.getId()).thenReturn(officeId);
+
+        publisher.publishByokKeyFailed(office, modelConnectionId);
+
+        ArgumentCaptor<SseEventRequest> captor = ArgumentCaptor.forClass(SseEventRequest.class);
+        verify(sseEventPublisher).publish(captor.capture());
+        SseEventRequest request = captor.getValue();
+        assertThat(request.getType()).isEqualTo(EventType.BYOK_KEY_FAILED.getId());
+        assertThat(request.getTopic()).isEqualTo("office:" + officeId);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> payload = (Map<String, Object>) request.getPayload();
+        assertThat(payload)
+                .containsEntry("type", EventType.BYOK_KEY_FAILED.getId())
+                .containsEntry("officeId", officeId.toString())
+                .containsEntry("modelConnectionId", modelConnectionId.toString());
+    }
+
+    @Test
     void publishRunFinishedWithoutResolvableOfficeDoesNotPublish() {
         UUID articleId = UUID.randomUUID();
         Article article = mock(Article.class);

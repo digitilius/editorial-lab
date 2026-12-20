@@ -1756,6 +1756,7 @@ components:
       - rejected
       - dictionary.changed
       - settings.changed
+      - byok.key.failed
     Problem:
       type: object
       properties:

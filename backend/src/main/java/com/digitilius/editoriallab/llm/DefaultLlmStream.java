@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.llm;
 
 import com.digitilius.editoriallab.entity.PromptVersion;
+import com.digitilius.editoriallab.service.ByokKeyFailedNotifier;
 import online.digitilius.llmconnection.runtime.LlmStreamChunk;
 import online.digitilius.llmconnection.runtime.LlmUsage;
 import org.slf4j.Logger;
@@ -44,6 +45,7 @@ final class DefaultLlmStream implements LlmStream {
     private final UsageRecordWriter usageRecordWriter;
     private final LlmErrorClassifier errorClassifier;
     private final LlmAttemptLogger attemptLogger;
+    private final ByokKeyFailedNotifier byokKeyFailedNotifier;
     private final Clock clock;
     private final Duration streamTimeout;
     private final Instant streamStart;
@@ -69,6 +71,7 @@ final class DefaultLlmStream implements LlmStream {
             UsageRecordWriter usageRecordWriter,
             LlmErrorClassifier errorClassifier,
             LlmAttemptLogger attemptLogger,
+            ByokKeyFailedNotifier byokKeyFailedNotifier,
             Clock clock,
             Duration streamTimeout) {
         this.prepared = prepared;
@@ -76,6 +79,7 @@ final class DefaultLlmStream implements LlmStream {
         this.usageRecordWriter = usageRecordWriter;
         this.errorClassifier = errorClassifier;
         this.attemptLogger = attemptLogger;
+        this.byokKeyFailedNotifier = byokKeyFailedNotifier;
         this.clock = clock;
         this.streamTimeout = streamTimeout;
         this.streamStart = clock.instant();
@@ -305,6 +309,9 @@ final class DefaultLlmStream implements LlmStream {
                     false);
         }
 
+        if (!timeout && outcome.kind() == LlmErrorClassifier.OutcomeKind.BYOK_AUTH) {
+            byokKeyFailedNotifier.onByokAuthFailure(prepared.ctx().officeId(), prepared.resolved());
+        }
         LlmException mapped = timeout
                 ? new TransientLlmException(STREAM_TIMEOUT, "Stream exceeded time limit", failure)
                 : LlmGatewaySupport.mapStreamOutcome(outcome, failure);

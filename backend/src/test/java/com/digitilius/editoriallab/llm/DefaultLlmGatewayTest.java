@@ -7,6 +7,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.digitilius.editoriallab.entity.ModelConnection;
+import com.digitilius.editoriallab.service.ByokKeyFailedNotifier;
 import com.digitilius.editoriallab.entity.Prompt;
 import com.digitilius.editoriallab.entity.PromptVersion;
 import com.digitilius.editoriallab.entity.Purpose;
@@ -73,6 +74,9 @@ class DefaultLlmGatewayTest {
 
     @Mock
     UsageRecordWriter usageRecordWriter;
+
+    @Mock
+    ByokKeyFailedNotifier byokKeyFailedNotifier;
 
     private final RecordingSleeper sleeper = new RecordingSleeper();
     private final ScriptedModelInvoker modelInvoker = new ScriptedModelInvoker();
@@ -193,6 +197,7 @@ class DefaultLlmGatewayTest {
         when(connectionResolver.resolve(any(), any(), any())).thenReturn(harness.resolvedOwnKey());
         assertThatThrownBy(() -> gateway.call(harness.context(), harness.stringRequest("t", Map.of())))
                 .isInstanceOf(ByokKeyFailedException.class);
+        verify(byokKeyFailedNotifier).onByokAuthFailure(eq(harness.officeId), any());
         verify(usageRecordWriter, times(1)).write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(),
                 eq(false), any(), any(), isNull(), any());
         assertThat(modelInvoker.remaining()).isZero();
@@ -205,6 +210,7 @@ class DefaultLlmGatewayTest {
                 .isInstanceOf(LlmException.class)
                 .satisfies(ex -> assertThat(((LlmException) ex).getCode())
                         .isEqualTo(LlmErrorClassifier.PLATFORM_KEY_FAILED));
+        verify(byokKeyFailedNotifier, never()).onByokAuthFailure(any(), any());
     }
 
     @Test
@@ -348,6 +354,7 @@ class DefaultLlmGatewayTest {
                         .completion()
                         .block(Duration.ofSeconds(2)))
                 .satisfies(ex -> assertThat(reactor.core.Exceptions.unwrap(ex)).isInstanceOf(ByokKeyFailedException.class));
+        verify(byokKeyFailedNotifier).onByokAuthFailure(eq(harness.officeId), any());
         verify(usageRecordWriter, times(1))
                 .write(any(), any(), any(), eq(1), isNull(), eq(false), any(), any(), eq(false), any(), any(), isNull(), any());
         assertThat(modelInvoker.remaining()).isZero();
@@ -430,7 +437,8 @@ class DefaultLlmGatewayTest {
                 new LlmAttemptLogger(),
                 sleeper,
                 clock,
-                streamProps);
+                streamProps,
+                byokKeyFailedNotifier);
     }
 
     private static RestClientResponseException transientHttp(int status, String body) {
