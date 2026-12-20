@@ -10,6 +10,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.WaveCompletionService;
 import com.digitilius.editoriallab.service.ArticleHasNoCommittedVersionException;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.CheckRunService;
@@ -28,14 +29,17 @@ class ChecksEnqueueHandler implements ExternalJobHandler {
     private final DataManager dataManager;
     private final CheckWaveConfiguration waveConfiguration;
     private final CheckRunService checkRunService;
+    private final WaveCompletionService waveCompletionService;
 
     ChecksEnqueueHandler(
             DataManager dataManager,
             CheckWaveConfiguration waveConfiguration,
-            CheckRunService checkRunService) {
+            CheckRunService checkRunService,
+            WaveCompletionService waveCompletionService) {
         this.dataManager = dataManager;
         this.waveConfiguration = waveConfiguration;
         this.checkRunService = checkRunService;
+        this.waveCompletionService = waveCompletionService;
     }
 
     @Override
@@ -94,6 +98,20 @@ class ChecksEnqueueHandler implements ExternalJobHandler {
 
         checkRunService.enqueue(articleId, toCreate, null, false, null, wave);
         return ExternalJobResult.EMPTY;
+    }
+
+    @Override
+    public void afterComplete(ExternalJobContext context) {
+        String elementId = context.elementId();
+        int wave;
+        if (ArticleCycleProcess.ELEMENT_ST_WAVE1.equals(elementId)) {
+            wave = 1;
+        } else if (ArticleCycleProcess.ELEMENT_ST_WAVE2.equals(elementId)) {
+            wave = 2;
+        } else {
+            return;
+        }
+        waveCompletionService.notifyIfFinished(context.articleId(), wave);
     }
 
     private static int waveFromElementId(String elementId) throws ExternalJobPermanentFailureException {

@@ -9,6 +9,7 @@ import com.digitilius.editoriallab.entity.CheckRunStatus;
 import com.digitilius.editoriallab.checks.registry.CheckBlockRegistry;
 import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.EventType;
+import com.digitilius.editoriallab.process.WaveCompletionService;
 import com.digitilius.editoriallab.service.EventLog;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
@@ -39,16 +40,19 @@ public class CheckRunLifecycle {
     private final CheckRunReportService reportService;
     private final FindingWriter findingWriter;
     private final TimeSource timeSource;
+    private final WaveCompletionService waveCompletionService;
 
     public CheckRunLifecycle(
             DataManager dataManager,
             CheckRunReportService reportService,
             FindingWriter findingWriter,
-            TimeSource timeSource) {
+            TimeSource timeSource,
+            WaveCompletionService waveCompletionService) {
         this.dataManager = dataManager;
         this.reportService = reportService;
         this.findingWriter = findingWriter;
         this.timeSource = timeSource;
+        this.waveCompletionService = waveCompletionService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -144,6 +148,11 @@ public class CheckRunLifecycle {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markRunFailedQuota(UUID runId, String message, EventLog eventLog) {
+        markRunFailed(runId, message, eventLog);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void markRunFailed(UUID runId, String message, EventLog eventLog) {
         CheckRun run = lockCheckRun(runId);
         if (run == null) {
             return;
@@ -159,6 +168,7 @@ public class CheckRunLifecycle {
         run.setFinishedAt(now);
         dataManager.save(run);
         emitRunFailed(run, message, eventLog);
+        onRunTerminal(run);
     }
 
     private void applyFinalizeIfReady(CheckRun run, List<String> expectedBlockIds, EventLog eventLog) {
@@ -181,6 +191,15 @@ public class CheckRunLifecycle {
             run.setError(error);
             emitRunFailed(run, error, eventLog);
         }
+        onRunTerminal(run);
+    }
+
+    private void onRunTerminal(CheckRun run) {
+        Integer wave = run.getWave();
+        if (wave == null) {
+            return;
+        }
+        waveCompletionService.scheduleNotifyIfFinishedAfterCommit(run.getArticle().getId(), wave);
     }
 
     private CheckRun lockCheckRun(UUID runId) {

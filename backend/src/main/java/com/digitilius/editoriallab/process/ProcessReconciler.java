@@ -47,6 +47,7 @@ public class ProcessReconciler {
     private final EngineClient engineClient;
     private final ArticleProcessStarter articleProcessStarter;
     private final TaskProjection taskProjection;
+    private final WaveCompletionService waveCompletionService;
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
     private final AtomicBoolean running = new AtomicBoolean();
@@ -55,12 +56,14 @@ public class ProcessReconciler {
                              EngineClient engineClient,
                              ArticleProcessStarter articleProcessStarter,
                              TaskProjection taskProjection,
+                             WaveCompletionService waveCompletionService,
                              DataManager dataManager,
                              SystemAuthenticator systemAuthenticator) {
         this.properties = properties;
         this.engineClient = engineClient;
         this.articleProcessStarter = articleProcessStarter;
         this.taskProjection = taskProjection;
+        this.waveCompletionService = waveCompletionService;
         this.dataManager = dataManager;
         this.systemAuthenticator = systemAuthenticator;
     }
@@ -163,6 +166,9 @@ public class ProcessReconciler {
             Map<String, String> coreView = openByArticle.getOrDefault(article.getId(), Map.of());
             if (engineView.isEmpty() || !Objects.equals(engineView, coreView)) {
                 taskProjection.reconcileArticle(article.getId());
+            }
+            if (engineView.isEmpty() && article.getState() == ArticleState.DRAFT) {
+                waveCompletionService.notifyIfFinished(article.getId(), 1);
             }
         }
     }

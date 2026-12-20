@@ -73,6 +73,8 @@
 
 **External worker topics:** `checks.enqueue` (`stWave1`, `stWave2`), `checks.expire` (`stExpire1`). **Messages:** `runsFinished` (волна 1), `rejectRequested` (только граница на черновике).
 
+**Завершение волны 1 (ядро, трек 5.5):** после успешного `complete` внешней задачи `checks.enqueue` для `stWave1` ядро вызывает `notifyIfFinished` и при готовности всех прогонов волны 1 (включая пустую волну) коррелирует message `runsFinished`. Каждый терминальный прогон волны (`DONE`/`FAILED`/`OUTDATED`) планирует ту же проверку после коммита транзакции финализации. Таймер `waveTimeout` ведёт в `stExpire1` (`checks.expire`): воркер помечает оставшиеся `QUEUED`/`RUNNING` прогоны волны 1 как `FAILED` (процесс идёт в `tReview` без `runsFinished`). Страховка — минутный `ProcessReconciler`: для материала в `DRAFT` без активных user task в движке повторяется `notifyIfFinished(1)` (без лишней корреляции, пока прогоны не завершены).
+
 ## Первый срез: тонкий BPMN (2026-12-08)
 Файл `../process/first-slice.bpmn` (+ PNG, SVG), ключ `mvpArticleCycle`, версия 1 (номер присваивает Flowable при деплое) — **исторический**, ядро его не деплоит. Исполняемый полный цикл — `../process/article-cycle.bpmn` (та же ключевая пара; версия 2 в проде с **5.3**).
 - Старт при создании материала; переменные: `articleId` (он же business key), `authorId`, `officeId` (он же `tenantId`); `reviewDecision` (`closeMeaning` / `return`) ядро передаёт при complete задачи редактора.
