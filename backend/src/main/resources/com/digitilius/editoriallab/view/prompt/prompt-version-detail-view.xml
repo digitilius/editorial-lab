@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PromptVersionDetailView.title"
+      focusComponent="textField">
+    <data>
+        <instance id="versionDc"
+                  class="com.digitilius.editoriallab.entity.PromptVersion">
+            <fetchPlan extends="_base">
+                <property name="prompt" fetchPlan="_base"/>
+                <property name="author" fetchPlan="_base"/>
+                <property name="reviewer" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="versionDl"/>
+        </instance>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+        <action id="sendToReviewAction" text="msg://sendToReviewAction.text"/>
+        <action id="approveAction" text="msg://approveAction.text"/>
+        <action id="rejectAction" text="msg://rejectAction.text"/>
+        <action id="retireAction" text="msg://retireAction.text"/>
+    </actions>
+    <layout>
+        <formLayout id="versionForm" dataContainer="versionDc">
+            <textField id="promptField" property="prompt" readOnly="true"/>
+            <textField id="numberField" property="number" readOnly="true"/>
+            <comboBox id="statusField" property="status" readOnly="true"/>
+            <textArea id="textField" property="text" height="24em"/>
+            <textField id="modelField" property="model"/>
+            <textArea id="paramsField" property="params" height="6em"/>
+            <textField id="authorField" property="author" readOnly="true"/>
+            <textField id="reviewerField" property="reviewer" readOnly="true"/>
+            <textArea id="reviewCommentField" property="reviewComment" readOnly="true" height="4em"/>
+            <dateTimePicker id="reviewedAtField" property="reviewedAt" readOnly="true"/>
+            <dateTimePicker id="approvedAtField" property="approvedAt" readOnly="true"/>
+            <dateTimePicker id="retiredAtField" property="retiredAt" readOnly="true"/>
+        </formLayout>
+        <hbox id="workflowActions">
+            <button id="sendToReviewButton" action="sendToReviewAction"/>
+            <button id="approveButton" action="approveAction"/>
+            <button id="rejectButton" action="rejectAction"/>
+            <button id="retireButton" action="retireAction"/>
+        </hbox>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

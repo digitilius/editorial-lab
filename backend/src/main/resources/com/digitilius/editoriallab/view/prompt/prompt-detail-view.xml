@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PromptDetailView.title"
+      focusComponent="promptForm">
+    <data>
+        <instance id="promptDc"
+                  class="com.digitilius.editoriallab.entity.Prompt">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="promptDl"/>
+        </instance>
+        <collection id="versionsDc"
+                    class="com.digitilius.editoriallab.entity.PromptVersion">
+            <fetchPlan extends="_base">
+                <property name="author" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="versionsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select pv from editlab_PromptVersion pv
+                        where pv.prompt = :container_promptDc
+                        order by pv.number desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+        <action id="createDraftAction" text="msg://createDraftAction.text"/>
+    </actions>
+    <layout>
+        <formLayout id="promptForm" dataContainer="promptDc">
+            <textField id="codeField" property="code"/>
+            <comboBox id="purposeField" property="purpose"/>
+            <entityComboBox id="officeField" property="office">
+                <itemsQuery class="com.digitilius.editoriallab.entity.EditorialOffice"
+                            searchStringFormat="(?i)%${inputString}%"
+                            escapeValueForLike="true">
+                    <query>
+                        <![CDATA[
+                            select o from editlab_EditorialOffice o
+                            where lower(o.name) like lower(:searchString)
+                            order by o.name
+                        ]]>
+                    </query>
+                </itemsQuery>
+            </entityComboBox>
+            <comboBox id="checkTypeField" property="checkType"/>
+            <textArea id="descriptionField" property="description" height="6em"/>
+        </formLayout>
+        <hbox id="versionsButtonsPanel" classNames="buttons-panel">
+            <button id="createDraftButton" action="createDraftAction"/>
+            <button id="openVersionButton" action="versionsDataGrid.openAction"/>
+        </hbox>
+        <dataGrid id="versionsDataGrid"
+                  width="100%"
+                  minHeight="16em"
+                  dataContainer="versionsDc">
+            <actions>
+                <action id="openAction" type="list_edit">
+                    <properties>
+                        <property name="viewId" value="editlab_PromptVersion.detail"/>
+                    </properties>
+                </action>
+            </actions>
+            <columns>
+                <column property="number"/>
+                <column property="status"/>
+                <column property="model"/>
+                <column property="author"/>
+                <column property="approvedAt"/>
+            </columns>
+        </dataGrid>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

@@ -9,6 +9,7 @@ import com.digitilius.editoriallab.entity.PromptPurpose;
 import com.digitilius.editoriallab.entity.PromptStatus;
 import com.digitilius.editoriallab.entity.PromptVersion;
 import com.digitilius.editoriallab.entity.User;
+import com.digitilius.editoriallab.service.PromptVersionService;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
@@ -44,6 +45,9 @@ class PromptRegistryTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    PromptVersionService promptVersionService;
 
     EditorialOffice office;
     Prompt officePrompt;
@@ -102,6 +106,46 @@ class PromptRegistryTest {
     void missingPromptThrows() {
         office = saveOffice();
         assertThatThrownBy(() -> promptRegistry.approved("missing.code", office.getId()))
+                .isInstanceOf(PromptNotApprovedException.class);
+    }
+
+    @Test
+    void registryReturnsLatestApprovedAfterWorkflow() throws PromptNotApprovedException {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        officePrompt = createPrompt("check.workflow_registry", office, PromptPurpose.CHECK);
+
+        PromptVersion v1 = dataManager.create(PromptVersion.class);
+        v1.setPrompt(officePrompt);
+        v1.setNumber(1);
+        v1.setText("version one");
+        v1.setStatus(PromptStatus.APPROVED);
+        v1.setAuthor(admin);
+        dataManager.save(v1);
+
+        PromptVersion draft = promptVersionService.createDraft(officePrompt.getId(), null);
+        promptVersionService.updateDraft(draft.getId(), "version two", null, null);
+        promptVersionService.sendToReview(draft.getId());
+        promptVersionService.approve(draft.getId());
+
+        PromptVersion loaded = promptRegistry.approved("check.workflow_registry", office.getId());
+        assertThat(loaded.getId()).isEqualTo(draft.getId());
+        assertThat(loaded.getText()).isEqualTo("version two");
+
+        PromptVersion reloadedV1 = dataManager.load(PromptVersion.class).id(v1.getId()).one();
+        assertThat(reloadedV1.getStatus()).isEqualTo(PromptStatus.RETIRED);
+    }
+
+    @Test
+    void retireOnlyApprovedPromptThrowsFromRegistry() {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = saveOffice();
+        officePrompt = createPrompt("check.retire_only", office, PromptPurpose.CHECK);
+
+        PromptVersion approved = approvedVersion(officePrompt, 1, "only", admin);
+        promptVersionService.retire(approved.getId());
+
+        assertThatThrownBy(() -> promptRegistry.approved("check.retire_only", office.getId()))
                 .isInstanceOf(PromptNotApprovedException.class);
     }
 

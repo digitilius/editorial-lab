@@ -33,7 +33,10 @@ class AdminScreensAccessTest {
             "editlab_EditorialOffice.detail",
             "editlab_Membership.list",
             "editlab_Membership.detail",
-            "editlab_UserMembershipInvite.detail"
+            "editlab_UserMembershipInvite.detail",
+            "editlab_Prompt.list",
+            "editlab_Prompt.detail",
+            "editlab_PromptVersion.detail"
     );
 
     @Autowired
@@ -67,14 +70,28 @@ class AdminScreensAccessTest {
         User member = createUser("ui-member");
         assignRole(member, MemberRole.CODE, RoleAssignmentRoleType.RESOURCE);
 
-        for (String viewId : ADMIN_VIEW_IDS) {
+        assertCannotOpenScreens(member, ADMIN_VIEW_IDS, "member");
+    }
+
+    @Test
+    void editorWithoutAdminRoleCannotOpenAdminScreens() {
+        User editor = createUser("ui-editor");
+        assignRole(editor, MemberRole.CODE, RoleAssignmentRoleType.RESOURCE);
+        assignRole(editor, EditorRole.CODE, RoleAssignmentRoleType.RESOURCE);
+        assignRole(editor, UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE);
+
+        assertCannotOpenScreens(editor, ADMIN_VIEW_IDS, "editor");
+    }
+
+    private void assertCannotOpenScreens(User user, List<String> viewIds, String roleLabel) {
+        for (String viewId : viewIds) {
             UiShowViewContext context = new UiShowViewContext(viewId);
-            systemAuthenticator.withUser(member.getUsername(), () -> {
+            systemAuthenticator.withUser(user.getUsername(), () -> {
                 accessManager.applyRegisteredConstraints(context);
                 return null;
             });
             assertThat(context.isPermitted())
-                    .as("member should not access view %s", viewId)
+                    .as("%s should not access view %s", roleLabel, viewId)
                     .isFalse();
         }
     }
