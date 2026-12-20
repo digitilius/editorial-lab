@@ -49,6 +49,18 @@ EDITORIAL_DB_USER=editlab EDITORIAL_DB_PASSWORD=editlab \
 | `EDITORIAL_ENGINE_WEBHOOK_SECRET` | пусто (вебхуки отвергаются) | Общий с движком секрет подписи вебхуков (HMAC-SHA256) |
 | `EDITORIAL_ENGINE_POLLING_ENABLED` | `true` | Сверка с движком при старте и раз в минуту |
 
+## LLM-шлюз
+
+Подробности и команда проверки: [статус трека 4](../docs/track-4-status.ru.md). Свойства шлюза в `application.properties`:
+
+| Свойство | По умолчанию | Назначение |
+| --- | --- | --- |
+| `EDITORIAL_LLM_ENCRYPTION_PASSWORD` (`digitilius.llm.encryption-password`) | dev-значение | Шифрует хранимые API-ключи; при `SPRING_PROFILES_ACTIVE=prod` не короче 32 символов |
+| `editorial.llm.retry.backoffs` / `editorial.llm.retry.max-retry-after` | `2s,8s` / `30s` | Паузы повторов шлюза и верхняя граница `Retry-After` |
+| `editorial.llm.stream.timeout` | `10m` | Общий дедлайн одного потока |
+| `editorial.llm.byok-failed-event.dedupe-window` | `10m` | Одно событие `byok.key.failed` на подключение за окно |
+| `EDITORIAL_LLM_TRACE_RETENTION` / `EDITORIAL_LLM_TRACE_CLEANUP_INTERVAL` | `14d` / `6h` | Срок хранения и период очистки `LlmTrace` (журнал выключен, пока админ платформы не включит его для редакции) |
+
 ## Движок процессов
 
 Цикл материала исполняется BPMN-процессом во [flowable-engine](https://github.com/digitilius/flowable-engine) (шаг 1.7). Ядро обращается к нему по REST с Basic-аутентификацией и короткими таймаутами:

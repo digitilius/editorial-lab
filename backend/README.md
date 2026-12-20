@@ -49,6 +49,18 @@ Open <http://localhost:8090> and log in as `admin` / `admin` (a development-only
 | `EDITORIAL_ENGINE_WEBHOOK_SECRET` | empty (webhooks rejected) | Secret shared with the engine for webhook signatures (HMAC-SHA256) |
 | `EDITORIAL_ENGINE_POLLING_ENABLED` | `true` | Reconciliation with the engine at startup and every minute |
 
+## LLM gateway
+
+Details and the verification command: [Track 4 status](../docs/track-4-status.md). Gateway properties in `application.properties`:
+
+| Property | Default | Purpose |
+| --- | --- | --- |
+| `EDITORIAL_LLM_ENCRYPTION_PASSWORD` (`digitilius.llm.encryption-password`) | dev value | Encrypts stored API keys; at least 32 characters with `SPRING_PROFILES_ACTIVE=prod` |
+| `editorial.llm.retry.backoffs` / `editorial.llm.retry.max-retry-after` | `2s,8s` / `30s` | Gateway retry delays and the `Retry-After` cap |
+| `editorial.llm.stream.timeout` | `10m` | Total deadline of one stream |
+| `editorial.llm.byok-failed-event.dedupe-window` | `10m` | One `byok.key.failed` event per connection per window |
+| `EDITORIAL_LLM_TRACE_RETENTION` / `EDITORIAL_LLM_TRACE_CLEANUP_INTERVAL` | `14d` / `6h` | Retention and purge interval of `LlmTrace` (the journal is off unless the platform admin enables it per office) |
+
 ## Process engine
 
 The article cycle runs as a BPMN process in [flowable-engine](https://github.com/digitilius/flowable-engine) (step 1.7). The core talks to it over REST with Basic auth and short timeouts:
