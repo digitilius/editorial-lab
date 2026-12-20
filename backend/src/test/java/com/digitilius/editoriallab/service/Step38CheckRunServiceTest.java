@@ -70,7 +70,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
             "db-scheduler.polling-interval=PT1H",
             "db-scheduler.threads=1"
         })
-class Step38CheckRunServiceTest {
+public class Step38CheckRunServiceTest {
 
     static final String BLOCK_STUB_ID = "step38.style.block";
     static final String DOCUMENT_STUB_ID = "step38.style.document";
@@ -138,6 +138,7 @@ class Step38CheckRunServiceTest {
 
         assertThat(runs).hasSize(1);
         CheckRun run = runs.getFirst();
+        assertThat(run.getWave()).isNull();
         assertThat(run.getStatus()).isEqualTo(CheckRunStatus.QUEUED);
 
         List<String> instances = scheduledInstances();
@@ -422,7 +423,7 @@ class Step38CheckRunServiceTest {
     }
 
     @TestConfiguration
-    static class StubCheckBlocksConfiguration {
+    public static class StubCheckBlocksConfiguration {
 
         @Bean
         CheckBlock step38StyleBlockStub() {

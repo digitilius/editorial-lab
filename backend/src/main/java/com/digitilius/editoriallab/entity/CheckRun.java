@@ -81,6 +81,9 @@ public class CheckRun extends BasicEntity {
     @Column(name = "ERROR", length = 2000)
     private String error;
 
+    @Column(name = "WAVE")
+    private Integer wave;
+
     @Lob
     @Column(name = "REPORT")
     private String report;
@@ -179,6 +182,14 @@ public class CheckRun extends BasicEntity {
 
     public void setError(String error) {
         this.error = error;
+    }
+
+    public Integer getWave() {
+        return wave;
+    }
+
+    public void setWave(Integer wave) {
+        this.wave = wave;
     }
 
     public String getReport() {
