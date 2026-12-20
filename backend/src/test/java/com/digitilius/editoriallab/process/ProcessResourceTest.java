@@ -26,4 +26,12 @@ class ProcessResourceTest {
         byte[] design = Files.readAllBytes(Path.of("..", "docs", "process", "first-slice.bpmn"));
         assertThat(deployed).isEqualTo(design);
     }
+
+    @Test
+    void classpathArticleCycleBpmnMatchesDesignCopy() throws Exception {
+        try (InputStream in = new ClassPathResource("processes/article-cycle.bpmn").getInputStream()) {
+            assertThat(in.readAllBytes())
+                    .isEqualTo(Files.readAllBytes(Path.of("..", "docs", "process", "article-cycle.bpmn")));
+        }
+    }
 }
