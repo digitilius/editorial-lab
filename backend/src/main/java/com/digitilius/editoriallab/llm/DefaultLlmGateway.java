@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.llm;
 
 import com.digitilius.editoriallab.entity.PromptVersion;
+import com.digitilius.editoriallab.service.ByokKeyFailedNotifier;
 import online.digitilius.llmconnection.runtime.LlmConnectionSnapshot;
 import online.digitilius.llmconnection.runtime.LlmUsage;
 import org.springframework.lang.Nullable;
@@ -51,6 +52,7 @@ public class DefaultLlmGateway implements LlmGateway {
     private final Sleeper sleeper;
     private final Clock clock;
     private final LlmStreamProperties streamProperties;
+    private final ByokKeyFailedNotifier byokKeyFailedNotifier;
 
     public DefaultLlmGateway(
             PromptRegistry promptRegistry,
@@ -65,7 +67,8 @@ public class DefaultLlmGateway implements LlmGateway {
             LlmAttemptLogger attemptLogger,
             Sleeper sleeper,
             Clock clock,
-            LlmStreamProperties streamProperties) {
+            LlmStreamProperties streamProperties,
+            ByokKeyFailedNotifier byokKeyFailedNotifier) {
         this.promptRegistry = promptRegistry;
         this.connectionResolver = connectionResolver;
         this.quotaHook = quotaHook;
@@ -79,6 +82,7 @@ public class DefaultLlmGateway implements LlmGateway {
         this.sleeper = sleeper;
         this.clock = clock == null ? Clock.systemUTC() : clock;
         this.streamProperties = streamProperties == null ? new LlmStreamProperties() : streamProperties;
+        this.byokKeyFailedNotifier = byokKeyFailedNotifier;
     }
 
     @Override
@@ -152,6 +156,7 @@ public class DefaultLlmGateway implements LlmGateway {
                 usageRecordWriter,
                 errorClassifier,
                 attemptLogger,
+                byokKeyFailedNotifier,
                 clock,
                 streamProperties.getTimeout());
     }
@@ -307,6 +312,9 @@ public class DefaultLlmGateway implements LlmGateway {
                     attempt,
                     errorCode);
             LlmException mapped = mapOutcome(outcome, failure, allowTransientRetries);
+            if (outcome.kind() == LlmErrorClassifier.OutcomeKind.BYOK_AUTH) {
+                byokKeyFailedNotifier.onByokAuthFailure(ctx.officeId(), resolved);
+            }
             throw mapped;
         }
 

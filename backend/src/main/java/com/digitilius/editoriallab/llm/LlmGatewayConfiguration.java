@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 @Configuration
-@EnableConfigurationProperties({LlmRetryProperties.class, LlmStreamProperties.class})
+@EnableConfigurationProperties({LlmRetryProperties.class, LlmStreamProperties.class, ByokKeyFailedEventProperties.class})
 public class LlmGatewayConfiguration {
 
     @Bean

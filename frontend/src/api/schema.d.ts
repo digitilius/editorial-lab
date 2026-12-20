@@ -758,7 +758,7 @@ export interface components {
         /** @enum {string} */
         WorkActionType: "self_check" | "review" | "close_meaning" | "release";
         /** @enum {string} */
-        EventType: "article.created" | "article.changed" | "action.created" | "chat.message" | "chat.delta" | "version.committed" | "article.handed_over" | "run.started" | "run.finished" | "run.failed" | "finding.decided" | "state.changed" | "exported" | "published" | "rejected" | "dictionary.changed" | "settings.changed";
+        EventType: "article.created" | "article.changed" | "action.created" | "chat.message" | "chat.delta" | "version.committed" | "article.handed_over" | "run.started" | "run.finished" | "run.failed" | "finding.decided" | "state.changed" | "exported" | "published" | "rejected" | "dictionary.changed" | "settings.changed" | "byok.key.failed";
         /** @description RFC 9457 problem+json */
         Problem: {
             /** Format: uri */

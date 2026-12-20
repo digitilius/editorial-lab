@@ -24,7 +24,8 @@ public enum EventType implements EnumClass<String> {
     PUBLISHED("published"),
     REJECTED("rejected"),
     DICTIONARY_CHANGED("dictionary.changed"),
-    SETTINGS_CHANGED("settings.changed");
+    SETTINGS_CHANGED("settings.changed"),
+    BYOK_KEY_FAILED("byok.key.failed");
 
     private final String id;
 

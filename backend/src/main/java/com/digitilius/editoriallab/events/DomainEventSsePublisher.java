@@ -87,6 +87,21 @@ public class DomainEventSsePublisher {
                 .build());
     }
 
+    public void publishByokKeyFailed(@Nullable EditorialOffice office, UUID modelConnectionId) {
+        if (office == null || office.getId() == null || modelConnectionId == null) {
+            return;
+        }
+        UUID officeId = office.getId();
+        Map<String, Object> payload = Map.of(
+                "type", EventType.BYOK_KEY_FAILED.getId(),
+                "officeId", officeId.toString(),
+                "modelConnectionId", modelConnectionId.toString());
+        sseEventPublisher.publish(SseEventRequest.builder(EventType.BYOK_KEY_FAILED.getId())
+                .topic("office:" + officeId)
+                .payload(payload)
+                .build());
+    }
+
     @Nullable
     private UUID resolveOfficeId(@Nullable EditorialOffice office, Article article) {
         if (office != null && office.getId() != null) {

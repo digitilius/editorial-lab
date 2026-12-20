@@ -101,6 +101,8 @@ public class EventLog {
             domainEventSsePublisher.publishActionCreated(office, article, targetId);
         } else if ((type == EventType.RUN_FINISHED || type == EventType.RUN_FAILED) && targetId != null) {
             domainEventSsePublisher.publishRunFinished(office, article, targetId);
+        } else if (type == EventType.BYOK_KEY_FAILED && targetId != null) {
+            domainEventSsePublisher.publishByokKeyFailed(office, targetId);
         }
         return saved;
     }
