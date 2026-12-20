@@ -17,7 +17,10 @@ import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.VersionReason;
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.EngineClient;
 import com.digitilius.editoriallab.process.EngineExternalJob;
+import com.digitilius.editoriallab.process.EngineProperties;
+import com.digitilius.editoriallab.process.MessageCorrelationResult;
 import com.digitilius.editoriallab.service.DraftConflictException;
 import com.digitilius.editoriallab.service.Step38CheckRunServiceTest;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
@@ -30,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,11 +46,19 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(AuthenticatedAsAdmin.class)
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -77,6 +89,12 @@ class ChecksEnqueueHandlerTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    EngineProperties engineProperties;
+
+    @MockitoBean
+    EngineClient engineClient;
+
     EditorialOffice office;
     EditorialOffice otherOffice;
     Membership membership;
@@ -85,6 +103,7 @@ class ChecksEnqueueHandlerTest {
 
     @BeforeEach
     void seed() throws Exception {
+        engineProperties.setEnabled(true);
         User admin = (User) userRepository.loadUserByUsername("admin");
         office = dataManager.create(EditorialOffice.class);
         office.setName("Enqueue handler office");
@@ -246,6 +265,74 @@ class ChecksEnqueueHandlerTest {
 
         assertThatThrownBy(() -> handler.handle(context(ArticleCycleProcess.ELEMENT_ST_WAVE1)))
                 .isInstanceOf(DraftConflictException.class);
+    }
+
+    @Test
+    void afterCompleteCorrelatesWhenRunsAlreadyDone() {
+        when(engineClient.correlateMessage(
+                        eq(office.getId().toString()),
+                        eq(article.getId().toString()),
+                        eq(ArticleCycleProcess.MESSAGE_RUNS_FINISHED),
+                        eq(Map.of())))
+                .thenReturn(MessageCorrelationResult.DELIVERED);
+
+        CheckRun done = dataManager.create(CheckRun.class);
+        done.setArticle(article);
+        done.setOffice(office);
+        done.setTextVersion(version1);
+        done.setCheckType(CheckType.TYPOGRAPHY);
+        done.setScope(com.digitilius.editoriallab.entity.RunScope.FULL);
+        done.setStatus(CheckRunStatus.DONE);
+        done.setWave(1);
+        done.setSelfCheck(false);
+        dataManager.save(done);
+
+        handler.afterComplete(context(ArticleCycleProcess.ELEMENT_ST_WAVE1));
+
+        verify(engineClient)
+                .correlateMessage(
+                        office.getId().toString(),
+                        article.getId().toString(),
+                        ArticleCycleProcess.MESSAGE_RUNS_FINISHED,
+                        Map.of());
+    }
+
+    @Test
+    void afterCompleteCorrelatesOnEmptyWave() {
+        when(engineClient.correlateMessage(
+                        eq(office.getId().toString()),
+                        eq(article.getId().toString()),
+                        eq(ArticleCycleProcess.MESSAGE_RUNS_FINISHED),
+                        eq(Map.of())))
+                .thenReturn(MessageCorrelationResult.DELIVERED);
+
+        handler.afterComplete(context(ArticleCycleProcess.ELEMENT_ST_WAVE1));
+
+        verify(engineClient)
+                .correlateMessage(
+                        office.getId().toString(),
+                        article.getId().toString(),
+                        ArticleCycleProcess.MESSAGE_RUNS_FINISHED,
+                        Map.of());
+    }
+
+    @Test
+    void afterCompleteWave2NeverCorrelates() {
+        CheckRun done = dataManager.create(CheckRun.class);
+        done.setArticle(article);
+        done.setOffice(office);
+        done.setTextVersion(version1);
+        done.setCheckType(CheckType.REQUIREMENTS);
+        done.setScope(com.digitilius.editoriallab.entity.RunScope.FULL);
+        done.setStatus(CheckRunStatus.DONE);
+        done.setWave(2);
+        done.setSelfCheck(false);
+        dataManager.save(done);
+
+        handler.afterComplete(context(ArticleCycleProcess.ELEMENT_ST_WAVE2));
+
+        verify(engineClient, never())
+                .correlateMessage(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
