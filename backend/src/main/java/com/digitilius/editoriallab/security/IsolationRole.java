@@ -6,6 +6,8 @@ package com.digitilius.editoriallab.security;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.ModelConnection;
+import com.digitilius.editoriallab.entity.UsageRecord;
 import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
@@ -155,6 +157,16 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void eventRead();
 
+    @JpqlRowLevelPolicy(entityClass = ModelConnection.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void modelConnectionRead();
+
+    @JpqlRowLevelPolicy(entityClass = UsageRecord.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void usageRecordRead();
+
     /**
      * An office has no members before it is stored, so a user restricted by this role cannot
      * create an office. Offices are created with the {@code admin} role.
@@ -295,6 +307,21 @@ public interface IsolationRole {
             actions = {RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
     default RowLevelBiPredicate<Event, ApplicationContext> eventUpdateDelete() {
         return (event, applicationContext) -> false;
+    }
+
+    @PredicateRowLevelPolicy(entityClass = ModelConnection.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<ModelConnection, ApplicationContext> modelConnectionWrite() {
+        return (connection, applicationContext) -> connection.getOffice() != null
+                && applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(connection.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = UsageRecord.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<UsageRecord, ApplicationContext> usageRecordWrite() {
+        return (record, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(record.getOffice());
     }
 
     /**

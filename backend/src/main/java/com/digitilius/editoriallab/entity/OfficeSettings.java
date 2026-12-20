@@ -21,7 +21,9 @@ import jakarta.validation.constraints.NotNull;
 @Table(name = "EDITLAB_OFFICE_SETTINGS", indexes = {
         @Index(name = "IDX_UNQ_EDITLAB_OFFICE_SETTINGS_OFFICE", columnList = "OFFICE_ID", unique = true),
         @Index(name = "IDX_EDITLAB_OFFICE_SETTINGS_STYLEGUIDE", columnList = "STYLEGUIDE_ID"),
-        @Index(name = "IDX_EDITLAB_OFFICE_SETTINGS_GLOSSARY", columnList = "GLOSSARY_ID")
+        @Index(name = "IDX_EDITLAB_OFFICE_SETTINGS_GLOSSARY", columnList = "GLOSSARY_ID"),
+        @Index(name = "IDX_EDITLAB_OFFICE_SETTINGS_DEFAULT_MODEL_CONNECTION",
+                columnList = "DEFAULT_MODEL_CONNECTION_ID")
 })
 @Entity(name = "editlab_OfficeSettings")
 public class OfficeSettings extends BasicEntity {
@@ -51,6 +53,10 @@ public class OfficeSettings extends BasicEntity {
 
     @Column(name = "LLM_TRACE_ENABLED", nullable = false)
     private Boolean llmTraceEnabled = false;
+
+    @JoinColumn(name = "DEFAULT_MODEL_CONNECTION_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private ModelConnection defaultModelConnection;
 
     @InstanceName
     @DependsOnProperties({"office"})
@@ -104,5 +110,13 @@ public class OfficeSettings extends BasicEntity {
 
     public void setLlmTraceEnabled(Boolean llmTraceEnabled) {
         this.llmTraceEnabled = llmTraceEnabled;
+    }
+
+    public ModelConnection getDefaultModelConnection() {
+        return defaultModelConnection;
+    }
+
+    public void setDefaultModelConnection(ModelConnection defaultModelConnection) {
+        this.defaultModelConnection = defaultModelConnection;
     }
 }

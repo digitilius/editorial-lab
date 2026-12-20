@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/240-create-prompt.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_PROMPT">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="CODE" type="varchar(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PURPOSE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}"/>
+            <column name="CHECK_TYPE" type="varchar(50)"/>
+            <column name="DESCRIPTION" type="clob"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROMPT" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROMPT_OFFICE"/>
+
+        <createIndex indexName="IDX_EDITLAB_PROMPT_OFFICE" tableName="EDITLAB_PROMPT">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_UNQ_EDITLAB_PROMPT_OFFICE_CODE" tableName="EDITLAB_PROMPT" unique="true">
+            <column name="OFFICE_ID"/>
+            <column name="CODE"/>
+        </createIndex>
+
+        <createTable tableName="EDITLAB_PROMPT_VERSION">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="PROMPT_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NUMBER" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TEXT" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="MODEL" type="varchar(255)"/>
+            <column name="PARAMS" type="clob"/>
+            <column name="STATUS" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="AUTHOR_ID" type="${uuid.type}"/>
+            <column name="REVIEWER_ID" type="${uuid.type}"/>
+            <column name="REVIEW_COMMENT" type="clob"/>
+            <column name="REVIEWED_AT" type="timestamp with time zone"/>
+            <column name="APPROVED_AT" type="timestamp with time zone"/>
+            <column name="RETIRED_AT" type="timestamp with time zone"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROMPT_VERSION" baseColumnNames="PROMPT_ID"
+                                 referencedTableName="EDITLAB_PROMPT" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROMPT_VERSION_PROMPT"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROMPT_VERSION" baseColumnNames="AUTHOR_ID"
+                                 referencedTableName="EDITLAB_USER" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROMPT_VERSION_AUTHOR"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROMPT_VERSION" baseColumnNames="REVIEWER_ID"
+                                 referencedTableName="EDITLAB_USER" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROMPT_VERSION_REVIEWER"/>
+
+        <createIndex indexName="IDX_EDITLAB_PROMPT_VERSION_PROMPT" tableName="EDITLAB_PROMPT_VERSION">
+            <column name="PROMPT_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_UNQ_EDITLAB_PROMPT_VERSION_PROMPT_NUMBER"
+                     tableName="EDITLAB_PROMPT_VERSION" unique="true">
+            <column name="PROMPT_ID"/>
+            <column name="NUMBER"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Partial uniques are not enforced on HSQLDB (test DB); step 4.5 enforces the same rules in service. -->
+    <changeSet id="2" author="editorial-lab" context="!cuba" dbms="postgresql">
+        <sql>
+            CREATE UNIQUE INDEX IDX_UNQ_EDITLAB_PROMPT_CODE_PLATFORM
+                ON EDITLAB_PROMPT (CODE) WHERE OFFICE_ID IS NULL;
+        </sql>
+        <sql>
+            CREATE UNIQUE INDEX IDX_UNQ_EDITLAB_PROMPT_VERSION_ONE_APPROVED
+                ON EDITLAB_PROMPT_VERSION (PROMPT_ID) WHERE STATUS = 30;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

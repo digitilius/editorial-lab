@@ -58,6 +58,7 @@ erDiagram
     MEMBERSHIP ||--o{ EVENT : "acted by"
     USER ||--o{ NOTIFICATION : receives
 
+    MODEL_CONNECTION }o--|| LLM_CONNECTION : "1–1 add-on"
     EDITORIAL_OFFICE ||--o{ MODEL_CONNECTION : "brings (BYOK)"
     CHECK_RUN }o--o| MODEL_CONNECTION : uses
     EDITORIAL_OFFICE ||--o{ USAGE_RECORD : "is charged"
@@ -75,5 +76,5 @@ erDiagram
     TEXT_VERSION }o--o| PROMPT_VERSION : "agent used"
 ```
 
-Словарь. **MVP:** EDITORIAL_OFFICE — Редакция, USER — Пользователь, MEMBERSHIP — Членство, OFFICE_SETTINGS — Настройки редакции, DICTIONARY / DICTIONARY_ENTRY — Справочник и запись, ARTICLE_PROFILE — Профиль материала, EDITORIAL_MEMORY — Память редакции, ARTICLE — Материал (требования — текстовый атрибут), TEXT_VERSION — Версия текста, MEDIA — Медиа, IMPORT / EXPORT — Импорт и экспорт, CHECK_RUN — Прогон, CHECK_JOB — Задание очереди, FINDING — Находка, ANCHOR — Якорь в версии, SOURCE — Источник, DISCUSSION — Обсуждение, WORK_ACTION — Действие в списке, RELEASE_DECISION — Решение о выпуске, EVENT — Событие (лог), MODEL_CONNECTION — Подключение к модели (общее или BYOK), USAGE_RECORD — Запись расхода, AUDIT_QUOTA — Квота, SOURCE_DOCUMENT — Документ-источник, CHAT_MESSAGE — Сообщение чата, PROMPT / PROMPT_VERSION — Промпт и его версия с ревью (2026-11-03), LLM_TRACE — отладочный журнал LLM, 14 дней, по включению админом (2026-11-03).
+Словарь. **MVP:** EDITORIAL_OFFICE — Редакция, USER — Пользователь, MEMBERSHIP — Членство, OFFICE_SETTINGS — Настройки редакции, DICTIONARY / DICTIONARY_ENTRY — Справочник и запись, ARTICLE_PROFILE — Профиль материала, EDITORIAL_MEMORY — Память редакции, ARTICLE — Материал (требования — текстовый атрибут), TEXT_VERSION — Версия текста, MEDIA — Медиа, IMPORT / EXPORT — Импорт и экспорт, CHECK_RUN — Прогон, CHECK_JOB — Задание очереди, FINDING — Находка, ANCHOR — Якорь в версии, SOURCE — Источник, DISCUSSION — Обсуждение, WORK_ACTION — Действие в списке, RELEASE_DECISION — Решение о выпуске, EVENT — Событие (лог), MODEL_CONNECTION — Подключение к модели (общее или BYOK), LLM_CONNECTION — универсальное LLM-подключение аддона (1–1 с MODEL_CONNECTION), USAGE_RECORD — Запись расхода, AUDIT_QUOTA — Квота, SOURCE_DOCUMENT — Документ-источник, CHAT_MESSAGE — Сообщение чата, PROMPT / PROMPT_VERSION — Промпт и его версия с ревью (2026-11-03), LLM_TRACE — отладочный журнал LLM, 14 дней, по включению админом (2026-11-03).
 **Позже:** ROLE_ASSIGNMENT (2026-11-03), INVITATION, BRIEF, ORDER, CHECK_SET_ITEM, APPROVAL, EXTERNAL_ACCESS, POST_RELEASE_FIX, NOTIFICATION.

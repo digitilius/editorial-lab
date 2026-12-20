@@ -7,7 +7,12 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Import;
+import com.digitilius.editoriallab.entity.LlmTrace;
 import com.digitilius.editoriallab.entity.Media;
+import com.digitilius.editoriallab.entity.ModelConnection;
+import com.digitilius.editoriallab.entity.Prompt;
+import com.digitilius.editoriallab.entity.PromptVersion;
+import com.digitilius.editoriallab.entity.UsageRecord;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
@@ -47,6 +52,11 @@ public interface AdminRole {
     @EntityPolicy(entityClass = Import.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Export.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = ModelConnection.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Prompt.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = PromptVersion.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = LlmTrace.class, actions = {EntityPolicyAction.ALL})
     @EntityAttributePolicy(entityClass = EditorialOffice.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Membership.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = OfficeSettings.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
@@ -59,6 +69,14 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = Import.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Export.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = User.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = UsageRecord.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Prompt.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = PromptVersion.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = LlmTrace.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @ViewPolicy(viewIds = {
             "editlab_User.list",
             "editlab_User.detail",

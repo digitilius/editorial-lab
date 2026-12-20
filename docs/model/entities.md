@@ -42,7 +42,7 @@ email, office, role, token, expiresAt, status (sent / accepted / expired).
 ## 2. Настройки и справочники
 
 ### Настройки редакции (OfficeSettings) [MVP]
-office (1–1), typographyRules (кавычки, тире, неразрывные пробелы; хранится как `@Lob` text с JSON внутри, не `jsonb` — отступление шага 1.2, решено 2026-12-12: у Jmix нет готового отображения JSON, `jsonb` через columnDefinition ненадёжен с EclipseLink; вернуться, когда появится отображение JSON), styleguide (→ Справочник), glossary (→ Справочник), enabledChecks (набор типов проверок; по умолчанию все; хранится как `@Lob` text, id `CheckType` через запятую — отступление шага 1.2, решено 2026-12-12: Jmix не поддерживает коллекции элементов-enum), defaultModelConnection (→ Подключение, опц.; отложено до появления сущности `ModelConnection`, в шаг 1.2 не входит — решено 2026-12-12), llmTraceEnabled (bool, по умолчанию false, меняет только admin; 2026-11-03). Уровни редактора и автора — [позже].
+office (1–1), typographyRules (кавычки, тире, неразрывные пробелы; хранится как `@Lob` text с JSON внутри, не `jsonb` — отступление шага 1.2, решено 2026-12-12: у Jmix нет готового отображения JSON, `jsonb` через columnDefinition ненадёжен с EclipseLink; вернуться, когда появится отображение JSON), styleguide (→ Справочник), glossary (→ Справочник), enabledChecks (набор типов проверок; по умолчанию все; хранится как `@Lob` text, id `CheckType` через запятую — отступление шага 1.2, решено 2026-12-12: Jmix не поддерживает коллекции элементов-enum), defaultModelConnection (→ Подключение модели, опц.; может указывать на платформенное или редакционное подключение — проверяет резолвер шага 4.2), llmTraceEnabled (bool, по умолчанию false, меняет только admin; 2026-11-03). Уровни редактора и автора — [позже].
 
 ### Справочник (Dictionary) [MVP]
 | Атрибут | Тип | Заметка |
@@ -222,8 +222,8 @@ version, format (docx / md), file, createdBy. В коде (шаг 1.3): `version
 
 ## 8. Модели и деньги
 
-### Подключение к модели (ModelConnection) [MVP]
-Из `digitilius-llm-connection`. office (пусто = общее платформы), provider, model, kind (chat / embedding), apiKeyEncrypted, baseUrl, supportsWebSearch (bool), active. BYOK редакции правит роль `editor` (2026-11-03, `../architecture/security-roles.md`). Резолвер: подключение редакции, иначе общее.
+### Подключение к модели (ModelConnection) [MVP] (2026-12-20)
+Хостовая сущность Editorial Lab; секреты и универсальные поля провайдера — в аддоне `digitilius-llm-connection` (`LlmConnection`, таблица `LLM_MODEL_CONNECTION`: provider, purpose/kind, baseUrl, зашифрованный API-ключ, модели чата/эмбеддинга и пр.). Связь 1–1, обязательная: `llmConnection` → `LlmConnection` (уникальный `LLM_CONNECTION_ID`; каскадного удаления строки аддона нет). `office` (опц.; пусто = платформенное подключение), `supportsWebSearch` (bool), `active` (bool). BYOK редакции правит роль `editor` (2026-11-03, `../architecture/security-roles.md`); row-level изоляция по `office` (платформенные строки с `office == null` участникам редакции не видны). Резолвер (шаг 4.2): подключение редакции, иначе общее; `OfficeSettings.defaultModelConnection` может ссылаться на платформенное или редакционное подключение.
 
 ### Запись расхода (UsageRecord) [MVP]
 | Атрибут | Тип | Заметка |
