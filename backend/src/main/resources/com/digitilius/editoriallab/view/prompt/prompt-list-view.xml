@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PromptListView.title"
+      focusComponent="promptsDataGrid">
+    <data>
+        <collection id="promptsDc"
+                    class="com.digitilius.editoriallab.entity.Prompt">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="promptsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select p from editlab_Prompt p
+                        order by p.code
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="promptsDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="promptsDataGrid.createAction"/>
+                <button id="editButton" action="promptsDataGrid.editAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="promptsDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="promptsDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="promptsDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+            </actions>
+            <columns resizable="true">
+                <column property="code"/>
+                <column property="purpose"/>
+                <column property="office"/>
+                <column property="checkType"/>
+                <column property="description"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

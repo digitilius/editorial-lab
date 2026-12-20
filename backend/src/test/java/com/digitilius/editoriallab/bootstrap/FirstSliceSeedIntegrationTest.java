@@ -6,6 +6,9 @@ package com.digitilius.editoriallab.bootstrap;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
+import com.digitilius.editoriallab.entity.Prompt;
+import com.digitilius.editoriallab.entity.PromptStatus;
+import com.digitilius.editoriallab.entity.PromptVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.security.AdminRole;
 import com.digitilius.editoriallab.security.EditorRole;
@@ -115,6 +118,27 @@ class FirstSliceSeedIntegrationTest {
                 .isEqualTo(1);
         assertThat(roleAssignmentCount(masha.getUsername(), UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE))
                 .isEqualTo(1);
+
+        Prompt styleStamps = dataManager.load(Prompt.class)
+                .query("select p from editlab_Prompt p where p.code = :code and p.office is null")
+                .parameter("code", "check.style_stamps")
+                .optional()
+                .orElse(null);
+        assertThat(styleStamps).isNotNull();
+        assertThat(dataManager.loadValue(
+                        "select count(pv) from editlab_PromptVersion pv "
+                                + "where pv.prompt.id = :promptId and pv.status = :status",
+                        Long.class)
+                .parameter("promptId", styleStamps.getId())
+                .parameter("status", PromptStatus.APPROVED.getId())
+                .one()).isEqualTo(1);
+        PromptVersion approved = dataManager.load(PromptVersion.class)
+                .query("select pv from editlab_PromptVersion pv "
+                        + "where pv.prompt.id = :promptId and pv.status = :status")
+                .parameter("promptId", styleStamps.getId())
+                .parameter("status", PromptStatus.APPROVED.getId())
+                .one();
+        assertThat(approved.getText()).contains("{{text}}");
     }
 
     private EditorialOffice loadOffice(String slug) {

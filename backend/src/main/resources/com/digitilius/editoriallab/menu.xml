@@ -8,6 +8,8 @@
               title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
         <item view="editlab_Membership.list"
               title="msg://com.digitilius.editoriallab.view.membership/MembershipListView.title"/>
+        <item view="editlab_Prompt.list"
+              title="msg://com.digitilius.editoriallab.view.prompt/PromptListView.title"/>
     </menu>
 
 </menu-config>

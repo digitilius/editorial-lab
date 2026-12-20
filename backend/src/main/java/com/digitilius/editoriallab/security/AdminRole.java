@@ -84,13 +84,17 @@ public interface AdminRole {
             "editlab_EditorialOffice.detail",
             "editlab_Membership.list",
             "editlab_Membership.detail",
-            "editlab_UserMembershipInvite.detail"
+            "editlab_UserMembershipInvite.detail",
+            "editlab_Prompt.list",
+            "editlab_Prompt.detail",
+            "editlab_PromptVersion.detail"
     })
     @MenuPolicy(menuIds = {
             "application",
             "editlab_User.list",
             "editlab_EditorialOffice.list",
-            "editlab_Membership.list"
+            "editlab_Membership.list",
+            "editlab_Prompt.list"
     })
     void admin();
 }
