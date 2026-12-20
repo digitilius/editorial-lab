@@ -196,7 +196,7 @@ office, fingerprint, checkType, scope (office / article), decision (doNotShow), 
 article, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task.
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
-article, decidedBy, decidedAt, version, comment.
+article, decidedBy, decidedAt, version, comment. **Реализовано в 5.7** (таблица `EDITLAB_RELEASE_DECISION`, запись при действии `ready`).
 
 ### Согласование (Approval) [позже]
 article, version, approver, kind (author / speaker / lawyer), status, comment. Внешний доступ (ExternalAccess) [позже]: approval, token, expiresAt.

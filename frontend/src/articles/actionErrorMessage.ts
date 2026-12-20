@@ -10,16 +10,16 @@ export function actionErrorMessage(error: unknown): string {
       : "Не удалось выполнить действие";
   }
   const { status, problem } = error;
+  if (problem.code === "TRANSITION_BLOCKED") {
+    const titles = (problem.blockers ?? []).map((b) => b.title).filter((t) => t.length > 0);
+    return titles.length > 0
+      ? `Переход заблокирован: ${titles.join(", ")}`
+      : "Переход заблокирован";
+  }
   if (status === 409) {
     switch (problem.code) {
       case "NOT_ASSIGNEE":
         return "Задачу уже взял другой участник или вы не исполнитель";
-      case "TRANSITION_BLOCKED": {
-        const titles = (problem.blockers ?? []).map((b) => b.title).filter((t) => t.length > 0);
-        return titles.length > 0
-          ? `Переход заблокирован: ${titles.join(", ")}`
-          : "Переход заблокирован";
-      }
       case "DRAFT_DIRTY":
         return "Есть несохранённые изменения черновика";
       case "CONFLICT":
@@ -34,11 +34,14 @@ export function actionErrorMessage(error: unknown): string {
 }
 
 export function shouldInvalidatePanelOnActionError(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.status === 409 &&
-    !["TRANSITION_BLOCKED", "DRAFT_DIRTY"].includes(problemCode(error))
-  );
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+  const code = problemCode(error);
+  if (code === "TRANSITION_BLOCKED" || code === "DRAFT_DIRTY") {
+    return false;
+  }
+  return error.status === 409;
 }
 
 function problemCode(error: ApiError): string {

@@ -17,6 +17,7 @@ import com.digitilius.editoriallab.entity.Finding;
 import com.digitilius.editoriallab.entity.Discussion;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
+import com.digitilius.editoriallab.entity.ReleaseDecision;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
@@ -86,6 +87,12 @@ public interface MemberRole {
     @EntityPolicy(entityClass = WorkAction.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = WorkAction.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = ReleaseDecision.class, actions = {
+            EntityPolicyAction.READ, EntityPolicyAction.CREATE})
+    @EntityAttributePolicy(entityClass = ReleaseDecision.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = ReleaseDecision.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = CheckRun.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)

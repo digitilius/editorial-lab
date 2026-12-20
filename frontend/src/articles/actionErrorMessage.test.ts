@@ -31,6 +31,19 @@ describe("actionErrorMessage", () => {
     ).toBe("Переход заблокирован: Нужно исправить факт, Запущена проверка");
   });
 
+  it("maps 422 TRANSITION_BLOCKED with blockers", () => {
+    expect(
+      actionErrorMessage(
+        new ApiError(422, {
+          title: "Заблокировано",
+          status: 422,
+          code: "TRANSITION_BLOCKED",
+          blockers: [{ kind: "finding", title: "Обязательная находка" }],
+        }),
+      ),
+    ).toBe("Переход заблокирован: Обязательная находка");
+  });
+
   it("maps 409 DRAFT_DIRTY", () => {
     expect(
       actionErrorMessage(

@@ -78,7 +78,8 @@ class ProcessActionsIntegrationTest extends AbstractEngineIntegrationTest {
 
         JsonNode done = json(client.get(panelPath(article), editorToken));
         assertThat(done.get("state").asString()).isEqualTo("meaningClosed");
-        assertThat(done.get("buttons")).isEmpty();
+        assertThat(button(done, "ready").get("action").asString()).isEqualTo("ready");
+        assertThat(button(done, "ready").get("enabled").asBoolean()).isTrue();
 
         assertThat(reload(article).getState()).isEqualTo(ArticleState.MEANING_CLOSED);
         assertThat(actions(article)).filteredOn(a -> a.getStatus() == WorkActionStatus.OPEN)
