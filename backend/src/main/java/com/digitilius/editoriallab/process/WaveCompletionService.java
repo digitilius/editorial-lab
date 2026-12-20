@@ -41,7 +41,15 @@ public class WaveCompletionService {
             return false;
         }
         UUID textVersionId = article.getCurrentVersion().getId();
-        boolean hasActive = dataManager.loadValue(
+        return !hasActiveWaveRuns(articleId, textVersionId, wave);
+    }
+
+    /**
+     * Whether the wave on the given text version has at least one {@link CheckRunStatus#QUEUED} or
+     * {@link CheckRunStatus#RUNNING} run. Runs with {@code wave == null} (self-check) are excluded.
+     */
+    public boolean hasActiveWaveRuns(UUID articleId, UUID textVersionId, int wave) {
+        return dataManager.loadValue(
                         "select r.id from editlab_CheckRun r "
                                 + "where r.article.id = :articleId "
                                 + "and r.textVersion.id = :textVersionId "
@@ -56,7 +64,6 @@ public class WaveCompletionService {
                 .maxResults(1)
                 .optional()
                 .isPresent();
-        return !hasActive;
     }
 
     /**
