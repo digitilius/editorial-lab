@@ -1,6 +1,6 @@
 # Перечень процессов
 
-> **2026-11-03, выровнено 2026-12-20 (трек 5).** Исполняемый полный цикл MVP — `../process/article-cycle.bpmn` (внешний движок Flowable 8, `digitilius/flowable-engine`, `isExecutable=true`; диаграмма — `../process/article-cycle.png` и `.svg`). Первый срез — `../process/first-slice.bpmn` (деплоится до переключения в 5.3). Схемы `../process/v1/*`, `../process/v2/*` — **устаревшие** аналитические (`isExecutable=false`), не исполнять.
+> **2026-11-03, выровнено 2026-12-20 (трек 5).** Исполняемый полный цикл MVP — `../process/article-cycle.bpmn` (внешний движок Flowable 8, `digitilius/flowable-engine`, `isExecutable=true`; диаграмма — `../process/article-cycle.png` и `.svg`). **Ядро деплоит `article-cycle.bpmn` (BPMN v2)**; `first-slice` — исторический артефакт в `docs/process/`, в прод не деплоится. Схемы `../process/v1/*`, `../process/v2/*` — **устаревшие** аналитические (`isExecutable=false`), не исполнять.
 
 ## Основные (BPMN)
 1. Рассмотрение брифа — подача → рассмотрение → принят / возвращён / отклонён; принятие порождает материал.
@@ -74,7 +74,7 @@
 **External worker topics:** `checks.enqueue` (`stWave1`, `stWave2`), `checks.expire` (`stExpire1`). **Messages:** `runsFinished` (волна 1), `rejectRequested` (только граница на черновике).
 
 ## Первый срез: тонкий BPMN (2026-12-08)
-Файл `../process/first-slice.bpmn` (+ PNG, SVG), ключ `mvpArticleCycle`, версия 1 (номер присваивает Flowable при деплое). Полный цикл — `../process/article-cycle.bpmn` (та же ключевая пара; версия 2 при переключении деплоя в **5.3**); до 5.3 в проде деплоится только first-slice.
+Файл `../process/first-slice.bpmn` (+ PNG, SVG), ключ `mvpArticleCycle`, версия 1 (номер присваивает Flowable при деплое) — **исторический**, ядро его не деплоит. Исполняемый полный цикл — `../process/article-cycle.bpmn` (та же ключевая пара; версия 2 в проде с **5.3**).
 - Старт при создании материала; переменные: `articleId` (он же business key), `authorId`, `officeId` (он же `tenantId`); `reviewDecision` (`closeMeaning` / `return`) ядро передаёт при complete задачи редактора.
 - Цепочка: старт «Материал создан» → user task `tDraft` «Черновик и самопроверка» (`assignee="${authorId}"`, состояние DRAFT, `self_check`) → `submit` → user task `tReview` «Приёмка и разбор смысла» (`candidateGroups="${officeId}:editor"`, состояние REVIEW, `review`) → шлюз «Решение редактора?»: `closeMeaning` («принять», `close-meaning`) → конец «Смысл закрыт» (MEANING_CLOSED); иначе `return` («вернуть») → снова `tDraft`.
 - Состояния ядро ставит по вебхукам (создана `tDraft` → DRAFT, создана `tReview` → REVIEW, процесс завершён → MEANING_CLOSED). Служебных шагов и шага агента в срезе нет; шаг агента придёт отдельной user task. **Агент в модели (решено Станиславом 2026-12-08, вопрос 5 вычитки):** агент — участник редакции, `User.kind` (human / agent: человек / агент) с обычным членством `editor` или `author` (у `MembershipRole` нет значения `agent`, решено Станиславом 2026-12-13); группа кандидатов `candidateGroups="${officeId}:agent"` («редакция:agent»), `WorkAction.membership` без изменений. В первый срез не входит, нужно до следующего среза. Как агент получает задачу и контекст — `security-roles.md`, «Агент получает задачу и контекст».

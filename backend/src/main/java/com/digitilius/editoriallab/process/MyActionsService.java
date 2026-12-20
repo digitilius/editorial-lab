@@ -67,10 +67,14 @@ public class MyActionsService {
                 // An IN list must not be empty; no office has this id.
                 editorOffices.add(new UUID(0, 0));
             }
+            List<String> poolActionTypes = List.of(
+                    WorkActionType.REVIEW.getId(),
+                    WorkActionType.CLOSE_MEANING.getId(),
+                    WorkActionType.RELEASE.getId());
             StringBuilder jpql = new StringBuilder("""
                     select e from editlab_WorkAction e where e.status = :open
                     and (e.membership.id in :memberships
-                         or (e.membership is null and e.actionType = :review and e.office.id in :editorOffices))""");
+                         or (e.membership is null and e.actionType in :poolActionTypes and e.office.id in :editorOffices))""");
             if (officeId != null) {
                 jpql.append(" and e.office.id = :office");
             }
@@ -84,7 +88,7 @@ public class MyActionsService {
                     .query(jpql.toString())
                     .parameter("open", WorkActionStatus.OPEN.getId())
                     .parameter("memberships", membershipIds)
-                    .parameter("review", WorkActionType.REVIEW.getId())
+                    .parameter("poolActionTypes", poolActionTypes)
                     .parameter("editorOffices", editorOffices);
             if (officeId != null) {
                 query = query.parameter("office", officeId);

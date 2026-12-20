@@ -58,6 +58,7 @@ class EngineWebhookIntegrationTest extends AbstractEngineIntegrationTest {
         Article article = createArticle("To review");
         EngineTask draft = activeTask(article);
         engineClient.complete(draft.id(), Map.of());
+        completeWave1(article);
         String eventId = newEventId();
 
         assertThat(postSignedWebhook(webhookBody(eventId, "complete", article, draft.id()), eventId).statusCode())
@@ -82,6 +83,7 @@ class EngineWebhookIntegrationTest extends AbstractEngineIntegrationTest {
         Article article = createArticle("Repeat");
         EngineTask draft = activeTask(article);
         engineClient.complete(draft.id(), Map.of());
+        completeWave1(article);
         String eventId = newEventId();
         String body = webhookBody(eventId, "complete", article, draft.id());
 
@@ -97,6 +99,7 @@ class EngineWebhookIntegrationTest extends AbstractEngineIntegrationTest {
     void assignmentEventSetsReviewAssignee() throws Exception {
         Article article = createArticle("Claimed");
         engineClient.complete(activeTask(article).id(), Map.of());
+        completeWave1(article);
         EngineTask review = activeTask(article);
         engineClient.claim(review.id(), editorMembership.getId().toString());
         String eventId = newEventId();
@@ -114,17 +117,38 @@ class EngineWebhookIntegrationTest extends AbstractEngineIntegrationTest {
     void staleEventIsResolvedFromEngineState() throws Exception {
         Article article = createArticle("Out of order");
         engineClient.complete(activeTask(article).id(), Map.of());
+        completeWave1(article);
         EngineTask review = activeTask(article);
         engineClient.claim(review.id(), editorMembership.getId().toString());
-        engineClient.complete(review.id(), Map.of(FirstSliceProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+        engineClient.complete(review.id(), Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+        completeWave2(article);
         String eventId = newEventId();
 
-        // A late "create" event of the review task arrives after the process has already ended.
         assertThat(postSignedWebhook(webhookBody(eventId, "create", article, review.id()), eventId).statusCode())
                 .isEqualTo(204);
 
         assertThat(reload(article).getState()).isEqualTo(ArticleState.MEANING_CLOSED);
+        assertThat(requireActiveUserTask(article, ArticleCycleProcess.TASK_VERIFY).taskDefinitionKey())
+                .isEqualTo(ArticleCycleProcess.TASK_VERIFY);
+        assertThat(engineClient.getProcessInstance(reload(article).getProcessInstanceId())).isPresent();
+    }
+
+    @Test
+    void reviewRejectProjectsRejectedEndState() {
+        Article article = createArticle("Reject");
+        engineClient.complete(activeTask(article).id(), Map.of());
+        completeWave1(article);
+        EngineTask review = activeTask(article);
+        engineClient.complete(review.id(), Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "reject"));
+
+        taskProjection.reconcileArticle(article.getId());
+
+        assertThat(reload(article).getState()).isEqualTo(ArticleState.REJECTED);
         assertThat(actions(article)).extracting(WorkAction::getStatus).containsOnly(WorkActionStatus.DONE);
+        EngineHistoricProcessInstance history =
+                engineClient.getHistoricProcessInstance(reload(article).getProcessInstanceId()).orElseThrow();
+        assertThat(history.finished()).isTrue();
+        assertThat(history.endActivityId()).isEqualTo(ArticleCycleProcess.END_REJECTED);
     }
 
     @Test

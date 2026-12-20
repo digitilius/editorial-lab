@@ -48,14 +48,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 
 /**
- * Deployment, process start and the task operations of the core against the real engine image.
- * Skipped when Docker is not available.
+ * Deployment, process start and task operations of the core against the real engine with article-cycle
+ * BPMN v2. Skipped when Docker is not available.
  */
 @SpringBootTest
 @ActiveProfiles("test")
 @ExtendWith(AuthenticatedAsAdmin.class)
 @Testcontainers(disabledWithoutDocker = true)
-class FirstSliceEngineIntegrationTest {
+class ArticleCycleEngineIntegrationTest {
 
     @DynamicPropertySource
     static void engineProperties(DynamicPropertyRegistry registry) {
@@ -76,6 +76,9 @@ class FirstSliceEngineIntegrationTest {
 
     @Autowired
     ProcessDeployer processDeployer;
+
+    @Autowired
+    TaskProjection taskProjection;
 
     @MockitoSpyBean
     EngineClient engineClient;
@@ -133,7 +136,7 @@ class FirstSliceEngineIntegrationTest {
 
         List<EngineTask> tasks = engineClient.tasksOfProcessInstance(processInstanceId);
         assertThat(tasks).hasSize(1);
-        assertThat(tasks.getFirst().taskDefinitionKey()).isEqualTo(FirstSliceProcess.TASK_DRAFT);
+        assertThat(tasks.getFirst().taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_DRAFT);
         assertThat(tasks.getFirst().assignee()).isEqualTo(authorMembership.getId().toString());
         assertThat(tasks.getFirst().tenantId()).isEqualTo(tenant());
     }
@@ -154,7 +157,6 @@ class FirstSliceEngineIntegrationTest {
         Article article = createArticle("Repeated start");
         String first = reload(article).getProcessInstanceId();
 
-        // A lost answer: the engine started the process, but the core did not store its id.
         Article stored = reload(article);
         stored.setProcessInstanceId(null);
         systemAuthenticator.runWithSystem(() -> dataManager.save(stored));
@@ -185,9 +187,12 @@ class FirstSliceEngineIntegrationTest {
         EngineTask draft = engineClient.tasksOfProcessInstance(processInstanceId).getFirst();
 
         engineClient.complete(draft.id(), Map.of());
+        runWave1(article);
 
-        EngineTask review = engineClient.tasksOfProcessInstance(processInstanceId).getFirst();
-        assertThat(review.taskDefinitionKey()).isEqualTo(FirstSliceProcess.TASK_REVIEW);
+        EngineTask review = engineClient.tasksOfProcessInstance(processInstanceId).stream()
+                .filter(t -> ArticleCycleProcess.TASK_REVIEW.equals(t.taskDefinitionKey()))
+                .findFirst()
+                .orElseThrow();
         assertThat(review.assignee()).isNull();
         assertThat(engineClient.candidateGroups(review.id())).containsExactly(tenant() + ":editor");
 
@@ -196,13 +201,62 @@ class FirstSliceEngineIntegrationTest {
         assertThatThrownBy(() -> engineClient.claim(review.id(), "editor-two"))
                 .isInstanceOf(EngineConflictException.class);
 
-        engineClient.complete(review.id(), Map.of(FirstSliceProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+        engineClient.complete(review.id(), Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+        runWave2(article);
 
         assertThat(engineClient.getTask(review.id())).isEmpty();
-        assertThat(engineClient.getProcessInstance(processInstanceId)).isEmpty();
+        assertThat(engineClient.getProcessInstance(processInstanceId)).isPresent();
+        List<EngineTask> tasks = engineClient.tasksOfProcessInstance(processInstanceId);
+        assertThat(tasks).singleElement()
+                .satisfies(t -> assertThat(t.taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_VERIFY));
         EngineHistoricProcessInstance history = engineClient.getHistoricProcessInstance(processInstanceId).orElseThrow();
-        assertThat(history.finished()).isTrue();
-        assertThat(history.endActivityId()).isEqualTo("end");
+        assertThat(history.finished()).isFalse();
+    }
+
+    private void runWave1(Article article) {
+        acquireAndCompleteEnqueue(article, ArticleCycleProcess.ELEMENT_ST_WAVE1);
+        assertThat(engineClient.correlateMessage(
+                tenant(),
+                article.getId().toString(),
+                ArticleCycleProcess.MESSAGE_RUNS_FINISHED,
+                Map.of())).isEqualTo(MessageCorrelationResult.DELIVERED);
+        taskProjection.reconcileArticle(article.getId());
+    }
+
+    private void runWave2(Article article) {
+        acquireAndCompleteEnqueue(article, ArticleCycleProcess.ELEMENT_ST_WAVE2);
+        taskProjection.reconcileArticle(article.getId());
+    }
+
+    private void acquireAndCompleteEnqueue(Article article, String elementId) {
+        String processInstanceId = reload(article).getProcessInstanceId();
+        EngineExternalJob job = pollEnqueueJob(processInstanceId, elementId);
+        engineClient.complete(job.id(), "engine-test-worker", Map.of());
+    }
+
+    private EngineExternalJob pollEnqueueJob(String processInstanceId, String elementId) {
+        for (int attempt = 0; attempt < 300; attempt++) {
+            List<EngineExternalJob> jobs = engineClient.acquire(
+                    ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE,
+                    java.time.Duration.ofSeconds(30),
+                    20,
+                    "engine-test-worker");
+            for (EngineExternalJob job : jobs) {
+                if (processInstanceId.equals(job.processInstanceId()) && elementId.equals(job.elementId())) {
+                    return job;
+                }
+                int retries = job.retries() == null ? 3 : job.retries();
+                engineClient.fail(job.id(), "engine-test-worker", "foreign job for another test", retries,
+                        java.time.Duration.ofSeconds(1));
+            }
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+        }
+        throw new AssertionError("No job " + elementId + " for process " + processInstanceId);
     }
 
     private Article createArticle(String title) {

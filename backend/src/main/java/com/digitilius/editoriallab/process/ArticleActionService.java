@@ -33,13 +33,25 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The action panel of an article and its actions in the first slice: {@code submit} by the author
- * ({@code tDraft}), {@code close-meaning} and {@code return} by an editor ({@code tReview}).
+ * The action panel of an article and step-1.7 actions on article-cycle v2: {@code submit} by the author
+ * ({@code tDraft}), {@code close-meaning} and {@code return} by an editor ({@code tReview}). Tasks
+ * {@code tVerify} and {@code tRelease} project to the core but have no panel buttons until step 5.7.
  *
  * <p>An editor takes the review task from the pool implicitly with the first action (claim); when
  * another editor already holds it, the action is refused with {@link ProcessActionException.Reason#TAKEN}.
- * After a successful complete the projection runs synchronously, so the returned panel, the article
- * state and the work actions already show the result; webhooks and polling only catch up.
+ * After a successful complete the projection runs synchronously; when the engine has only external jobs
+ * or later user tasks, the open action may be absent and the panel has no buttons.
+ *
+ * <p>Interim behaviour (between user tasks and wave jobs):
+ * <table>
+ *   <caption>Engine position vs panel after synchronous projection</caption>
+ *   <tr><th>Moment</th><th>Article state</th><th>Open action</th><th>Buttons</th></tr>
+ *   <tr><td>After submit</td><td>DRAFT</td><td>none</td><td>none</td></tr>
+ *   <tr><td>After wave 1 (tReview active)</td><td>REVIEW</td><td>review (pool)</td><td>close-meaning, return</td></tr>
+ *   <tr><td>After close-meaning</td><td>REVIEW</td><td>none</td><td>none</td></tr>
+ *   <tr><td>After wave 2 (tVerify active)</td><td>MEANING_CLOSED</td><td>close_meaning (pool)</td><td>none</td></tr>
+ *   <tr><td>On tRelease</td><td>READY_TO_RELEASE</td><td>release</td><td>none</td></tr>
+ * </table>
  */
 @Service
 public class ArticleActionService {
@@ -119,7 +131,7 @@ public class ArticleActionService {
         String callerId = caller.getId().toString();
         switch (action) {
             case SUBMIT -> {
-                requireTask(task, FirstSliceProcess.TASK_DRAFT, action);
+                requireTask(task, ArticleCycleProcess.TASK_DRAFT, action);
                 if (!callerId.equals(task.assignee())) {
                     throw new ProcessActionException(ProcessActionException.Reason.NOT_ASSIGNEE,
                             "Only the author of the draft can submit it");
@@ -128,13 +140,13 @@ public class ArticleActionService {
                 complete(task, Map.of());
             }
             case CLOSE_MEANING, RETURN -> {
-                requireTask(task, FirstSliceProcess.TASK_REVIEW, action);
+                requireTask(task, ArticleCycleProcess.TASK_REVIEW, action);
                 membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
                 if (claimIfFree(task, callerId)) {
                     // The return comment belongs only to the subsequent editor-to-author handover.
                     recordHandoverToEditor(article, caller, RETURN.equals(action) ? null : comment);
                 }
-                complete(task, Map.of(FirstSliceProcess.VAR_REVIEW_DECISION,
+                complete(task, Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION,
                         CLOSE_MEANING.equals(action) ? "closeMeaning" : "return"));
                 if (RETURN.equals(action)) {
                     recordHandoverToAuthor(article, caller, comment);

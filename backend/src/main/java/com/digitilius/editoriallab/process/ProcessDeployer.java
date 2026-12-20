@@ -25,7 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Deploys the first-slice BPMN into the engine, one deployment per office (tenant).
+ * Deploys the article-cycle BPMN into the engine, one deployment per office (tenant).
  *
  * <p>The deployment name carries a short hash of the BPMN content, so a deployment is idempotent: the
  * deployer first looks for a deployment of the tenant with that name and deploys only when there is
@@ -55,7 +55,7 @@ public class ProcessDeployer {
         this.dataManager = dataManager;
         this.systemAuthenticator = systemAuthenticator;
         this.bpmn = readBpmn();
-        this.deploymentName = FirstSliceProcess.DEPLOYMENT_PREFIX + HexFormat.of().formatHex(sha256(bpmn)).substring(0, 12);
+        this.deploymentName = ArticleCycleProcess.DEPLOYMENT_PREFIX + HexFormat.of().formatHex(sha256(bpmn)).substring(0, 12);
     }
 
     /** Name of the deployment that holds the current BPMN. */
@@ -95,7 +95,7 @@ public class ProcessDeployer {
         }
         String tenantId = officeId.toString();
         if (engineClient.findDeployments(tenantId, deploymentName).isEmpty()) {
-            EngineDeployment deployment = engineClient.deploy(tenantId, deploymentName, FirstSliceProcess.RESOURCE_NAME, bpmn);
+            EngineDeployment deployment = engineClient.deploy(tenantId, deploymentName, ArticleCycleProcess.RESOURCE_NAME, bpmn);
             log.info("Deployed {} for office {} as deployment {}", deploymentName, officeId, deployment.id());
         }
         deployedOffices.add(officeId);
@@ -107,10 +107,10 @@ public class ProcessDeployer {
     }
 
     private static byte[] readBpmn() {
-        try (InputStream in = new ClassPathResource(FirstSliceProcess.RESOURCE).getInputStream()) {
+        try (InputStream in = new ClassPathResource(ArticleCycleProcess.RESOURCE).getInputStream()) {
             return in.readAllBytes();
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read " + FirstSliceProcess.RESOURCE, e);
+            throw new UncheckedIOException("Cannot read " + ArticleCycleProcess.RESOURCE, e);
         }
     }
 

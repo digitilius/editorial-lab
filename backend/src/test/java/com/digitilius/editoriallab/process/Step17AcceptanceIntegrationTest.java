@@ -80,20 +80,21 @@ class Step17AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
                 actionPath(article, "submit"), authorToken, "{\"comment\":\"ready\"}");
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "submit")), submitted);
         assertThat(submitted.statusCode()).isEqualTo(200);
-        assertThat(json(submitted).get("state").asString()).isEqualTo("review");
+        assertThat(json(submitted).get("state").asString()).isEqualTo("draft");
 
         awaitAtLeastOne(processInstanceId, d -> "task.completed".equals(d.eventType())
                 && Objects.equals(draftTask.id(), d.taskId()));
+        completeWave1ExternalSteps(article);
         awaitAtLeastOne(processInstanceId, d -> isTaskEvent(d)
                 && ("task.created".equals(d.eventType()) || "task.assigned".equals(d.eventType()))
-                && FirstSliceProcess.TASK_REVIEW.equals(d.taskDefinitionKey()));
+                && ArticleCycleProcess.TASK_REVIEW.equals(d.taskDefinitionKey()));
 
         HttpResponse<String> editorActions = client.get("/api/v1/actions", editorToken);
         OpenApiResponseValidator.assertValidGet("/actions", editorActions);
         assertThat(actionTypes(editorActions, article)).contains("review");
 
         EngineTask firstReviewTask = engineClient.tasksOfProcessInstance(processInstanceId).stream()
-                .filter(t -> FirstSliceProcess.TASK_REVIEW.equals(t.taskDefinitionKey()))
+                .filter(t -> ArticleCycleProcess.TASK_REVIEW.equals(t.taskDefinitionKey()))
                 .findFirst()
                 .orElseThrow();
         HttpResponse<String> returned = client.postJson(
@@ -105,7 +106,7 @@ class Step17AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
                 && Objects.equals(firstReviewTask.id(), d.taskId()));
         awaitAtLeastOne(processInstanceId, d -> isTaskEvent(d)
                 && ("task.created".equals(d.eventType()) || "task.assigned".equals(d.eventType()))
-                && FirstSliceProcess.TASK_DRAFT.equals(d.taskDefinitionKey()));
+                && ArticleCycleProcess.TASK_DRAFT.equals(d.taskDefinitionKey()));
 
         JsonNode authorPanel = json(client.get(panelPath(article), authorToken));
         assertThat(button(authorPanel, "submit").get("enabled").asBoolean()).isTrue();
@@ -114,9 +115,13 @@ class Step17AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(actionTypes(authorActions, article)).contains("self_check");
 
         assertThat(client.postJson(actionPath(article, "submit"), authorToken, "{}").statusCode()).isEqualTo(200);
+        completeWave1ExternalSteps(article);
+        awaitAtLeastOne(processInstanceId, d -> isTaskEvent(d)
+                && ("task.created".equals(d.eventType()) || "task.assigned".equals(d.eventType()))
+                && ArticleCycleProcess.TASK_REVIEW.equals(d.taskDefinitionKey()));
 
         EngineTask secondReviewTask = engineClient.tasksOfProcessInstance(processInstanceId).stream()
-                .filter(t -> FirstSliceProcess.TASK_REVIEW.equals(t.taskDefinitionKey()))
+                .filter(t -> ArticleCycleProcess.TASK_REVIEW.equals(t.taskDefinitionKey()))
                 .findFirst()
                 .orElseThrow();
 
@@ -124,14 +129,23 @@ class Step17AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
                 actionPath(article, "close-meaning"), editorToken, "{\"comment\":\"accepted\"}");
         OpenApiResponseValidator.assertValidPost(contract(actionPath(article, "close-meaning")), closed);
         assertThat(closed.statusCode()).isEqualTo(200);
-        assertThat(json(closed).get("state").asString()).isEqualTo("meaningClosed");
+        assertThat(json(closed).get("state").asString()).isEqualTo("review");
 
         awaitAtLeastOne(processInstanceId, d -> "task.completed".equals(d.eventType())
                 && Objects.equals(secondReviewTask.id(), d.taskId()));
+        completeWave2ExternalSteps(article);
+        awaitAtLeastOne(processInstanceId, d -> isTaskEvent(d)
+                && ("task.created".equals(d.eventType()) || "task.assigned".equals(d.eventType()))
+                && ArticleCycleProcess.TASK_VERIFY.equals(d.taskDefinitionKey()));
+        Await.until(() -> reload(article).getState() == ArticleState.MEANING_CLOSED,
+                WAIT,
+                POLL,
+                "Article did not reach MEANING_CLOSED after tVerify");
 
         assertThat(reload(article).getState()).isEqualTo(ArticleState.MEANING_CLOSED);
-        assertThat(actions(article)).extracting(WorkAction::getStatus).containsOnly(WorkActionStatus.DONE);
-        assertThat(engineClient.getProcessInstance(processInstanceId)).isEmpty();
+        assertThat(requireActiveUserTask(article, ArticleCycleProcess.TASK_VERIFY).taskDefinitionKey())
+                .isEqualTo(ArticleCycleProcess.TASK_VERIFY);
+        assertThat(engineClient.getProcessInstance(processInstanceId)).isPresent();
 
         awaitEveryEventAcknowledged(processInstanceId);
         assertEnginePayloadShape(processInstanceId);
