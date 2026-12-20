@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-`compose.yaml` поднимает весь стенд Editorial Lab на одной машине для разработки: приложение, его PostgreSQL 16, сервис `flowable-engine` (`ghcr.io/digitilius/flowable-engine:0.1.0`, версия зафиксирована) и собственный PostgreSQL 17 движка. Образ приложения собирается из `deploy/Dockerfile`.
+`compose.yaml` поднимает весь стенд Editorial Lab на одной машине для разработки: приложение, его PostgreSQL 16, сервис `flowable-engine` (`ghcr.io/digitilius/flowable-engine:0.2.0`, версия зафиксирована) и собственный PostgreSQL 17 движка. Образ приложения собирается из `deploy/Dockerfile`. Движок шлёт вебхуки задач на `http://app:8090/engine/webhooks` с общим `EDITORIAL_ENGINE_WEBHOOK_SECRET` из `.env`.
 
 ## Запуск
 
@@ -44,7 +44,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 | `web` | собирается из `deploy/web.Dockerfile` (nginx с SPA) | 3000 | `EDITORIAL_WEB_PORT` |
 | `app` | собирается из `deploy/Dockerfile` | 8090 | `EDITORIAL_APP_PORT` |
 | `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
-| `engine` | `ghcr.io/digitilius/flowable-engine:0.1.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
+| `engine` | `ghcr.io/digitilius/flowable-engine:0.2.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
 | `engine-db` | `postgres:17` | не публикуется | нет |
 
 Все опубликованные порты привязаны только к `127.0.0.1`. Значения по умолчанию обходят порты, которые обычно заняты на машине разработчика (5432–5437, 8080, 8085). База движка доступна только из сети compose. У каждого сервиса есть проверка здоровья, зависимый сервис стартует только после того, как его база стала healthy.
@@ -65,6 +65,7 @@ curl http://127.0.0.1:8086/actuator/health   # движок, тот же отв�
 | `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / обязателен | REST-учётная запись приложения |
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / обязателен | REST-учётная запись администратора движка |
 | `ENGINE_HISTORY_LEVEL` | `audit` | уровень истории Flowable |
+| `EDITORIAL_ENGINE_WEBHOOK_SECRET` | `dev-engine-webhook-secret` | Секрет HMAC для `POST /engine/webhooks`; должен совпадать у `app` и `engine` |
 | `EDITORIAL_SESSION_TIMEOUT` | `12h` (дефолт в приложении) | Если задано — передаётся в контейнер `app`; срок жизни cookie `JSESSIONID` для перезагрузки SPA / тихого authorize |
 
 У `ENGINE_APP_PASSWORD` и `ENGINE_ADMIN_PASSWORD` значений по умолчанию нет: без них `docker compose` останавливается с сообщением. Приложение обращается к движку по `http://engine:8080` под учёткой `ENGINE_APP_USER`, при старте деплоит определения процессов и запускает процесс для каждого нового материала; оно стартует, когда движок здоров, но продолжает работать, если движок упал.

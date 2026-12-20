@@ -18,7 +18,7 @@ import java.util.UUID;
  */
 public final class EngineContainers {
 
-    public static final String ENGINE_IMAGE = "ghcr.io/digitilius/flowable-engine:0.1.0";
+    public static final String ENGINE_IMAGE = "ghcr.io/digitilius/flowable-engine:0.2.0";
     public static final String APP_USER = "app";
     public static final String APP_PASSWORD = "app-" + UUID.randomUUID();
     public static final String WEBHOOK_SECRET = "webhook-" + UUID.randomUUID();
@@ -27,6 +27,7 @@ public final class EngineContainers {
     private static final String DB_PASSWORD = "db-" + UUID.randomUUID();
 
     private static GenericContainer<?> engine;
+    private static EngineWebhookRelay webhookRelay;
 
     private EngineContainers() {
     }
@@ -43,10 +44,33 @@ public final class EngineContainers {
         registry.add("editorial.engine.polling-enabled", () -> "false");
     }
 
+    public static EngineWebhookRelay webhookRelay() {
+        start();
+        return webhookRelay;
+    }
+
+    public static void setWebhookTarget(int appPort) {
+        webhookRelay().setTarget(appPort);
+    }
+
+    public static void clearWebhookTarget() {
+        if (webhookRelay != null) {
+            webhookRelay.clearTarget();
+        }
+    }
+
     public static synchronized GenericContainer<?> start() {
         if (engine != null) {
             return engine;
         }
+        try {
+            webhookRelay = EngineWebhookRelay.start();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to start webhook relay", e);
+        }
+        int relayPort = webhookRelay.port();
+        org.testcontainers.Testcontainers.exposeHostPorts(relayPort);
+
         Network network = Network.newNetwork();
         GenericContainer<?> database = new GenericContainer<>("postgres:17")
                 .withNetwork(network)
@@ -57,6 +81,7 @@ public final class EngineContainers {
                 .waitingFor(Wait.forLogMessage(".*database system is ready to accept connections.*\\s", 2)
                         .withStartupTimeout(Duration.ofMinutes(2)));
         database.start();
+        String webhookUrl = "http://host.testcontainers.internal:" + relayPort + "/engine/webhooks";
         GenericContainer<?> container = new GenericContainer<>(ENGINE_IMAGE)
                 .withNetwork(network)
                 .withExposedPorts(8080)
@@ -67,6 +92,8 @@ public final class EngineContainers {
                 .withEnv("ENGINE_APP_PASSWORD", APP_PASSWORD)
                 .withEnv("ENGINE_ADMIN_USER", "admin")
                 .withEnv("ENGINE_ADMIN_PASSWORD", ADMIN_PASSWORD)
+                .withEnv("ENGINE_WEBHOOK_URL", webhookUrl)
+                .withEnv("ENGINE_WEBHOOK_SECRET", WEBHOOK_SECRET)
                 .waitingFor(Wait.forHttp("/actuator/health").forPort(8080).forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(3)));
         container.start();

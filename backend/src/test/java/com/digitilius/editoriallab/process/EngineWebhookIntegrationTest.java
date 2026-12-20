@@ -19,8 +19,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The webhook receiver and the task projection against the real engine. Engine 0.1.0 sends no
- * webhooks yet, so the tests drive the engine over REST and send the signed events themselves.
+ * The webhook receiver and the task projection against the real engine. Engine 0.2.0 delivers live
+ * webhooks in CI; these tests still drive the receiver with hand-signed POSTs so signature and
+ * projection rules stay explicit without relying on delivery order.
  */
 class EngineWebhookIntegrationTest extends AbstractEngineIntegrationTest {
 

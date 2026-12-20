@@ -72,7 +72,7 @@ The article cycle runs as a BPMN process in [flowable-engine](https://github.com
 - `GET /actions` lists the open work actions of the current user across offices: assigned to one of the user's memberships, plus reviews waiting in the pool of offices where the user is an editor (filters `office`, `state`, `deadlineBefore`).
 - Polling at startup and every minute starts the process for DRAFT articles without one (created before step 1.7 or while the engine was down) and reconciles articles whose open work actions differ from the active engine tasks, so lost webhooks are caught up.
 
-The engine integration tests (`process/*IntegrationTest`) run the published image `ghcr.io/digitilius/flowable-engine:0.1.0` with Testcontainers on random ports; they are skipped when Docker is not available.
+The engine integration tests (`process/*IntegrationTest`) run the published image `ghcr.io/digitilius/flowable-engine:0.2.0` with Testcontainers on random ports; they are skipped when Docker is not available. Step 1.7.5 acceptance (`Step17AcceptanceIntegrationTest`) forwards live engine webhooks through a host relay to the app and only runs in CI with Docker. Compose sets `EDITORIAL_ENGINE_WEBHOOK_SECRET` on the app and the same value as `ENGINE_WEBHOOK_SECRET` on the engine.
 
 ## Import and export
 
