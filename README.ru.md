@@ -20,7 +20,7 @@ Digitilius Editorial Lab — редакторская лаборатория, в
 
 ## Соседние репозитории
 
-- [digitilius/flowable-engine](https://github.com/digitilius/flowable-engine): внешний движок процессов (Apache-2.0), запускается из опубликованного образа `ghcr.io/digitilius/flowable-engine:0.1.0`.
+- [digitilius/flowable-engine](https://github.com/digitilius/flowable-engine): внешний движок процессов (Apache-2.0), запускается из опубликованного образа `ghcr.io/digitilius/flowable-engine:0.2.0`. Локальный compose связывает живые вебхуки задач с приложением (`ENGINE_WEBHOOK_URL` / `EDITORIAL_ENGINE_WEBHOOK_SECRET`).
 - [digitilius/jmix-sse](https://github.com/digitilius/jmix-sse): живые обновления по SSE (нужен начиная с шага 1.5).
 - [digitilius/digitilius-llm-connection](https://github.com/digitilius/digitilius-llm-connection): подключения LLM BYOK (`online.digitilius:llm-connection-starter:0.2.1`).
 - [digitilius/jmix-notify](https://github.com/digitilius/jmix-notify): уведомления.

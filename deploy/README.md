@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-`compose.yaml` brings up the whole Editorial Lab stack on one machine for development: the application, its PostgreSQL 16, the `flowable-engine` service (`ghcr.io/digitilius/flowable-engine:0.1.0`, version pinned) and the engine's own PostgreSQL 17. The application image is built from `deploy/Dockerfile`.
+`compose.yaml` brings up the whole Editorial Lab stack on one machine for development: the application, its PostgreSQL 16, the `flowable-engine` service (`ghcr.io/digitilius/flowable-engine:0.2.0`, version pinned) and the engine's own PostgreSQL 17. The application image is built from `deploy/Dockerfile`. The engine posts task webhooks to `http://app:8090/engine/webhooks` using the shared `EDITORIAL_ENGINE_WEBHOOK_SECRET` from `.env`.
 
 ## Run
 
@@ -44,7 +44,7 @@ Uploaded and generated files (import, media, export) are stored in the `app-file
 | `web` | built from `deploy/web.Dockerfile` (nginx with the SPA) | 3000 | `EDITORIAL_WEB_PORT` |
 | `app` | built from `deploy/Dockerfile` | 8090 | `EDITORIAL_APP_PORT` |
 | `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
-| `engine` | `ghcr.io/digitilius/flowable-engine:0.1.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
+| `engine` | `ghcr.io/digitilius/flowable-engine:0.2.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
 | `engine-db` | `postgres:17` | not published | none |
 
 Every published port is bound to `127.0.0.1` only. The defaults avoid the ports that are commonly taken on developer machines (5432–5437, 8080, 8085). The engine's database is reachable only from the compose network. Each service has a health check, and a dependent service starts only after its database is healthy.
@@ -65,6 +65,7 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 | `ENGINE_APP_USER` / `ENGINE_APP_PASSWORD` | `app` / required | REST account of the application |
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
 | `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
+| `EDITORIAL_ENGINE_WEBHOOK_SECRET` | `dev-engine-webhook-secret` | HMAC secret for `POST /engine/webhooks`; must match on `app` and `engine` |
 | `EDITORIAL_SESSION_TIMEOUT` | `12h` (from app defaults) | Passed into the `app` container if set; controls AS `JSESSIONID` lifetime for SPA reload / silent authorize |
 
 `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application reaches the engine at `http://engine:8080` with the `ENGINE_APP_USER` account, deploys the process definitions at startup and starts a process for each new article; it starts after the engine is healthy but keeps working if the engine goes down.

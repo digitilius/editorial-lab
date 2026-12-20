@@ -63,6 +63,7 @@ services:
       EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS: http://localhost:${EDITORIAL_WEB_PORT:-3000}/,http://localhost:5173/
       EDITORIAL_ENGINE_USER: ${ENGINE_APP_USER:-app}
       EDITORIAL_ENGINE_PASSWORD: ${ENGINE_APP_PASSWORD:?Set ENGINE_APP_PASSWORD in deploy/.env (copy .env.example)}
+      EDITORIAL_ENGINE_WEBHOOK_SECRET: ${EDITORIAL_ENGINE_WEBHOOK_SECRET:-dev-engine-webhook-secret}
       SERVER_PORT: "8090"
     volumes:
       - app-files:/app/files
@@ -109,7 +110,7 @@ services:
 
   engine:
     # The version is pinned on purpose: never "latest".
-    image: ghcr.io/digitilius/flowable-engine:0.1.0
+    image: ghcr.io/digitilius/flowable-engine:0.2.0
     depends_on:
       engine-db:
         condition: service_healthy
@@ -123,6 +124,8 @@ services:
       ENGINE_ADMIN_USER: ${ENGINE_ADMIN_USER:-admin}
       ENGINE_ADMIN_PASSWORD: ${ENGINE_ADMIN_PASSWORD:?Set ENGINE_ADMIN_PASSWORD in deploy/.env (copy .env.example)}
       ENGINE_HISTORY_LEVEL: ${ENGINE_HISTORY_LEVEL:-audit}
+      ENGINE_WEBHOOK_URL: http://app:8090/engine/webhooks
+      ENGINE_WEBHOOK_SECRET: ${EDITORIAL_ENGINE_WEBHOOK_SECRET:-dev-engine-webhook-secret}
     ports:
       # Inside the container the engine listens on 8080; the host port is a parameter.
       - "127.0.0.1:${EDITORIAL_ENGINE_PORT:-8086}:8080"
