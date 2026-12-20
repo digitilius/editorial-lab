@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/260-alter-office-settings-default-model-connection.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <addColumn tableName="EDITLAB_OFFICE_SETTINGS">
+            <column name="DEFAULT_MODEL_CONNECTION_ID" type="${uuid.type}"/>
+        </addColumn>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_SETTINGS"
+                                 baseColumnNames="DEFAULT_MODEL_CONNECTION_ID"
+                                 referencedTableName="EDITLAB_MODEL_CONNECTION" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_SETTINGS_DEFAULT_MODEL_CONNECTION"/>
+
+        <createIndex indexName="IDX_EDITLAB_OFFICE_SETTINGS_DEFAULT_MODEL_CONNECTION"
+                     tableName="EDITLAB_OFFICE_SETTINGS">
+            <column name="DEFAULT_MODEL_CONNECTION_ID"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

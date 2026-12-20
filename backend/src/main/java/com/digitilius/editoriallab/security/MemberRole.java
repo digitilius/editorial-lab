@@ -20,6 +20,7 @@ import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
+import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.User;
@@ -117,5 +118,8 @@ public interface MemberRole {
     @EntityAttributePolicy(entityClass = EditorialMemory.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.READ, EntityPolicyAction.UPDATE})
+    @EntityPolicy(entityClass = ModelConnection.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     void read();
 }

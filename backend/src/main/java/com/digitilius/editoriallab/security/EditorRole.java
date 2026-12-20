@@ -6,9 +6,13 @@ package com.digitilius.editoriallab.security;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialMemory;
+import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.UsageRecord;
+import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.security.model.EntityPolicyAction;
 import io.jmix.security.model.SecurityScope;
+import io.jmix.security.role.annotation.EntityAttributePolicy;
 import io.jmix.security.role.annotation.EntityPolicy;
 import io.jmix.security.role.annotation.ResourceRole;
 
@@ -32,5 +36,12 @@ public interface EditorRole extends MemberRole {
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
     @EntityPolicy(entityClass = EditorialMemory.class,
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.DELETE})
+    @EntityPolicy(entityClass = ModelConnection.class, actions = {
+            EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = UsageRecord.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     void modifyDictionariesAndSettings();
 }
