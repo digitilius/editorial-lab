@@ -8,7 +8,7 @@
 
 Docker with Compose v2 is required. Run the commands from this directory.
 
-The application image build resolves `jmix-sse` from GitHub Packages and needs a token with `read:packages`. Export your GitHub user name and token in the shell (do not put them in `.env` unless you accept the risk of committing secrets by mistake):
+The application image build resolves `jmix-sse` and `digitilius-llm-connection` from GitHub Packages and needs a token with `read:packages`. Export your GitHub user name and token in the shell (do not put them in `.env` unless you accept the risk of committing secrets by mistake):
 
 ```bash
 export GPR_USER=<GitHub user name>

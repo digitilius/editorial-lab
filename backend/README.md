@@ -5,6 +5,8 @@
 The Jmix 3 backend of Editorial Lab (Jmix 3.1.1, Spring Boot 4.1, Java 21, Gradle 9.8, base package `com.digitilius.editoriallab`).
 Step 1.1 skeleton: the Jmix admin UI, the Authorization Server add-on (placeholder client only), Russian translation, PostgreSQL through Liquibase and Spring Boot Actuator.
 
+Dependencies on GitHub Packages: `com.digitilius:jmix-sse-starter` and `online.digitilius:llm-connection-starter:0.2.0` (same `gpr.user`/`gpr.key` as the root [README](../README.md)).
+
 ## Build and test
 
 ```bash
@@ -84,6 +86,7 @@ Required environment variables (startup fails with a clear message if they are m
 | Variable | Requirement |
 | --- | --- |
 | `EDITORIAL_FILES_SIGNING_SECRET` | At least 32 characters |
+| `EDITORIAL_LLM_ENCRYPTION_PASSWORD` | At least 32 characters (BYOK API key encryption; see `ProdDeploymentRequirements`) |
 | `EDITORIAL_SPA_REDIRECT_URIS` | HTTPS SPA callback URL(s), comma-separated if several |
 | `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` | HTTPS post-logout URL(s) |
 
