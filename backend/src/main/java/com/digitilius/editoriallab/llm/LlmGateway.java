@@ -4,6 +4,11 @@
 package com.digitilius.editoriallab.llm;
 
 /**
- * Marker for the LLM gateway SPI (methods added in a later track).
+ * Single entry point to language models for checks, writer, and chat.
  */
-public interface LlmGateway {}
+public interface LlmGateway {
+
+    <T> LlmResult<T> call(CallContext ctx, LlmRequest<T> req) throws LlmException;
+
+    LlmStream stream(CallContext ctx, LlmRequest<String> req) throws LlmException;
+}
