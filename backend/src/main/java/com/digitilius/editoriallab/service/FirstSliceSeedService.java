@@ -4,16 +4,11 @@
 package com.digitilius.editoriallab.service;
 
 import com.digitilius.editoriallab.config.FirstSliceSeedProperties;
-import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.OfficeSettings;
-import com.digitilius.editoriallab.entity.Prompt;
-import com.digitilius.editoriallab.entity.PromptPurpose;
-import com.digitilius.editoriallab.entity.PromptStatus;
-import com.digitilius.editoriallab.entity.PromptVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.security.AdminRole;
 import com.digitilius.editoriallab.security.EditorRole;
@@ -32,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 /**
@@ -97,50 +91,6 @@ public class FirstSliceSeedService {
                         role(UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE)
                 )
         );
-        ensurePlatformPromptCheckStyleStamps();
-    }
-
-    private void ensurePlatformPromptCheckStyleStamps() {
-        Prompt prompt = dataManager.load(Prompt.class)
-                .query("select p from editlab_Prompt p where p.code = :code and p.office is null")
-                .parameter("code", "check.style_stamps")
-                .optional()
-                .orElseGet(() -> {
-                    Prompt created = dataManager.create(Prompt.class);
-                    created.setCode("check.style_stamps");
-                    created.setPurpose(PromptPurpose.CHECK);
-                    created.setCheckType(CheckType.STYLE);
-                    created.setDescription("Platform prompt for style stamp detection (seed).");
-                    return dataManager.save(created);
-                });
-
-        boolean hasAnyVersion = dataManager.loadValue(
-                        "select count(pv) from editlab_PromptVersion pv where pv.prompt.id = :promptId",
-                        Long.class)
-                .parameter("promptId", prompt.getId())
-                .one() > 0;
-        if (hasAnyVersion) {
-            return;
-        }
-
-        User admin = dataManager.load(User.class)
-                .query("select u from editlab_User u where u.username = :username")
-                .parameter("username", ADMIN_USERNAME)
-                .optional()
-                .orElse(null);
-        if (admin == null) {
-            LOG.warn("First-slice seed: skipping check.style_stamps version because admin user is missing");
-            return;
-        }
-
-        PromptVersion version = dataManager.create(PromptVersion.class);
-        version.setPrompt(prompt);
-        version.setNumber(1);
-        version.setText("Detect editorial style stamps in the following text:\n\n{{text}}");
-        version.setStatus(PromptStatus.APPROVED);
-        version.setAuthor(admin);
-        version.setApprovedAt(OffsetDateTime.now());
-        dataManager.save(version);
     }
 
     private EditorialOffice findOrCreateOffice() {
