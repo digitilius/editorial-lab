@@ -63,7 +63,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestPropertySource(
         properties = {
-            "main.datasource.url=jdbc:hsqldb:mem:step415_llm_acceptance;DB_CLOSE_DELAY=-1",
+            "main.datasource.url=jdbc:hsqldb:mem:step415_llm_acceptance;DB_CLOSE_DELAY=-1;shutdown=true",
             "db-scheduler.enabled=true",
             "db-scheduler.polling-interval=PT1H",
             "db-scheduler.threads=1",
