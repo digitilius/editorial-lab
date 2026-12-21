@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Local stack: the SPA (web), the application, its PostgreSQL, the flowable-engine service and the engine's own
-# PostgreSQL.
+# PostgreSQL, Flowset Control (Flowable admin UI) and its PostgreSQL.
 #
 #   cp .env.example .env     # once; .env is not tracked by git
 #   docker compose up -d --build
 #
 # Run the commands from this directory (deploy/). Host ports are parameters (see .env.example); every published
-# port is bound to 127.0.0.1 only. The engine's PostgreSQL is not published on the host at all.
+# port is bound to 127.0.0.1 only. The engine's PostgreSQL and Flowset Control's PostgreSQL are not published on
+# the host at all.
 name: editorial-lab
 
 secrets:
@@ -136,7 +137,47 @@ services:
       retries: 12
       start_period: 30s
 
+  flowset-control-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: flowsetcontrol
+      POSTGRES_USER: flowsetcontrol
+      POSTGRES_PASSWORD: ${FLOWSET_CONTROL_DB_PASSWORD:-flowsetcontrol}
+    # No "ports": reachable only from the compose network.
+    volumes:
+      - flowset-control-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowsetcontrol -d flowsetcontrol"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  flowset-control:
+    # Pinned on purpose: never "latest". Built from github.com/digitilius/flowset-control-community (tag v0.1.0-flowable).
+    image: ghcr.io/digitilius/flowset-control-community:0.1.0-flowable
+    depends_on:
+      engine:
+        condition: service_healthy
+      flowset-control-db:
+        condition: service_healthy
+    environment:
+      MAIN_DATASOURCE_URL: jdbc:postgresql://flowset-control-db:5432/flowsetcontrol
+      MAIN_DATASOURCE_USERNAME: flowsetcontrol
+      MAIN_DATASOURCE_PASSWORD: ${FLOWSET_CONTROL_DB_PASSWORD:-flowsetcontrol}
+      SERVER_PORT: "8081"
+      UI_LOGIN_DEFAULTUSERNAME: ${FLOWSET_CONTROL_UI_USERNAME:-flowset}
+      UI_LOGIN_DEFAULTPASSWORD: ${FLOWSET_CONTROL_UI_PASSWORD:?Set FLOWSET_CONTROL_UI_PASSWORD in deploy/.env (copy .env.example)}
+    ports:
+      - "127.0.0.1:${FLOWSET_CONTROL_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health 2>/dev/null | grep -q UP || curl -fsS http://localhost:8081/actuator/health 2>/dev/null | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
 volumes:
   app-pgdata:
   app-files:
   engine-pgdata:
+  flowset-control-pgdata:

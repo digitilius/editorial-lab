@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-`compose.yaml` brings up the whole Editorial Lab stack on one machine for development: the application, its PostgreSQL 16, the `flowable-engine` service (`ghcr.io/digitilius/flowable-engine:0.2.0`, version pinned) and the engine's own PostgreSQL 17. The application image is built from `deploy/Dockerfile`. The engine posts task webhooks to `http://app:8090/engine/webhooks` using the shared `EDITORIAL_ENGINE_WEBHOOK_SECRET` from `.env`.
+`compose.yaml` brings up the whole Editorial Lab stack on one machine for development: the application, its PostgreSQL 16, the `flowable-engine` service (`ghcr.io/digitilius/flowable-engine:0.2.0`, version pinned) and the engine's own PostgreSQL 17, plus **Flowset Control** (`ghcr.io/digitilius/flowset-control-community:0.1.0-flowable`, version pinned) with PostgreSQL 16 for its metadata. The application image is built from `deploy/Dockerfile`. The engine posts task webhooks to `http://app:8090/engine/webhooks` using the shared `EDITORIAL_ENGINE_WEBHOOK_SECRET` from `.env`.
 
 ## Run
 
@@ -27,13 +27,14 @@ Check it:
 ```bash
 curl http://127.0.0.1:8090/actuator/health   # {"groups":["liveness","readiness"],"status":"UP"}
 curl http://127.0.0.1:8086/actuator/health   # the engine, the same answer
+curl http://127.0.0.1:8081/actuator/health    # Flowset Control (default `${FLOWSET_CONTROL_PORT:-8081}`)
 ```
 
 Open the editorial app at <http://localhost:3000> and sign in as one of the first-slice seed users (`anna`, `masha`; passwords from `.env`). Use `localhost`, not `127.0.0.1`: the SPA's OAuth redirect URIs are registered for `localhost`.
 
 The Jmix admin UI stays at <http://127.0.0.1:8090> (`admin` / `admin`, a development-only seed user).
 
-Stop the stack with `docker compose down`; add `-v` to delete the data volumes (`app-pgdata`, `app-files`, `engine-pgdata`).
+Stop the stack with `docker compose down`; add `-v` to delete the data volumes (`app-pgdata`, `app-files`, `engine-pgdata`, `flowset-control-pgdata`).
 
 Uploaded and generated files (import, media, export) are stored in the `app-files` Docker volume, mounted at `/app/files` in the application container.
 
@@ -46,8 +47,10 @@ Uploaded and generated files (import, media, export) are stored in the `app-file
 | `app-db` | `postgres:16` | 5438 | `EDITORIAL_DB_PORT` |
 | `engine` | `ghcr.io/digitilius/flowable-engine:0.2.0` | 8086 | `EDITORIAL_ENGINE_PORT` |
 | `engine-db` | `postgres:17` | not published | none |
+| `flowset-control` | `ghcr.io/digitilius/flowset-control-community:0.1.0-flowable` | 8081 | `FLOWSET_CONTROL_PORT` |
+| `flowset-control-db` | `postgres:16` | not published | none |
 
-Every published port is bound to `127.0.0.1` only. The defaults avoid the ports that are commonly taken on developer machines (5432–5437, 8080, 8085). The engine's database is reachable only from the compose network. Each service has a health check, and a dependent service starts only after its database is healthy.
+Every published port is bound to `127.0.0.1` only. The defaults avoid the ports that are commonly taken on developer machines (5432–5437, 8080, 8085). The `engine-db` and `flowset-control-db` databases are reachable only from the compose network. Each service has a health check, and a dependent service starts only after its database is healthy.
 
 ## Configuration
 
@@ -57,7 +60,7 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `EDITORIAL_WEB_PORT`, `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT` | 3000, 8090, 5438, 8086 | host ports, see above; the SPA redirect URIs follow `EDITORIAL_WEB_PORT` |
+| `EDITORIAL_WEB_PORT`, `EDITORIAL_APP_PORT`, `EDITORIAL_DB_PORT`, `EDITORIAL_ENGINE_PORT`, `FLOWSET_CONTROL_PORT` | 3000, 8090, 5438, 8086, 8081 | host ports on `127.0.0.1` only, see above; the SPA redirect URIs follow `EDITORIAL_WEB_PORT` |
 | `EDITORIAL_DB_PASSWORD` | `editlab` | application database password |
 | `EDITORIAL_BOOTSTRAP_CLIENT_SECRET` | `dev-only-change-me` | secret of the placeholder OAuth client |
 | `EDITORIAL_FILES_SIGNING_SECRET` | empty (random key) | HMAC key of signed image and export URLs, at least 32 characters; without it links break on restart |
@@ -66,11 +69,33 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 | `ENGINE_ADMIN_USER` / `ENGINE_ADMIN_PASSWORD` | `admin` / required | REST account of the engine administrator |
 | `ENGINE_HISTORY_LEVEL` | `audit` | Flowable history level |
 | `EDITORIAL_ENGINE_WEBHOOK_SECRET` | `dev-engine-webhook-secret` | HMAC secret for `POST /engine/webhooks`; must match on `app` and `engine` |
+| `FLOWSET_CONTROL_DB_PASSWORD` | `flowsetcontrol` | Flowset Control PostgreSQL password |
+| `FLOWSET_CONTROL_UI_USERNAME` / `FLOWSET_CONTROL_UI_PASSWORD` | `flowset` / required | Sign-in to the Flowset Control UI |
 | `EDITORIAL_SESSION_TIMEOUT` | `12h` (from app defaults) | Passed into the `app` container if set; controls AS `JSESSIONID` lifetime for SPA reload / silent authorize |
 
-`ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application reaches the engine at `http://engine:8080` with the `ENGINE_APP_USER` account, deploys the process definitions at startup and starts a process for each new article; it starts after the engine is healthy but keeps working if the engine goes down.
+`ENGINE_APP_PASSWORD`, `ENGINE_ADMIN_PASSWORD`, and `FLOWSET_CONTROL_UI_PASSWORD` have no default: `docker compose` stops with a message if they are not set. The application reaches the engine at `http://engine:8080` with the `ENGINE_APP_USER` account, deploys the process definitions at startup and starts a process for each new article; it starts after the engine is healthy but keeps working if the engine goes down. Registering the Flowable engine inside Flowset Control uses the existing `ENGINE_ADMIN_USER` and `ENGINE_ADMIN_PASSWORD` from `.env` (see below); no extra compose variables for that link.
 
 For Gradle builds on the host, the same token can live in `~/.gradle/gradle.properties` as `gpr.user` / `gpr.key`, or in `GITHUB_ACTOR` / `GITHUB_TOKEN`; see the root [README.md](../README.md#build-and-tests).
+
+## Flowset Control
+
+Flowset Control is a web console for inspecting and operating the Flowable engine. It is optional for everyday application development but completes the local operations story for Track 5.
+
+The compose stack uses a pinned public image **`ghcr.io/digitilius/flowset-control-community:0.1.0-flowable`** (never `latest`), built from [github.com/digitilius/flowset-control-community](https://github.com/digitilius/flowset-control-community) at tag **v0.1.0-flowable**.
+
+Open `http://127.0.0.1:<FLOWSET_CONTROL_PORT>` (default **8081**, **127.0.0.1** only). Sign in with `FLOWSET_CONTROL_UI_USERNAME` and `FLOWSET_CONTROL_UI_PASSWORD` from `.env`.
+
+After the first login, register the engine once in the UI (not via compose environment variables):
+
+- Engine type: **Flowable**
+- Base URL (from inside the compose network): **`http://engine:8080/process-api`**
+- Authentication: **HTTP Basic**
+- Username and password: **`ENGINE_ADMIN_USER`** and **`ENGINE_ADMIN_PASSWORD`** from `deploy/.env` (the engine's admin REST account; history level `audit` is already set on the engine via `ENGINE_HISTORY_LEVEL`).
+- Do **not** use `http://127.0.0.1:8086` here — Flowset Control calls the engine from inside Docker, not from the host browser.
+
+Flowset's own metadata lives in the `flowset-control-pgdata` volume. The engine connection is stored in that database after UI setup and survives restarts of the `flowset-control` container; `docker compose down -v` wipes it and you must register the engine again.
+
+The `flowset-control` service starts only after `engine` and `flowset-control-db` are healthy.
 
 ## SPA (web)
 
