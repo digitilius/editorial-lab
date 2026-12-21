@@ -218,6 +218,18 @@ class Step317StyleRepeatsCheckBlockTest {
             public org.slf4j.Logger log() {
                 return NOPLogger.NOP_LOGGER;
             }
+
+            @Override
+            public com.digitilius.editoriallab.llm.CallContext callContext() {
+                return new com.digitilius.editoriallab.llm.CallContext(
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        com.digitilius.editoriallab.entity.Purpose.CHECK,
+                        "test");
+            }
         };
     }
 }

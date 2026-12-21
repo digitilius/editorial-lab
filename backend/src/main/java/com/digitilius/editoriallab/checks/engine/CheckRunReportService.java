@@ -19,6 +19,8 @@ import tools.jackson.databind.node.ObjectNode;
 public class CheckRunReportService {
 
     public static final String EMPTY_REPORT = "{}";
+    public static final String SKIPPED_NO_PROMPT = "skipped_no_prompt";
+    public static final String SKIPPED_NO_INPUT = "skipped_no_input";
 
     private final ObjectMapper objectMapper;
 
@@ -69,16 +71,24 @@ public class CheckRunReportService {
         return List.copyOf(ids);
     }
 
+    public boolean isTerminalStatus(@org.springframework.lang.Nullable String status) {
+        return "ok".equals(status)
+                || "failed".equals(status)
+                || SKIPPED_NO_PROMPT.equals(status)
+                || SKIPPED_NO_INPUT.equals(status);
+    }
+
     public boolean allTerminal(ObjectNode reportRoot, List<String> expectedBlockIds) {
         return expectedBlockIds.stream()
-                .allMatch(id -> {
-                    String status = blockStatus(reportRoot, id);
-                    return "ok".equals(status) || "failed".equals(status);
-                });
+                .allMatch(id -> isTerminalStatus(blockStatus(reportRoot, id)));
     }
 
     public boolean anyOk(ObjectNode reportRoot, List<String> expectedBlockIds) {
         return expectedBlockIds.stream().anyMatch(id -> "ok".equals(blockStatus(reportRoot, id)));
+    }
+
+    public boolean anyFailed(ObjectNode reportRoot, List<String> expectedBlockIds) {
+        return expectedBlockIds.stream().anyMatch(id -> "failed".equals(blockStatus(reportRoot, id)));
     }
 
     public String mergeBlockSuccess(
@@ -129,6 +139,17 @@ public class CheckRunReportService {
             ObjectNode metricsNode = block.putObject("metrics");
             metrics.forEach((key, value) -> metricsNode.putPOJO(key, value));
         }
+        return write(reportRoot);
+    }
+
+    public String mergeBlockSkipped(ObjectNode reportRoot, String blockDescriptorId, String status) {
+        if (!SKIPPED_NO_PROMPT.equals(status) && !SKIPPED_NO_INPUT.equals(status)) {
+            throw new IllegalArgumentException("Invalid skipped block status: " + status);
+        }
+        ObjectNode blocks = blocksObject(reportRoot);
+        ObjectNode block = blocks.putObject(blockDescriptorId);
+        block.put("status", status);
+        block.putArray("findingIds");
         return write(reportRoot);
     }
 

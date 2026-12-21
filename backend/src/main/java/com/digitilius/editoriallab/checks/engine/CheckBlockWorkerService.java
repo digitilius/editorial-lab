@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.checks.engine;
 
+import com.digitilius.editoriallab.checks.exception.BlockSkipException;
 import com.digitilius.editoriallab.checks.exception.CheckBlockException;
 import com.digitilius.editoriallab.checks.exception.InvalidOutputException;
 import com.digitilius.editoriallab.checks.exception.QuotaExceededException;
@@ -12,6 +13,7 @@ import com.digitilius.editoriallab.checks.input.CheckInputService;
 import com.digitilius.editoriallab.checks.model.BlockDescriptor;
 import com.digitilius.editoriallab.checks.model.BlockResult;
 import com.digitilius.editoriallab.checks.model.CheckInput;
+import com.digitilius.editoriallab.checks.model.PromptVersionRef;
 import com.digitilius.editoriallab.checks.queue.CheckBlockWorkerProperties;
 import com.digitilius.editoriallab.checks.registry.CheckBlockRegistry;
 import com.digitilius.editoriallab.checks.spi.CheckBlock;
@@ -92,7 +94,22 @@ public class CheckBlockWorkerService {
 
         CheckBlock block = blockOpt.get();
         BlockDescriptor descriptor = block.descriptor();
-        CheckInput input = checkInputService.build(runId);
+        CheckInput base = checkInputService.build(runId);
+        CheckInput input = base;
+        if (!descriptor.promptCodes().isEmpty()) {
+            Map<String, PromptVersionRef> prompts = systemAuthenticator.withSystem(
+                    () -> checkInputService.tryResolvePrompts(descriptor.promptCodes(), base.officeId()));
+            if (prompts == null) {
+                lifecycle.completeBlockSkipped(
+                        runId,
+                        blockDescriptorId,
+                        CheckRunReportService.SKIPPED_NO_PROMPT,
+                        expectedBlockIds,
+                        eventLog);
+                return;
+            }
+            input = base.withPrompts(prompts);
+        }
 
         try {
             BlockResult result = runWithTimeout(block, input, run, descriptor);
@@ -106,6 +123,9 @@ public class CheckBlockWorkerService {
                     blockDescriptorId, expectedBlockIds, RetryableCheckBlockException.RetryKind.INVALID_OUTPUT);
         } catch (QuotaExceededException e) {
             markRunFailedQuota(runId, e.getMessage() == null ? "quota exceeded" : e.getMessage());
+        } catch (BlockSkipException e) {
+            lifecycle.completeBlockSkipped(
+                    runId, blockDescriptorId, e.blockStatus(), expectedBlockIds, eventLog);
         } catch (CheckBlockException e) {
             markBlockFailed(runId, blockDescriptorId, e.getMessage(), true, expectedBlockIds);
         } catch (RuntimeException e) {

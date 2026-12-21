@@ -147,6 +147,29 @@ public class CheckRunLifecycle {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void completeBlockSkipped(
+            UUID runId,
+            String blockDescriptorId,
+            String blockStatus,
+            List<String> expectedBlockIds,
+            EventLog eventLog) {
+        CheckRun run = lockCheckRun(runId);
+        if (run == null) {
+            return;
+        }
+        if (run.getStatus() == CheckRunStatus.FAILED || run.getStatus() == CheckRunStatus.OUTDATED) {
+            return;
+        }
+
+        ObjectNode report = reportService.parseReport(run.getReport());
+        findingWriter.deleteFindingsByIds(reportService.findingIds(report, blockDescriptorId));
+
+        run.setReport(reportService.mergeBlockSkipped(report, blockDescriptorId, blockStatus));
+        applyFinalizeIfReady(run, expectedBlockIds, eventLog);
+        dataManager.save(run);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markRunFailedQuota(UUID runId, String message, EventLog eventLog) {
         markRunFailed(runId, message, eventLog);
     }
@@ -181,8 +204,9 @@ public class CheckRunLifecycle {
         }
         OffsetDateTime now = timeSource.now().toOffsetDateTime();
         boolean anyOk = reportService.anyOk(report, expectedBlockIds);
+        boolean anyFailed = reportService.anyFailed(report, expectedBlockIds);
         run.setFinishedAt(now);
-        if (anyOk) {
+        if (anyOk || !anyFailed) {
             run.setStatus(CheckRunStatus.DONE);
             emitRunFinished(run, eventLog);
         } else {
@@ -210,7 +234,8 @@ public class CheckRunLifecycle {
                         .addFetchPlan(FetchPlan.BASE)
                         .add("article", FetchPlan.INSTANCE_NAME)
                         .add("office", FetchPlan.INSTANCE_NAME)
-                        .add("textVersion", FetchPlan.INSTANCE_NAME))
+                        .add("textVersion", FetchPlan.INSTANCE_NAME)
+                        .add("initiator", FetchPlan.INSTANCE_NAME))
                 .optional()
                 .orElse(null);
     }
