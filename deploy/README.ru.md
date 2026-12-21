@@ -77,6 +77,15 @@ curl http://127.0.0.1:8081/actuator/health   # Flowset Control (по умолч�
 
 Для сборки через Gradle на хосте тот же токен можно держать в `~/.gradle/gradle.properties` как `gpr.user` / `gpr.key` или в `GITHUB_ACTOR` / `GITHUB_TOKEN`; см. корневой [README.ru.md](../README.ru.md#сборка-и-тесты).
 
+## Подключение к модели (блоки проверок)
+
+Блоки `style.stamps` (волна 1), `requirements.coverage` и `facts.sources` (волна 2) вызывают модели через LLM-шлюз ([`docs/track-4-status.ru.md`](../docs/track-4-status.ru.md), часть 2). Нужно **хотя бы одно** активное подключение:
+
+- **Платформа:** админка Jmix на <http://127.0.0.1:8090> → «Подключения к моделям» (админ платформы). API-ключи шифруются `EDITORIAL_LLM_ENCRYPTION_PASSWORD` (`digitilius.llm.encryption-password`); в compose используется dev-значение из `application.properties`. Для нелокального развёртывания — не короче 32 символов ([`backend/README.md`](../backend/README.md#non-local-deployment-prod-profile), комментарий в [`deploy/.env.example`](.env.example)).
+- **BYOK редакции:** редактор через `GET/PUT /api/v1/offices/{id}/model-connection` (часть 1 в [`docs/track-4-status.ru.md`](../docs/track-4-status.ru.md)).
+
+Без разрешённого подключения LLM-блоки падают с понятной ошибкой в отчёте блока. Провал прогона волны 2 держит «Готов к выпуску», пока редактор не сделает override с причиной; провал `style.stamps` не роняет прогон STYLE волны 1. Платформенные промпты проверок (`check.style_stamps`, `check.requirements`, `check.facts_inventory`, `check.facts_sources`) сидируются при старте приложения (`PlatformCheckPromptSeeder`); вручную настраивать промпты для стандартных блоков не нужно.
+
 ## Flowset Control
 
 Flowset Control — веб-консоль для наблюдения и управления движком Flowable. Для повседневной разработки приложения она необязательна, но завершает локальную операционную историю трека 5.

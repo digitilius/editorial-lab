@@ -59,12 +59,16 @@ public sealed interface AnchorDraft {
 }
 
 public interface BlockContext {
-    LlmGateway llm();                  // CallContext уже заполнен: office, article, run, purpose=CHECK
+    LlmGateway llm();                  // вызовы через callContext()
+    CallContext callContext();         // office, article, run, blockId, membership, purpose=CHECK — для LlmGateway
     Clock clock();
     boolean cancelled();               // таймаут / отмена прогона — блок проверяет между шагами
     Logger log();
 }
 ```
+
+Реализация `BlockContext` — движок (`DefaultBlockContext`).
+
 Токены блок не считает: их пишет `LlmGateway` в `UsageRecord` с `runId` и `blockId` (`llm-gateway.md`).
 
 ## Детерминированные и LLM-блоки
@@ -75,6 +79,14 @@ public interface BlockContext {
 | Повторяемость | одинаковый вход → одинаковый выход | нет; кэш по хэшу блока + `promptVersion` + модели |
 | Промпты | нет | только `APPROVED` `PromptVersion`; нет утверждённой — блок не запускается, `SKIPPED_NO_PROMPT` |
 | Стоимость | 0 | токены в учёт; квоту проверяет движок до прогона |
+
+#### Пропуски и статусы блоков в отчёте (2026-12-21)
+
+- В `CheckRun.report` у блока: `ok` | `failed` | `skipped_no_prompt` | `skipped_no_input` (в REST — `done`, `failed`, те же skip-коды).
+- `skipped_no_prompt` — нет утверждённой версии промпта для офиса (движок до вызова блока).
+- `skipped_no_input` — блок сам сигнализирует `BlockSkipException` (нет требований, нет текста и т.п.).
+- Финализация прогона: все блоки терминальны; прогон `done`, если есть хотя бы один `ok` **или** нет ни одного `failed` (все пропущены — тоже `done`). Есть `failed` и нет `ok` — прогон `failed`.
+- Отсутствие подключения к модели (`connectionNotConfigured` из шлюза) — **не** пропуск: блок `failed` с текстом ошибки (`LlmCheckExceptionMapper`).
 
 ## BLOCK и DOCUMENT
 - `BLOCK` — блок смотрит каждый текстовый блок отдельно (с соседями для контекста). При `changedBlockIds ≠ ∅` движок даёт полный `blocks`, но блок обязан отдавать находки **только** по изменённым; находки по неизменённым переносятся с прошлого прогона (`../check-orchestration.md`).
@@ -114,6 +126,10 @@ public interface BlockContext {
 | `requirements.coverage` | requirements | LLM | DOCUMENT | 2 | requirement, mandatory; пункты — в `report` | `check.requirements` |
 | `facts.sources` | facts | LLM | DOCUMENT | 2 | fact: LIKELY_FALSE — mandatory, UNVERIFIED — advisory; все утверждения с ClaimStatus — в `report` | `check.facts_inventory`, `check.facts_sources` |
 Нет требований — `requirements.coverage` не запускается (`SKIPPED_NO_INPUT`). Нет источников — `facts.sources` даёт только инвентарь утверждений в `report`, находок нет.
+
+**Волна 1 и `style.stamps` (2026-12-21).** Блок в волне 1; при провале только штампов остальные блоки типа `style` могут завершиться `ok`, прогон `CheckType.STYLE` остаётся `done` (решение D1).
+
+**Источники для фактов (2026-12-21, D2).** Поле `CheckInput.sources` заполняет движок через SPI `SourceDocTextProvider` (пакет `checks.input`). До трека 6 (`SourceDocument`) продакшен-реализация возвращает пустой список: `facts.sources` выполняет только инвентарь в `report`, шаг верификации и находки по источникам не запускаются. Веб-поиск не используется.
 
 ## Решения (2026-11-03, рекомендации приняты)
 1. Один CheckRun на CheckType или на блок → **решено:** на CheckType; блоки — разделы отчёта.

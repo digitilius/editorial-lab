@@ -77,6 +77,15 @@ All values come from `deploy/.env` (copy it from `.env.example`). The example co
 
 For Gradle builds on the host, the same token can live in `~/.gradle/gradle.properties` as `gpr.user` / `gpr.key`, or in `GITHUB_ACTOR` / `GITHUB_TOKEN`; see the root [README.md](../README.md#build-and-tests).
 
+## LLM model connection (check blocks)
+
+The check blocks `style.stamps` (wave 1), `requirements.coverage` and `facts.sources` (wave 2) call models through the LLM gateway ([`docs/track-4-status.md`](../docs/track-4-status.md), Part 2). Configure **at least one** active connection:
+
+- **Platform:** Jmix admin at <http://127.0.0.1:8090> → «Подключения к моделям» (platform admin). API keys are encrypted with `EDITORIAL_LLM_ENCRYPTION_PASSWORD` (`digitilius.llm.encryption-password`); the compose stack uses the development default from `application.properties`. For non-local deployment set at least 32 characters ([`backend/README.md`](../backend/README.md#non-local-deployment-prod-profile), [`deploy/.env.example`](.env.example) comment).
+- **Office BYOK:** editor via `GET/PUT /api/v1/offices/{id}/model-connection` (see Part 1 in [`docs/track-4-status.md`](../docs/track-4-status.md)).
+
+Without a resolvable connection, LLM blocks fail with a clear block error. Wave 2 failed runs block «ready to release» until an editor override with a reason; a failed `style.stamps` block still leaves the wave 1 STYLE run done. Platform check prompts (`check.style_stamps`, `check.requirements`, `check.facts_inventory`, `check.facts_sources`) are seeded automatically on application start (`PlatformCheckPromptSeeder`); no manual prompt setup is required for the default check blocks.
+
 ## Flowset Control
 
 Flowset Control is a web console for inspecting and operating the Flowable engine. It is optional for everyday application development but completes the local operations story for Track 5.
