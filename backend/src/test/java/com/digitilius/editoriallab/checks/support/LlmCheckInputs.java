@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.checks.support;
 
 import com.digitilius.editoriallab.checks.model.CheckInput;
 import com.digitilius.editoriallab.checks.model.OfficeRules;
+import com.digitilius.editoriallab.checks.model.SourceDocText;
 import com.digitilius.editoriallab.checks.model.TextBlock;
 import java.util.List;
 import java.util.Set;
@@ -70,6 +71,27 @@ public final class LlmCheckInputs {
                 new OfficeRules(null, List.of(), Set.of()),
                 requirementsText,
                 List.of(),
+                null,
+                null);
+    }
+
+    public static CheckInput withSources(
+            List<TextBlock> blocks, List<SourceDocText> sources, Set<String> changedBlockIds) {
+        String plain = blocks.stream().map(TextBlock::text).reduce("", String::concat);
+        List<SourceDocText> sourceList = sources == null ? List.of() : sources;
+        return new CheckInput(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                1,
+                blocks,
+                changedBlockIds,
+                plain,
+                null,
+                new OfficeRules(null, List.of(), Set.of()),
+                null,
+                sourceList,
                 null,
                 null);
     }
