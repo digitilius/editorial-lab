@@ -50,6 +50,11 @@ public final class FakeLlmGateway implements LlmGateway {
         return List.copyOf(recorded);
     }
 
+    public void reset() {
+        queues.clear();
+        recorded.clear();
+    }
+
     public Optional<LlmRequest<?>> lastRequest() {
         if (recorded.isEmpty()) {
             return Optional.empty();
