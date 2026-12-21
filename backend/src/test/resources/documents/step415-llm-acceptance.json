@@ -1,0 +1,69 @@
+{
+  "type": "doc",
+  "attrs": {
+    "schemaVersion": 1
+  },
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "blockId": "b_415h000001",
+        "level": 1
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Почему Kafka не очередь"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_415p000002"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "В версии появился KRaft."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_415p000003"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Он сказал \"привет\" всем."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_415p000005"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Мы строили дом. Потом снова строили."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "blockId": "b_415p000004"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Бюджет 100 млн в 2020 на пять лет."
+        }
+      ]
+    }
+  ]
+}
