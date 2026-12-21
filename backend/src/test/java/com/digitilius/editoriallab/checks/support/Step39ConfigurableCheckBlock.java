@@ -63,13 +63,21 @@ public final class Step39ConfigurableCheckBlock implements CheckBlock {
             String id,
             com.digitilius.editoriallab.entity.CheckType checkType,
             com.digitilius.editoriallab.checks.model.BlockScope scope) {
+        return descriptor(id, checkType, scope, Set.of());
+    }
+
+    public static BlockDescriptor descriptor(
+            String id,
+            com.digitilius.editoriallab.entity.CheckType checkType,
+            com.digitilius.editoriallab.checks.model.BlockScope scope,
+            Set<String> promptCodes) {
         return new BlockDescriptor(
                 id,
                 checkType,
                 com.digitilius.editoriallab.checks.model.BlockEngine.DETERMINISTIC,
                 scope,
                 1,
-                Set.of(),
+                promptCodes,
                 Duration.ofSeconds(30),
                 false);
     }

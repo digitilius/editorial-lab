@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.checks.spi;
 
+import com.digitilius.editoriallab.llm.CallContext;
 import com.digitilius.editoriallab.llm.LlmGateway;
 import java.time.Clock;
 import org.slf4j.Logger;
@@ -19,4 +20,6 @@ public interface BlockContext {
     boolean cancelled();
 
     Logger log();
+
+    CallContext callContext();
 }

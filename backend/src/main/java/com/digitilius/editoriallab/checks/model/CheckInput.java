@@ -34,4 +34,22 @@ public record CheckInput(
         sources = sources == null ? List.of() : List.copyOf(sources);
         prompts = prompts == null ? Map.of() : Map.copyOf(prompts);
     }
+
+    public CheckInput withPrompts(Map<String, PromptVersionRef> prompts) {
+        return new CheckInput(
+                runId,
+                articleId,
+                officeId,
+                versionId,
+                versionNumber,
+                blocks,
+                changedBlockIds,
+                plainText,
+                blockRanges,
+                rules,
+                requirementsText,
+                sources,
+                platform,
+                prompts);
+    }
 }
