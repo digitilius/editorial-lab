@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.test_support.TestEventCleanup;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.core.security.UserRepository;
@@ -47,6 +48,7 @@ public class Step32FindingEntitiesTest {
     Anchor anchorOne;
     Anchor anchorTwo;
     Source source;
+    Source articleSource;
 
     @Test
     void savesAndLoadsFindingsAnchorsAndSources() {
@@ -158,6 +160,16 @@ public class Step32FindingEntitiesTest {
         source.setRetrievedAt(retrievedAt);
         source = dataManager.save(source);
 
+        UUID articleSourceDocId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        articleSource = dataManager.create(Source.class);
+        articleSource.setFinding(machineFinding);
+        articleSource.setOffice(machineFinding.getOffice());
+        articleSource.setKind(SourceKind.ARTICLE);
+        articleSource.setSourceDocumentId(articleSourceDocId);
+        articleSource.setTitle("Linked article source");
+        articleSource.setSnippet("Snippet from source document");
+        articleSource = dataManager.save(articleSource);
+
         Finding loadedMachine =
                 dataManager.load(Finding.class).id(machineFinding.getId()).one();
         Finding loadedHuman = dataManager.load(Finding.class).id(humanFinding.getId()).one();
@@ -205,6 +217,10 @@ public class Step32FindingEntitiesTest {
         assertThat(loadedSource.getTitle()).isEqualTo("Evidence page");
         assertThat(loadedSource.getSnippet()).isEqualTo("Supporting snippet text");
         assertThat(loadedSource.getRetrievedAt()).isEqualTo(retrievedAt);
+        Source loadedArticleSource = dataManager.load(Source.class).id(articleSource.getId()).one();
+        assertThat(loadedArticleSource.getKind()).isEqualTo(SourceKind.ARTICLE);
+        assertThat(loadedArticleSource.getSourceDocumentId()).isEqualTo(articleSourceDocId);
+        assertThat(loadedArticleSource.getUrl()).isNull();
 
         assertThat(FindingType.fromId("requirement")).isEqualTo(FindingType.REQUIREMENT);
         assertThat(FindingStatus.fromId(40)).isEqualTo(FindingStatus.REJECTED);
@@ -217,6 +233,7 @@ public class Step32FindingEntitiesTest {
     @AfterEach
     void tearDown() {
         TestEventCleanup.deleteForOffices(dataManager, List.of(office));
+        removeFresh(articleSource);
         removeFresh(source);
         removeFresh(anchorTwo);
         removeFresh(anchorOne);
