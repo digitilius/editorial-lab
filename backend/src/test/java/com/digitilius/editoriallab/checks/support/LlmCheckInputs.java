@@ -53,4 +53,24 @@ public final class LlmCheckInputs {
                 null,
                 null);
     }
+
+    public static CheckInput withRequirements(
+            String requirementsText, List<TextBlock> blocks, Set<String> changedBlockIds) {
+        String plain = blocks.stream().map(TextBlock::text).reduce("", String::concat);
+        return new CheckInput(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                1,
+                blocks,
+                changedBlockIds,
+                plain,
+                null,
+                new OfficeRules(null, List.of(), Set.of()),
+                requirementsText,
+                List.of(),
+                null,
+                null);
+    }
 }
