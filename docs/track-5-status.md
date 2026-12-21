@@ -4,11 +4,12 @@
 
 Parent issue [#270](https://github.com/digitilius/editorial-lab/issues/270) delivers the MVP article process on the
 external Flowable engine: BPMN v2, check waves, verification, release, guards with override, and reject. Sub-issue
-**5.9** ([#280](https://github.com/digitilius/editorial-lab/issues/280)) adds this page and
-`Step5AcceptanceIntegrationTest` (`Closes #280`). The parent stays **open** until **5.10** (Flowset Control) lands or
-is explicitly deferred.
+**5.9** ([#280](https://github.com/digitilius/editorial-lab/issues/280)) added this page and
+`Step5AcceptanceIntegrationTest`. Sub-issue **5.10** ([#281](https://github.com/digitilius/editorial-lab/issues/281))
+adds Flowset Control to the local compose stack (`Closes #281`). Track 5 is complete when **5.10** merges; the reviewer
+closes parent **#270** separately (summary comment on the parent), not via `Closes #270` on the 5.10 PR.
 
-## Status (2026-12-20)
+## Status (2026-12-21)
 
 | Step | Issue | PR | Title (short) |
 | --- | --- | --- | --- |
@@ -21,8 +22,8 @@ is explicitly deferred.
 | 5.6 | [#277](https://github.com/digitilius/editorial-lab/issues/277) | [#288](https://github.com/digitilius/editorial-lab/pull/288) | `FindingGuard` |
 | 5.7 | [#278](https://github.com/digitilius/editorial-lab/issues/278) | [#289](https://github.com/digitilius/editorial-lab/pull/289) | Ready, publish, override |
 | 5.8 | [#279](https://github.com/digitilius/editorial-lab/issues/279) | [#290](https://github.com/digitilius/editorial-lab/pull/290) | Reject |
-| 5.9 | [#280](https://github.com/digitilius/editorial-lab/issues/280) | this PR | Acceptance test and status |
-| 5.10 | [#281](https://github.com/digitilius/editorial-lab/issues/281) | pending | Flowset Control image and compose |
+| 5.9 | [#280](https://github.com/digitilius/editorial-lab/issues/280) | [#291](https://github.com/digitilius/editorial-lab/pull/291) | Acceptance test and status |
+| 5.10 | [#281](https://github.com/digitilius/editorial-lab/issues/281) | this PR | Flowset Control image and compose |
 
 ## What was delivered
 
@@ -39,13 +40,8 @@ is explicitly deferred.
   guarded transitions, override publish path, and reject scenarios (CI with Docker).
 - **Test harness:** `EngineExternalJobTestDriver` exposes `pollOnce()` to process-level tests; wave-2 engine tests
   release foreign external job locks from acquired batches (same pattern as `acquireExternalJob`).
-
-## 5.10 not delivered
-
-**Flowset Control** (admin UI image `stasmakarov/flowset-control-community` pushed to GHCR and wired in
-`deploy/compose.yaml`) is **not** in this tree. The image publish workflow cannot push to that registry with the
-available token (**403**). Sub-issue **5.10** and parent **#270** remain open until it ships or is deferred in the
-decisions log.
+- **Flowset Control** in `deploy/compose.yaml`: pinned image `ghcr.io/digitilius/flowset-control-community:0.1.0-flowable`,
+  dedicated PostgreSQL volume, one-time Flowable engine registration documented in [deploy/README.md](../deploy/README.md).
 
 ## How to verify
 
@@ -58,6 +54,9 @@ cd backend
 - Full gate on the PR: `./gradlew build` in CI.
 - Step 1.7 acceptance (`Step17AcceptanceIntegrationTest`) still covers submit / return / close-meaning without live
   check enqueue; Track 5 acceptance covers waves, guards, override, publish, and reject.
+- For **5.10**: from `deploy/`, `docker compose up -d --wait`, then
+  `curl -fsS http://127.0.0.1:8081/actuator/health | grep UP` (or the configured `FLOWSET_CONTROL_PORT`); manual
+  Flowset → Flowable connection per deploy README.
 
 ## Configuration flags
 
@@ -76,14 +75,14 @@ cd backend
 - No **writer** branch in BPMN (Track 6).
 - Engine integration and Track 5 acceptance run against the **shared container** only in CI; local runs without Docker
   skip them.
-- **5.10** (Flowset Control) pending — see above.
 - Step 5 acceptance does **not** use the Step 1.7 webhook relay; it drives the panel synchronously and reconciles
   explicitly (equivalent end state, weaker timing guarantees than live webhook delivery).
 - Exact **count** of `state.changed` events on publish is not asserted (publish may emit additional plain transitions).
 
 ## PR checklist (implementation plan §7)
 
-- **Plan step:** Track 5, sub-issue 5.9 ([#280](https://github.com/digitilius/editorial-lab/issues/280)).
-- **Closes:** [#280](https://github.com/digitilius/editorial-lab/issues/280); parent #270 stays open for 5.10.
-- **Contract / DB / BPMN:** no changes in this PR (tests and documentation only).
-- **Data:** synthetic offices and articles in integration tests only.
+- **Plan step:** Track 5, sub-issue 5.10 ([#281](https://github.com/digitilius/editorial-lab/issues/281)).
+- **Closes:** [#281](https://github.com/digitilius/editorial-lab/issues/281) only (parent **#270** closed by the reviewer after merge).
+- **Contract / DB / BPMN:** unchanged.
+- **How to verify:** compose YAML sanity; `docker compose up -d --wait` and Flowset health; deploy README engine registration; `Step5AcceptanceIntegrationTest` unchanged in CI.
+- **Flags:** compose and deploy docs only; new volume `flowset-control-pgdata`; pinned third-party image.
