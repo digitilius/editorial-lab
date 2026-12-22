@@ -66,6 +66,21 @@ public class PandocRunner {
         return new String(out, StandardCharsets.UTF_8);
     }
 
+    /** Converts a docx file to plain text (sandboxed). */
+    public String docxToPlain(Path docx, Path workDir) {
+        long size;
+        try {
+            size = Files.size(docx);
+        } catch (IOException e) {
+            throw new PandocException(PandocException.Reason.INVALID_INPUT, "Cannot read the docx file", e);
+        }
+        requireInputSize(size);
+        byte[] out = run(List.of(
+                "--sandbox", "-f", "docx", "-t", "plain", "--wrap=none", "--track-changes=accept",
+                docx.toAbsolutePath().toString()), null, workDir);
+        return new String(out, StandardCharsets.UTF_8).strip();
+    }
+
     /** Converts GitHub-flavoured markdown to the Pandoc JSON AST. */
     public String markdownToAst(String markdown) {
         return runText(List.of("--sandbox", "-f", "gfm", "-t", "json"), markdown);

@@ -13,8 +13,16 @@ import com.digitilius.editoriallab.api.generated.model.SourceDocument;
 import com.digitilius.editoriallab.api.generated.model.SourceDocumentCreate;
 import com.digitilius.editoriallab.api.service.SourceApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.lang.Nullable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -33,9 +41,27 @@ public class NotImplementedWriterController implements WriterApi {
     }
 
     @Override
+    @PostMapping(
+            value = WriterApi.PATH_ADD_SOURCE,
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = {MediaType.APPLICATION_JSON_VALUE, "application/problem+json"})
+    @ResponseStatus(HttpStatus.CREATED)
     public SourceDocument addSource(UUID id, SourceDocumentCreate sourceDocumentCreate) {
         UUID userId = currentUserService.requireUserId();
         return sourceApiService.addSource(userId, id, sourceDocumentCreate);
+    }
+
+    @PostMapping(
+            value = WriterApi.PATH_ADD_SOURCE,
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = {MediaType.APPLICATION_JSON_VALUE, "application/problem+json"})
+    @ResponseStatus(HttpStatus.CREATED)
+    SourceDocument addSourceFromFile(
+            @PathVariable("id") UUID id,
+            @RequestPart(value = "file", required = true) MultipartFile file,
+            @RequestParam(value = "title", required = false) @Nullable String title) {
+        UUID userId = currentUserService.requireUserId();
+        return sourceApiService.addSourceFromFile(userId, id, file, title);
     }
 
     @Override

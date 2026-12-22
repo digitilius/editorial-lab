@@ -7,27 +7,37 @@ import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.SourceDocument;
+import com.digitilius.editoriallab.entity.SourceDocumentKind;
+import com.digitilius.editoriallab.files.ContentStorage;
 import com.digitilius.editoriallab.test_support.OpenApiResponseValidator;
 import io.jmix.core.FetchPlan;
+import io.jmix.core.FileRef;
 import io.jmix.core.SaveContext;
 import io.jmix.data.PersistenceHints;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
 
     private final HttpClient http = HttpClient.newHttpClient();
+
+    @Autowired
+    ContentStorage contentStorage;
 
     @AfterEach
     @Override
@@ -74,8 +84,8 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
         HttpResponse<String> response = client.postJson(
                 "/api/v1" + sourcesPath(articleId),
                 token,
-                "{\"kind\":\"transcript\",\"title\":\"Interview\",\"text\":" + objectMapper.writeValueAsString(text)
-                        + "}");
+                "{\"kind\":\"transcript\",\"title\":\"Interview\",\"text\":"
+                        + objectMapper.writeValueAsString(text) + "}");
         assertThat(response.statusCode()).isEqualTo(201);
         assertThat(objectMapper.readTree(response.body()).path("kind").asString()).isEqualTo("transcript");
     }
@@ -122,8 +132,7 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
         HttpResponse<String> titleTooLong = client.postJson(
                 "/api/v1" + sourcesPath(articleId),
                 token,
-                "{\"kind\":\"note\",\"title\":" + objectMapper.writeValueAsString(longTitle)
-                        + ",\"text\":\"ok\"}");
+                "{\"kind\":\"note\",\"title\":" + objectMapper.writeValueAsString(longTitle) + ",\"text\":\"ok\"}");
         assertThat(titleTooLong.statusCode()).isEqualTo(400);
         assertThat(client.readProblem(titleTooLong).path("detail").asString()).contains("title");
 
@@ -151,16 +160,168 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     @Test
-    void multipartUploadReturnsValidationProblem() throws Exception {
+    void malformedJsonBodyReturnsValidationProblem() throws Exception {
         String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
-        UUID articleId = createArticleViaApi(token, "Multipart");
-        HttpResponse<String> response = postMultipart(token, articleId);
+        UUID articleId = createArticleViaApi(token, "Bad JSON");
+        HttpResponse<String> response = client.postJson(
+                "/api/v1" + sourcesPath(articleId), token, "{not-json");
         assertThat(response.statusCode()).isEqualTo(400);
-        JsonNode problem = client.readProblem(response);
-        assertThat(problem.path("code").asString()).isEqualTo("VALIDATION");
-        assertThat(problem.path("detail").asString()).isEqualTo("File sources are not supported yet");
-        assertThat(response.headers().firstValue("Content-Type").orElse(""))
-                .contains("application/problem+json");
+        assertThat(client.readProblem(response).path("detail").asString())
+                .isEqualTo("Request body is not valid JSON");
+    }
+
+    @Test
+    void multipartTxtUploadValidatesAgainstOpenApi() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "File source");
+        String path = sourcesPath(articleId);
+        byte[] bytes = "Meeting notes line one".getBytes(StandardCharsets.UTF_8);
+        HttpResponse<String> response = postMultipart(token, articleId, "notes.txt", "text/plain", bytes, null);
+        assertThat(response.statusCode()).isEqualTo(201);
+        OpenApiResponseValidator.assertValidPost(path, response);
+        JsonNode body = objectMapper.readTree(response.body());
+        assertThat(body.path("kind").asString()).isEqualTo("file");
+        assertThat(body.path("title").asString()).isEqualTo("notes");
+        assertThat(body.path("textPreview").asString()).contains("Meeting notes");
+        assertThat(body.path("fileUrl").asString()).isNotBlank();
+    }
+
+    @Test
+    void multipartDecodesWindows1251Txt() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "1251");
+        Charset charset = Charset.forName("windows-1251");
+        byte[] bytes = "Кириллица".getBytes(charset);
+        HttpResponse<String> response = postMultipart(token, articleId, "cyrillic.txt", "text/plain", bytes, null);
+        assertThat(response.statusCode()).isEqualTo(201);
+        UUID sourceId = UUID.fromString(objectMapper.readTree(response.body()).path("id").asString());
+        SourceDocument stored = dataManager.load(SourceDocument.class).id(sourceId).one();
+        assertThat(stored.getText()).isEqualTo("Кириллица");
+    }
+
+    @Test
+    void multipartAcceptsMarkdownFile() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "MD");
+        byte[] bytes = "# Heading\n\nBody".getBytes(StandardCharsets.UTF_8);
+        HttpResponse<String> response = postMultipart(token, articleId, "readme.md", "text/markdown", bytes, null);
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(objectMapper.readTree(response.body()).path("textPreview").asString()).contains("# Heading");
+    }
+
+    @Test
+    void multipartAcceptsDocxFixture() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "DOCX");
+        byte[] docx;
+        try (InputStream stream = getClass().getResourceAsStream("/fixtures/report.docx")) {
+            assertThat(stream).isNotNull();
+            docx = stream.readAllBytes();
+        }
+        HttpResponse<String> response =
+                postMultipart(token, articleId, "report.docx", "application/octet-stream", docx, null);
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(objectMapper.readTree(response.body()).path("textPreview").asString()).isNotBlank();
+        assertThat(objectMapper.readTree(response.body()).path("title").asString()).isEqualTo("report");
+    }
+
+    @Test
+    void multipartRejectsPdf() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "PDF");
+        HttpResponse<String> response =
+                postMultipart(token, articleId, "paper.pdf", "application/pdf", "%PDF-".getBytes(StandardCharsets.UTF_8), null);
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(client.readProblem(response).path("detail").asString())
+                .isEqualTo("PDF sources are not supported yet");
+    }
+
+    @Test
+    void multipartRejectsUnsupportedExtension() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "ZIP");
+        HttpResponse<String> response =
+                postMultipart(token, articleId, "archive.zip", "application/zip", new byte[] {1, 2, 3}, null);
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(client.readProblem(response).path("detail").asString()).isEqualTo("Unsupported file type");
+    }
+
+    @Test
+    void multipartRejectsEmptyFile() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Empty file");
+        HttpResponse<String> response =
+                postMultipart(token, articleId, "empty.txt", "text/plain", new byte[0], null);
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(client.readProblem(response).path("detail").asString()).isEqualTo("file has no extractable text");
+    }
+
+    @Test
+    void multipartRequiresFilePart() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "No file part");
+        String boundary = "----source" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        writePart(body, boundary, "title", null, null, "Only title".getBytes(StandardCharsets.UTF_8));
+        body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(local("/api/v1" + sourcesPath(articleId)))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(client.readProblem(response).path("detail").asString()).isEqualTo("file is required");
+    }
+
+    @Test
+    void multipartHonorsTitleParameter() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Given title");
+        HttpResponse<String> response = postMultipart(
+                token, articleId, "ignored.txt", "text/plain", "text".getBytes(StandardCharsets.UTF_8), "Custom title");
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(objectMapper.readTree(response.body()).path("title").asString()).isEqualTo("Custom title");
+    }
+
+    @Test
+    void fileUrlServesOriginalBytesWithoutBearer() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Download");
+        byte[] bytes = "download me".getBytes(StandardCharsets.UTF_8);
+        HttpResponse<String> created =
+                postMultipart(token, articleId, "dl.txt", "text/plain", bytes, null);
+        assertThat(created.statusCode()).isEqualTo(201);
+        URI fileUrl = URI.create(objectMapper.readTree(created.body()).path("fileUrl").asString());
+        HttpResponse<byte[]> served = getBytes(fileUrl);
+        assertThat(served.statusCode()).isEqualTo(200);
+        assertThat(served.body()).isEqualTo(bytes);
+        assertThat(served.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(value -> assertThat(value.replace(" ", "")).isEqualTo("text/plain;charset=utf-8"));
+    }
+
+    @Test
+    void deleteFileSourceRemovesRowAndInvalidatesSignedUrl() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Delete file");
+        byte[] bytes = "to delete".getBytes(StandardCharsets.UTF_8);
+        HttpResponse<String> created =
+                postMultipart(token, articleId, "gone.txt", "text/plain", bytes, null);
+        assertThat(created.statusCode()).isEqualTo(201);
+        JsonNode body = objectMapper.readTree(created.body());
+        UUID sourceId = UUID.fromString(body.path("id").asString());
+        URI fileUrl = URI.create(body.path("fileUrl").asString());
+        FileRef fileRef = dataManager.load(SourceDocument.class).id(sourceId).one().getFile();
+
+        HttpResponse<String> deleted = client.delete("/api/v1/sources/" + sourceId, token);
+        assertThat(deleted.statusCode()).isEqualTo(204);
+        assertThat(getBytes(fileUrl).statusCode()).isEqualTo(404);
+        assertThat(dataManager.load(SourceDocument.class).id(sourceId).optional()).isEmpty();
+        assertThatThrownBy(() -> {
+            try (InputStream ignored = contentStorage.open(fileRef)) {
+                // opened
+            }
+        }).isInstanceOf(Exception.class);
     }
 
     @Test
@@ -223,6 +384,11 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
         assertThat(fieldsContainSources(afterDelete)).isTrue();
     }
 
+    private HttpResponse<byte[]> getBytes(URI url) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(url).GET().build();
+        return http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+    }
+
     private HttpResponse<String> postNote(String token, UUID articleId, String title, String text) throws Exception {
         return client.postJson(
                 "/api/v1" + sourcesPath(articleId),
@@ -231,10 +397,15 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
                         + ",\"text\":" + objectMapper.writeValueAsString(text) + "}");
     }
 
-    private HttpResponse<String> postMultipart(String token, UUID articleId) throws Exception {
+    private HttpResponse<String> postMultipart(
+            String token, UUID articleId, String fileName, String contentType, byte[] content, String title)
+            throws Exception {
         String boundary = "----source" + UUID.randomUUID();
         ByteArrayOutputStream body = new ByteArrayOutputStream();
-        writePart(body, boundary, "file", "dummy.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+        if (title != null) {
+            writePart(body, boundary, "title", null, null, title.getBytes(StandardCharsets.UTF_8));
+        }
+        writePart(body, boundary, "file", fileName, contentType, content);
         body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         HttpRequest request = HttpRequest.newBuilder(local("/api/v1" + sourcesPath(articleId)))
                 .header("Authorization", "Bearer " + token)
@@ -249,7 +420,7 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     private static void writePart(ByteArrayOutputStream body, String boundary, String name, String fileName,
-                                  String contentType, byte[] content) throws Exception {
+            String contentType, byte[] content) throws Exception {
         StringBuilder head = new StringBuilder("--").append(boundary).append("\r\n")
                 .append("Content-Disposition: form-data; name=\"").append(name).append('"');
         if (fileName != null) {
@@ -281,9 +452,19 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
                 .query("select s from editlab_SourceDocument s where s.article.id = :articleId")
                 .parameter("articleId", articleId)
                 .list()
-                .forEach(source -> dataManager.save(new SaveContext()
-                        .removing(source)
-                        .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true)));
+                .forEach(source -> {
+                    FileRef file = source.getKind() == SourceDocumentKind.FILE ? source.getFile() : null;
+                    dataManager.save(new SaveContext()
+                            .removing(source)
+                            .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true));
+                    if (file != null) {
+                        try {
+                            contentStorage.delete(file);
+                        } catch (RuntimeException ignored) {
+                            // Best-effort cleanup in tests.
+                        }
+                    }
+                });
     }
 
     private boolean fieldsContainSources(Event event) throws Exception {
