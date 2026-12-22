@@ -68,7 +68,7 @@ describe("ActionPanelHeader", () => {
 
     renderHeader();
 
-    expect(await screen.findByText("На проверке")).toBeInTheDocument();
+    expect(await screen.findByText("На приёмке")).toBeInTheDocument();
     expect(screen.getByText("Текущий шаг: review")).toBeInTheDocument();
     expect(screen.getByText("Исполнитель: Мария Редактор")).toBeInTheDocument();
 
@@ -103,7 +103,7 @@ describe("ActionPanelHeader", () => {
 
     renderHeader();
 
-    expect(await screen.findByText("Назначение")).toBeInTheDocument();
+    expect(await screen.findByText("Задание")).toBeInTheDocument();
     expect(screen.getByText("Исполнитель не назначен")).toBeInTheDocument();
     expect(screen.queryByText(/Текущий шаг:/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Отклонить" })).toBeDisabled();

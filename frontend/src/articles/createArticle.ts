@@ -144,6 +144,26 @@ export async function createFromImport(input: {
   );
 }
 
+export async function createFromWriter(input: {
+  office: string;
+  title: string;
+  requirementsText?: string;
+  deadline?: string;
+}): Promise<Article> {
+  return unwrap(
+    await apiClient.POST("/articles", {
+      body: {
+        office: input.office,
+        title: input.title.trim(),
+        source: "writer",
+        textFormat: "plain",
+        requirementsText: trimOrUndefined(input.requirementsText),
+        deadline: trimOrUndefined(input.deadline),
+      },
+    }),
+  );
+}
+
 const KNOWN_FIELDS = new Set(["title", "office", "text", "requirementsText", "deadline", "file"]);
 
 function pointerField(pointer: string | undefined): string | null {

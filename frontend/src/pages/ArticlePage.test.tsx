@@ -130,6 +130,9 @@ function sampleFinding(
 
 function stubArticleResponses({
   canEdit = true,
+  state,
+  source,
+  requirementsText,
   doc = paragraphDoc(),
   media = [],
   versions = [],
@@ -139,6 +142,9 @@ function stubArticleResponses({
   me = defaultMe(),
 }: {
   canEdit?: boolean;
+  state?: components["schemas"]["ArticleState"];
+  source?: components["schemas"]["ArticleSource"];
+  requirementsText?: string | null;
   doc?: unknown;
   media?: components["schemas"]["Media"][];
   versions?: unknown[];
@@ -154,6 +160,12 @@ function stubArticleResponses({
         id: articleId,
         title: "Материал для проверки",
         office: { id: "office-1", name: "Тестовая редакция" },
+        ...(state ? { state } : {}),
+        ...(source ? { source } : {}),
+        ...(requirementsText !== undefined ? { requirementsText } : {}),
+        ...(state === "draft"
+          ? { author: { membershipId: "00000000-0000-4000-8000-000000000902", displayName: "Автор" } }
+          : {}),
         canEdit,
       });
     }
@@ -237,6 +249,44 @@ function lastUpdateHandler(onSpy: ReturnType<typeof vi.spyOn>): () => void {
 }
 
 describe("ArticlePage", () => {
+  it("shows writer assignment layout without the text editor when state is assignment", async () => {
+    stubArticleResponses({
+      state: "assignment",
+      source: "writer",
+      requirementsText: "Напишите обзор рынка",
+      doc: paragraphDoc(""),
+      panel: panelResponse({ state: "assignment", currentAction: "write", buttons: [] }),
+    });
+    renderPage();
+
+    expect(await screen.findByRole("tab", { name: "Писатель" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Текст" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("writer-assignment-panel")).toBeInTheDocument();
+    expect(screen.getByText("Напишите обзор рынка")).toBeInTheDocument();
+    expect(screen.getByTestId("writer-placeholder-sources")).toHaveTextContent(
+      "Источники появятся здесь",
+    );
+    expect(screen.getByTestId("writer-placeholder-outline")).toHaveTextContent("План появится здесь");
+    expect(screen.getByTestId("writer-placeholder-chat")).toHaveTextContent(
+      "Чат с агентом появится здесь",
+    );
+    expect(document.querySelector(".ProseMirror")).toBeNull();
+    expect(screen.queryByText("Первый абзац черновика")).not.toBeInTheDocument();
+  });
+
+  it("shows the text tab for a writer article in draft state", async () => {
+    stubArticleResponses({
+      state: "draft",
+      source: "writer",
+      requirementsText: "Тема материала",
+    });
+    renderPage();
+
+    expect(await screen.findByRole("tab", { name: "Текст" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Писатель" })).not.toBeInTheDocument();
+    expect(screen.getByText("Первый абзац черновика")).toBeInTheDocument();
+  });
+
   it("renders a paragraph from the working draft", async () => {
     stubArticleResponses();
     renderPage(["Проверьте оформление врезки"]);

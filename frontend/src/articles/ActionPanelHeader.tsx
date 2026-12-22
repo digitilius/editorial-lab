@@ -7,21 +7,11 @@ import { useState } from "react";
 
 import { apiClient } from "../api/client";
 import { ApiError, unwrap } from "../api/problem";
+import { articleStateLabel } from "../api/labels";
 import type { components } from "../api/schema";
 import { PanelActionDialog } from "./PanelActionDialog";
 
 type ActionButton = components["schemas"]["ActionButton"];
-type ArticleState = components["schemas"]["ArticleState"];
-
-const stateLabels: Record<ArticleState, string> = {
-  assignment: "Назначение",
-  draft: "Черновик",
-  review: "На проверке",
-  meaningClosed: "Смысл закрыт",
-  readyToRelease: "Готов к выпуску",
-  published: "Опубликован",
-  rejected: "Отклонён",
-};
 
 export function ActionPanelHeader({
   articleId,
@@ -69,7 +59,7 @@ export function ActionPanelHeader({
   return (
     <Stack gap={4} maw={520}>
       <Group gap="xs" wrap="wrap">
-        <Badge variant="light">{stateLabels[panel.state] ?? panel.state}</Badge>
+        <Badge variant="light">{articleStateLabel[panel.state] ?? panel.state}</Badge>
         {panel.currentAction && (
           <Text size="sm" c="dimmed">
             Текущий шаг: {panel.currentAction}

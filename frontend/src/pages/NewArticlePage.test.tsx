@@ -307,6 +307,62 @@ describe("NewArticlePage", () => {
     expect(calls.filter((c) => c.path === "/api/v1/articles" && c.method === "POST")).toHaveLength(2);
   });
 
+  it("renders writer mode without paste or upload inputs", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { user } = renderPage();
+
+    await user.click(await screen.findByText("Поручить писателю"));
+
+    expect(screen.queryByLabelText(/Текст/)).not.toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.getByLabelText(/Название/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Требования/)).toBeInTheDocument();
+  });
+
+  it("requires requirements in writer mode and does not send requests", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { user } = renderPage();
+
+    await user.click(await screen.findByText("Поручить писателю"));
+    await user.type(await screen.findByLabelText(/Название/), "Writer article");
+    await user.click(screen.getByRole("button", { name: "Создать материал" }));
+
+    expect(await screen.findByText("Укажите требования для писателя")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("writer mode success posts source writer and navigates to the article", async () => {
+    const fetchMock = vi.fn(async (input: Request) => {
+      expect(new URL(input.url).pathname).toBe("/api/v1/articles");
+      const body = await input.clone().json();
+      expect(body).toMatchObject({
+        office: "office-1",
+        title: "Agent task",
+        source: "writer",
+        requirementsText: "Cover the summit",
+        textFormat: "plain",
+      });
+      return jsonResponse(201, { id: "article-writer", title: "Agent task" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { user, invalidateSpy } = renderPage();
+
+    await user.click(await screen.findByText("Поручить писателю"));
+    await user.type(await screen.findByLabelText(/Название/), "Agent task");
+    await user.type(screen.getByLabelText(/Требования/), "Cover the summit");
+    await user.click(screen.getByRole("button", { name: "Создать материал" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location")).toHaveTextContent("/articles/article-writer");
+    });
+
+    const keys = invalidateSpy.mock.calls.map((call) => (call[0] as { queryKey?: unknown[] }).queryKey);
+    expect(keys).toContainEqual(["actions"]);
+    expect(keys).toContainEqual(["articles"]);
+  });
+
   it("stops the import and does not create an article when the page is left", async () => {
     const fetchMock = vi.fn(async (input: Request) => {
       const url = new URL(input.url);
