@@ -7,7 +7,9 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.User;
+import com.digitilius.editoriallab.entity.UserKind;
 import com.digitilius.editoriallab.security.AdminRole;
+import com.digitilius.editoriallab.service.AgentIdentityService;
 import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
 import com.digitilius.editoriallab.security.OwnArticlesRole;
@@ -115,6 +117,32 @@ class FirstSliceSeedIntegrationTest {
                 .isEqualTo(1);
         assertThat(roleAssignmentCount(masha.getUsername(), UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE))
                 .isEqualTo(1);
+
+        assertThat(agentMembershipCount(office.getId())).isEqualTo(1);
+        Membership agentMembership = loadAgentMembership(office.getId());
+        assertThat(agentMembership.getRole()).isEqualTo(MembershipRole.AUTHOR);
+        User agentUser = agentMembership.getUser();
+        assertThat(agentUser.getKind()).isEqualTo(UserKind.AGENT);
+        assertThat(agentUser.getUsername()).isEqualTo(AgentIdentityService.agentUsername(office));
+    }
+
+    private long agentMembershipCount(UUID officeId) {
+        return dataManager.loadValue(
+                        "select count(m) from editlab_Membership m "
+                                + "where m.office.id = :officeId and m.user.kind = :kind",
+                        Long.class)
+                .parameter("officeId", officeId)
+                .parameter("kind", UserKind.AGENT.getId())
+                .one();
+    }
+
+    private Membership loadAgentMembership(UUID officeId) {
+        return dataManager.load(Membership.class)
+                .query("select m from editlab_Membership m join fetch m.user "
+                        + "where m.office.id = :officeId and m.user.kind = :kind")
+                .parameter("officeId", officeId)
+                .parameter("kind", UserKind.AGENT.getId())
+                .one();
     }
 
     private EditorialOffice loadOffice(String slug) {
