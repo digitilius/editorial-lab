@@ -9,6 +9,7 @@ import {
   ImportTimeoutError,
   createFromImport,
   createFromPaste,
+  createFromWriter,
   fieldErrors,
   splitServerErrors,
   uploadDocx,
@@ -132,6 +133,34 @@ describe("uploadDocx", () => {
     await expect(uploadDocx("office-1", file, { pollIntervalMs: 0, timeoutMs: 0 })).rejects.toBeInstanceOf(
       ImportTimeoutError,
     );
+  });
+});
+
+describe("createFromWriter", () => {
+  it("sends source writer with trimmed title and omits empty optional fields", async () => {
+    const fetchMock = vi.fn(async (input: Request) => {
+      expect(input.method).toBe("POST");
+      expect(new URL(input.url).pathname).toBe("/api/v1/articles");
+      expect(await input.clone().json()).toEqual({
+        office: "office-1",
+        title: "Writer topic",
+        source: "writer",
+        textFormat: "plain",
+        requirementsText: "Do research",
+      });
+      return jsonResponse(201, { id: "article-w", title: "Writer topic" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const article = await createFromWriter({
+      office: "office-1",
+      title: "  Writer topic  ",
+      requirementsText: "Do research",
+      deadline: "  ",
+    });
+
+    expect(article.id).toBe("article-w");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

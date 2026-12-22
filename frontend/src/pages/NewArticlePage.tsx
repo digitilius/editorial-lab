@@ -26,13 +26,14 @@ import {
   MAX_DOCX_BYTES,
   createFromImport,
   createFromPaste,
+  createFromWriter,
   splitServerErrors,
   uploadDocx,
   type TextFormat,
 } from "../articles/createArticle";
 import { useMe } from "../auth/useMe";
 
-type SourceMode = "paste" | "upload";
+type SourceMode = "paste" | "upload" | "writer";
 
 interface FieldState {
   office: string | null;
@@ -189,7 +190,7 @@ export function NewArticlePage() {
       if (!fields.text.trim()) {
         next.text = "Вставьте текст";
       }
-    } else {
+    } else if (mode === "upload") {
       if (!fields.file) {
         next.file = "Выберите файл";
       } else if (!isDocxFile(fields.file)) {
@@ -197,6 +198,8 @@ export function NewArticlePage() {
       } else if (fields.file.size > MAX_DOCX_BYTES) {
         next.file = "Файл больше 20 МБ";
       }
+    } else if (!fields.requirementsText.trim()) {
+      next.requirementsText = "Укажите требования для писателя";
     }
     return next;
   }
@@ -230,6 +233,14 @@ export function NewArticlePage() {
           title,
           text: fields.text,
           textFormat: fields.textFormat,
+          requirementsText,
+          deadline,
+        });
+      } else if (mode === "writer") {
+        setSubmitting("creating");
+        article = await createFromWriter({
+          office,
+          title,
           requirementsText,
           deadline,
         });
@@ -287,7 +298,7 @@ export function NewArticlePage() {
         "title",
         "requirementsText",
         "deadline",
-        mode === "paste" ? "text" : "file",
+        ...(mode === "paste" ? (["text"] as const) : mode === "upload" ? (["file"] as const) : []),
       ]);
       const { fields: serverFieldErrors, other } = splitServerErrors(error, visibleFields);
       if (Object.keys(serverFieldErrors).length > 0) {
@@ -370,6 +381,7 @@ export function NewArticlePage() {
               data={[
                 { value: "paste", label: "Вставить текст" },
                 { value: "upload", label: "Загрузить docx" },
+                { value: "writer", label: "Поручить писателю" },
               ]}
               disabled={busy}
             />
@@ -384,14 +396,14 @@ export function NewArticlePage() {
               onChange={(value) => setField("text", value)}
               onFormatChange={(value) => setField("textFormat", value)}
             />
-          ) : (
+          ) : mode === "upload" ? (
             <UploadSource
               value={fields.file}
               error={errors.file}
               disabled={busy}
               onChange={(value) => setField("file", value)}
             />
-          )}
+          ) : null}
 
           {importFailure && (
             <Alert color="red" title="Не удалось импортировать файл">

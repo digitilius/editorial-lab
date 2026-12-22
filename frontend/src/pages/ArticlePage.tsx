@@ -33,6 +33,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
+import { WriterAssignmentPanel } from "../articles/WriterAssignmentPanel";
 import { DraftSaveStatus } from "../articles/DraftSaveStatus";
 import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
 import { VersionsPanel } from "../articles/VersionsPanel";
@@ -70,6 +71,55 @@ interface ArticleLocationState {
 }
 
 const EMPTY_FINDINGS: readonly Finding[] = [];
+
+function AssignmentArticleShell({
+  articleId,
+  article,
+  warnings,
+}: {
+  articleId: string;
+  article: components["schemas"]["Article"];
+  warnings: string[];
+}) {
+  return (
+    <Stack gap="md" maw={960}>
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <div>
+          <Title order={2}>{article.title}</Title>
+          <Text c="dimmed">{article.office.name}</Text>
+        </div>
+        <ActionPanelHeader articleId={articleId} />
+      </Group>
+      {warnings.length > 0 && (
+        <Alert color="yellow" title="Предупреждения импорта">
+          <Stack gap={4}>
+            {warnings.map((warning, index) => (
+              <Text key={`${index}-${warning}`} size="sm">
+                {warning}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
+      <Tabs defaultValue="writer" keepMounted>
+        <Tabs.List>
+          <Tabs.Tab value="writer">Писатель</Tabs.Tab>
+          <Tabs.Tab value="versions">Версии</Tabs.Tab>
+          <Tabs.Tab value="checks">Проверки</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="writer" pt="md">
+          <WriterAssignmentPanel article={article} />
+        </Tabs.Panel>
+        <Tabs.Panel value="versions" pt="md">
+          <VersionsPanel articleId={articleId} />
+        </Tabs.Panel>
+        <Tabs.Panel value="checks" pt="md">
+          <ChecksPassportPanel articleId={articleId} />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
 
 function ArticleWorkspace({
   articleId,
@@ -554,11 +604,24 @@ export function ArticlePage() {
     );
   }
 
+  const article = articleQuery.data;
+
+  if (article.state === "assignment") {
+    return (
+      <AssignmentArticleShell
+        key={id}
+        articleId={id}
+        article={article}
+        warnings={warnings}
+      />
+    );
+  }
+
   return (
     <ArticleWorkspace
       key={id}
       articleId={id}
-      article={articleQuery.data}
+      article={article}
       initialDraft={draftQuery.data}
       warnings={warnings}
     />

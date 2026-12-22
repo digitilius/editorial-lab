@@ -80,7 +80,7 @@ describe("PanelActionDialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Подтвердить" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(await screen.findByText("На проверке")).toBeInTheDocument();
+    expect(await screen.findByText("На приёмке")).toBeInTheDocument();
     expect(screen.getByText("Действие выполнено")).toBeInTheDocument();
 
     const post = (fetchMock.mock.calls as unknown as Array<[Request]>)
