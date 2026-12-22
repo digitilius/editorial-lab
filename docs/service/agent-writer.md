@@ -20,7 +20,7 @@
 - **План** — атрибут материала `outline` (jsonb), меняется через чат; история — в сообщениях чата (решено 2026-11-03).
 - **Сообщение чата** (ChatMessage, в `../model/entities.md`): article, authorKind (human / agent), membership (для человека), text, blockRefs, findingRefs, proposedChange (опц.), at.
 - **Версия**: `authorKind` (human / agent), `model` (для агента).
-- Агент — не членство; исполнитель шага «Черновик от агента» — системный.
+- Агент — системный `User` с `kind=agent` и членством в редакции (роль `author`); исполнитель шага «Задание агенту: черновик» в BPMN v3 — это членство (`writerId` на user task `tWriter`), см. `architecture/processes.md` и D2 в журнале решений (2026-12-21).
 - Расход на написание и чат — в учёт редакции; цель расхода (writing / chat / check) vs `UsageKind` — деньги позже (2026-11-03).
 - Промпты агента — только утверждённые версии после ревью человеком (`PromptVersion`, 2026-11-03).
 

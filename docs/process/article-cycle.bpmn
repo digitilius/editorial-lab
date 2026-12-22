@@ -6,14 +6,26 @@
     <participant id="pool" name="Цикл материала MVP" processRef="mvpArticleCycle" />
   </collaboration>
   <process id="mvpArticleCycle" name="Цикл материала MVP" isExecutable="true">
-    <documentation>Трек 5, BPMN v2 (2026-12-20). Исполняется на внешнем движке Flowable 8 (digitilius/flowable-engine): в BPMN нет delegateExpression, taskListener и Spring-бинов. Ядро стартует процесс при создании материала и передаёт переменные: articleId (business key), authorId, officeId (tenantId), waveTimeout (ISO-8601 duration; в проде по умолчанию PT15M задаёт ядро при старте, в тестах — например PT3S). Исход приёмки — в reviewDecision при complete задачи tReview (closeMeaning, return, reject). Состояние материала, передача версий и проверки переходов — в ядре (состояние выводится из активной user task; guards при действии → 422 TRANSITION_BLOCKED и override). Ветка писателя — трек 6. Тот же ключ процесса, что у first-slice (mvpArticleCycle); при переключении деплоя в 5.3 это будет версия 2. Отклонение на приёмке (REVIEW): reviewDecision = reject при complete tReview, шлюз gwReview → endRejected; граничное message rejectRequested (bRej) только на tDraft. Между сдачей (complete tDraft) и появлением tReview (ожидание волны 1) активной user task нет — ядро сохраняет состояние DRAFT.</documentation>
+    <documentation>Трек 6, BPMN v3 (2026-12-21) на базе v2 (2026-12-20). Исполняется на внешнем движке Flowable 8 (digitilius/flowable-engine): в BPMN нет delegateExpression, taskListener и Spring-бинов. Ядро стартует процесс при создании материала и передаёт переменные: articleId (business key), authorId, officeId (tenantId), waveTimeout (ISO-8601 duration; в проде по умолчанию PT15M задаёт ядро при старте, в тестах — например PT3S), при необходимости writerMode и writerId (id членства агента с ролью author). Переменные ядро передаёт строками (type: "string"). До 6.7 ядро может не передавать writerMode — шлюз gwWriter по умолчанию ведёт в tDraft. Версионирование: ключ процесса mvpArticleCycle; деплой по хешу BPMN (article-cycle-&lt;hash&gt;) — новый BPMN = новая версия определения; экземпляры на старом деплое (v2) дорабатывают своё определение. Исход приёмки — в reviewDecision при complete задачи tReview (closeMeaning, return, reject). Состояние материала, передача версий и проверки переходов — в ядре (состояние выводится из активной user task; guards при действии → 422 TRANSITION_BLOCKED и override). tWriter ядро завершает после версии 1 от агента (6.14) или при take-over (6.8). Граничного rejectRequested на tWriter нет. Отклонение на приёмке (REVIEW): reviewDecision = reject при complete tReview, шлюз gwReview → endRejected; граничное message rejectRequested (bRej) только на tDraft. Между сдачей (complete tDraft) и появлением tReview (ожидание волны 1) активной user task нет — ядро сохраняет состояние DRAFT.</documentation>
     <startEvent id="start" name="Материал создан">
-      <documentation>Ядро стартует процесс при создании материала (ArticleService), business key = articleId; переменные articleId, authorId, officeId, waveTimeout.</documentation>
+      <documentation>Ядро стартует процесс при создании материала (ArticleService), business key = articleId; переменные articleId, authorId, officeId, waveTimeout; опционально writerMode ('true' — ветка писателя) и writerId (членство агента).</documentation>
       <outgoing>f1</outgoing>
     </startEvent>
+    <exclusiveGateway id="gwWriter" name="Режим писателя?" default="fWriterNo">
+      <documentation>Шлюз по writerMode. Default (переменная отсутствует или не строка 'true') → tDraft. writerMode = 'true' → tWriter. Условие без delegateExpression: ${execution.getVariable('writerMode') == 'true'}.</documentation>
+      <incoming>f1</incoming>
+      <outgoing>fWriterNo</outgoing>
+      <outgoing>fWriterYes</outgoing>
+    </exclusiveGateway>
+    <userTask id="tWriter" name="Задание агенту: черновик" flowable:assignee="${writerId}">
+      <documentation>Исполнитель: агент (assignee = id членства с ролью author, User.kind = agent). Состояние материала ASSIGNMENT, тип действия write. Ядро завершает задачу после версии 1 от агента (трек 6.14) или при take-over (6.8). Граничного rejectRequested на этой задаче нет.</documentation>
+      <incoming>fWriterYes</incoming>
+      <outgoing>fWriterDone</outgoing>
+    </userTask>
     <userTask id="tDraft" name="Черновик и самопроверка" flowable:assignee="${authorId}">
       <documentation>Исполнитель: автор (assignee = ${authorId}). Состояние DRAFT, тип действия self_check. Действие submit («Сдать»): ядро фиксирует версию с передачей и завершает задачу → stWave1. Редактор может отклонить из черновика — граничное interrupting message rejectRequested (bRej), не с приёмки.</documentation>
-      <incoming>f1</incoming>
+      <incoming>fWriterNo</incoming>
+      <incoming>fWriterDone</incoming>
       <incoming>fReturn</incoming>
       <outgoing>f2</outgoing>
     </userTask>
@@ -87,7 +99,12 @@
       <incoming>fReject</incoming>
       <incoming>fRejB</incoming>
     </endEvent>
-    <sequenceFlow id="f1" sourceRef="start" targetRef="tDraft" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="gwWriter" />
+    <sequenceFlow id="fWriterNo" name="Обычный старт" sourceRef="gwWriter" targetRef="tDraft" />
+    <sequenceFlow id="fWriterYes" name="Писатель" sourceRef="gwWriter" targetRef="tWriter">
+      <conditionExpression xsi:type="tFormalExpression">${execution.getVariable('writerMode') == 'true'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fWriterDone" sourceRef="tWriter" targetRef="tDraft" />
     <sequenceFlow id="f2" name="Сдать" sourceRef="tDraft" targetRef="stWave1" />
     <sequenceFlow id="f3" sourceRef="stWave1" targetRef="evGw" />
     <sequenceFlow id="f6a" sourceRef="evGw" targetRef="catchRuns1" />
@@ -110,38 +127,43 @@
   </process>
   <bpmndi:BPMNDiagram id="diagram">
     <bpmndi:BPMNPlane id="plane" bpmnElement="collab">
-      <bpmndi:BPMNShape id="pool_di" bpmnElement="pool" isHorizontal="true"><dc:Bounds x="60" y="30" width="1870" height="470" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pool_di" bpmnElement="pool" isHorizontal="true"><dc:Bounds x="60" y="30" width="2130" height="470" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="start_di" bpmnElement="start" bioc:fill="#e9f4ed" bioc:stroke="#529563" color:background-color="#e9f4ed" color:border-color="#529563"><dc:Bounds x="100" y="212" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="70" y="254" width="96" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="tDraft_di" bpmnElement="tDraft" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="170" y="190" width="140" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="bRej_di" bpmnElement="bRej" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="222" y="252" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="200" y="292" width="80" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="stWave1_di" bpmnElement="stWave1" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="360" y="190" width="140" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="evGw_di" bpmnElement="evGw" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="550" y="205" width="50" height="50" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="catchRuns1_di" bpmnElement="catchRuns1" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="660" y="112" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="632" y="76" width="92" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="timer1_di" bpmnElement="timer1" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="660" y="322" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="640" y="362" width="76" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="stExpire1_di" bpmnElement="stExpire1" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="740" y="300" width="140" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="tReview_di" bpmnElement="tReview" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="930" y="190" width="150" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="gwReview_di" bpmnElement="gwReview" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="1130" y="205" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1165" y="160" width="110" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="stWave2_di" bpmnElement="stWave2" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1290" y="190" width="140" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="tVerify_di" bpmnElement="tVerify" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1480" y="190" width="140" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="tRelease_di" bpmnElement="tRelease" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1670" y="190" width="140" height="80" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="endPublished_di" bpmnElement="endPublished" bioc:fill="#f9e9e9" bioc:stroke="#b1413c" color:background-color="#f9e9e9" color:border-color="#b1413c"><dc:Bounds x="1860" y="212" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1842" y="254" width="72" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="endRejected_di" bpmnElement="endRejected" bioc:fill="#f9e9e9" bioc:stroke="#b1413c" color:background-color="#f9e9e9" color:border-color="#b1413c"><dc:Bounds x="1137" y="400" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1125" y="440" width="60" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="136" y="230" /><di:waypoint x="170" y="230" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="310" y="230" /><di:waypoint x="360" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="318" y="206" width="36" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="500" y="230" /><di:waypoint x="550" y="230" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f6a_di" bpmnElement="f6a" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="575" y="205" /><di:waypoint x="575" y="130" /><di:waypoint x="660" y="130" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f6b_di" bpmnElement="f6b" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="575" y="255" /><di:waypoint x="575" y="340" /><di:waypoint x="660" y="340" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="696" y="130" /><di:waypoint x="1005" y="130" /><di:waypoint x="1005" y="190" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f6c_di" bpmnElement="f6c" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="696" y="340" /><di:waypoint x="740" y="340" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f6d_di" bpmnElement="f6d" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="880" y="340" /><di:waypoint x="1005" y="340" /><di:waypoint x="1005" y="270" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1080" y="230" /><di:waypoint x="1130" y="230" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="fClose_di" bpmnElement="fClose" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1180" y="230" /><di:waypoint x="1290" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="1188" y="206" width="74" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="fReject_di" bpmnElement="fReject" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1155" y="255" /><di:waypoint x="1155" y="400" /><bpmndi:BPMNLabel><dc:Bounds x="1163" y="320" width="55" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="fReturn_di" bpmnElement="fReturn" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1155" y="205" /><di:waypoint x="1155" y="62" /><di:waypoint x="240" y="62" /><di:waypoint x="240" y="190" /><bpmndi:BPMNLabel><dc:Bounds x="1163" y="40" width="42" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f12_di" bpmnElement="f12" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1430" y="230" /><di:waypoint x="1480" y="230" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1620" y="230" /><di:waypoint x="1670" y="230" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f16_di" bpmnElement="f16" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1810" y="230" /><di:waypoint x="1860" y="230" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="fRejB_di" bpmnElement="fRejB" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="240" y="288" /><di:waypoint x="240" y="418" /><di:waypoint x="1137" y="418" /><bpmndi:BPMNLabel><dc:Bounds x="250" y="396" width="55" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="gwWriter_di" bpmnElement="gwWriter" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="185" y="205" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="160" y="162" width="100" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tWriter_di" bpmnElement="tWriter" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="250" y="310" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tDraft_di" bpmnElement="tDraft" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="430" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="bRej_di" bpmnElement="bRej" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="482" y="252" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="460" y="292" width="80" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stWave1_di" bpmnElement="stWave1" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="620" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="evGw_di" bpmnElement="evGw" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="810" y="205" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="catchRuns1_di" bpmnElement="catchRuns1" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="920" y="112" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="892" y="76" width="92" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer1_di" bpmnElement="timer1" bioc:fill="#ffffff" bioc:stroke="#434a59" color:background-color="#ffffff" color:border-color="#434a59"><dc:Bounds x="920" y="322" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="900" y="362" width="76" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stExpire1_di" bpmnElement="stExpire1" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1000" y="300" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tReview_di" bpmnElement="tReview" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1190" y="190" width="150" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwReview_di" bpmnElement="gwReview" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943" color:background-color="#fdf8e2" color:border-color="#ad8943"><dc:Bounds x="1390" y="205" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1425" y="160" width="110" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stWave2_di" bpmnElement="stWave2" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1550" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tVerify_di" bpmnElement="tVerify" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1740" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tRelease_di" bpmnElement="tRelease" bioc:fill="#edf1f9" bioc:stroke="#5971a6" color:background-color="#edf1f9" color:border-color="#5971a6"><dc:Bounds x="1930" y="190" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endPublished_di" bpmnElement="endPublished" bioc:fill="#f9e9e9" bioc:stroke="#b1413c" color:background-color="#f9e9e9" color:border-color="#b1413c"><dc:Bounds x="2120" y="212" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="2102" y="254" width="72" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endRejected_di" bpmnElement="endRejected" bioc:fill="#f9e9e9" bioc:stroke="#b1413c" color:background-color="#f9e9e9" color:border-color="#b1413c"><dc:Bounds x="1397" y="400" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1385" y="440" width="60" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="136" y="230" /><di:waypoint x="185" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fWriterNo_di" bpmnElement="fWriterNo" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="235" y="230" /><di:waypoint x="430" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="285" y="206" width="95" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fWriterYes_di" bpmnElement="fWriterYes" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="210" y="255" /><di:waypoint x="210" y="350" /><di:waypoint x="250" y="350" /><bpmndi:BPMNLabel><dc:Bounds x="146" y="296" width="58" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fWriterDone_di" bpmnElement="fWriterDone" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="390" y="350" /><di:waypoint x="410" y="350" /><di:waypoint x="410" y="250" /><di:waypoint x="430" y="250" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="570" y="230" /><di:waypoint x="620" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="578" y="206" width="36" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="760" y="230" /><di:waypoint x="810" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6a_di" bpmnElement="f6a" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="835" y="205" /><di:waypoint x="835" y="130" /><di:waypoint x="920" y="130" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6b_di" bpmnElement="f6b" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="835" y="255" /><di:waypoint x="835" y="340" /><di:waypoint x="920" y="340" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="956" y="130" /><di:waypoint x="1265" y="130" /><di:waypoint x="1265" y="190" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6c_di" bpmnElement="f6c" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="956" y="340" /><di:waypoint x="1000" y="340" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6d_di" bpmnElement="f6d" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1140" y="340" /><di:waypoint x="1265" y="340" /><di:waypoint x="1265" y="270" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1340" y="230" /><di:waypoint x="1390" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fClose_di" bpmnElement="fClose" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1440" y="230" /><di:waypoint x="1550" y="230" /><bpmndi:BPMNLabel><dc:Bounds x="1448" y="206" width="74" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReject_di" bpmnElement="fReject" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1415" y="255" /><di:waypoint x="1415" y="400" /><bpmndi:BPMNLabel><dc:Bounds x="1423" y="320" width="55" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReturn_di" bpmnElement="fReturn" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1415" y="205" /><di:waypoint x="1415" y="62" /><di:waypoint x="500" y="62" /><di:waypoint x="500" y="190" /><bpmndi:BPMNLabel><dc:Bounds x="1423" y="40" width="42" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f12_di" bpmnElement="f12" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1690" y="230" /><di:waypoint x="1740" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="1880" y="230" /><di:waypoint x="1930" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f16_di" bpmnElement="f16" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="2070" y="230" /><di:waypoint x="2120" y="230" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fRejB_di" bpmnElement="fRejB" bioc:stroke="#434a59" color:border-color="#434a59"><di:waypoint x="500" y="288" /><di:waypoint x="500" y="418" /><di:waypoint x="1397" y="418" /><bpmndi:BPMNLabel><dc:Bounds x="510" y="396" width="55" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </definitions>

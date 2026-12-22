@@ -12,6 +12,7 @@ import org.springframework.lang.Nullable;
 public enum WorkActionType implements EnumClass<String> {
 
     SELF_CHECK("self_check"),
+    WRITE("write"),
     REVIEW("review"),
     CLOSE_MEANING("close_meaning"),
     RELEASE("release");

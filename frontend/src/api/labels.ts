@@ -18,6 +18,7 @@ export const ARTICLE_STATES: ArticleState[] = [
 
 export const ACTION_TYPES: WorkActionType[] = [
   "self_check",
+  "write",
   "review",
   "close_meaning",
   "release",
@@ -35,6 +36,7 @@ export const articleStateLabel: Record<ArticleState, string> = {
 
 export const actionTypeLabel: Record<WorkActionType, string> = {
   self_check: "Черновик и самопроверка",
+  write: "Задание агенту",
   review: "Приёмка и разбор смысла",
   close_meaning: "Закрытие смысла",
   release: "Выпуск",
