@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.checks.llm.FactsVerificationLlmOutput;
 import com.digitilius.editoriallab.checks.queue.CheckBlockJobHandler;
 import com.digitilius.editoriallab.checks.support.FakeLlmGateway;
 import com.digitilius.editoriallab.checks.support.FakeLlmStream;
+import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.ChatMessage;
@@ -131,6 +132,7 @@ class Step6AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
     void tearDownStep6Artifacts() {
         UUID officeId = office.getId();
         removeAll(Source.class, "editlab_Source", officeId);
+        removeAll(Anchor.class, "editlab_Anchor", officeId);
         removeAll(Finding.class, "editlab_Finding", officeId);
         removeAll(CheckRun.class, "editlab_CheckRun", officeId);
         CheckRunsTestSupport.deleteAllCheckBlockScheduledTasks(jdbcTemplate);
@@ -286,10 +288,13 @@ class Step6AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(factsData.path("inventoryOnly").asBoolean()).isFalse();
 
         JsonNode findings = getFindingsJson(authorToken, articleId);
-        assertThat(findings).hasSize(2);
+        List<JsonNode> factFindings = StreamSupport.stream(findings.spliterator(), false)
+                .filter(f -> "fact".equals(f.path("type").asString()))
+                .toList();
+        assertThat(factFindings).hasSize(2);
 
-        Finding likelyFalse = loadFinding(findingByTitle(findings, TITLE_LIKELY_FALSE));
-        Finding unverified = loadFinding(findingByTitle(findings, TITLE_UNVERIFIED));
+        Finding likelyFalse = loadFinding(findingByTitle(factFindings, TITLE_LIKELY_FALSE));
+        Finding unverified = loadFinding(findingByTitle(factFindings, TITLE_UNVERIFIED));
         assertThat(likelyFalse.getType()).isEqualTo(FindingType.FACT);
         assertThat(likelyFalse.getSeverity()).isEqualTo(FindingSeverity.MANDATORY);
         assertThat(likelyFalse.getClaimStatus()).isEqualTo(ClaimStatus.LIKELY_FALSE);
@@ -486,8 +491,8 @@ class Step6AcceptanceIntegrationTest extends AbstractEngineIntegrationTest {
                 .one();
     }
 
-    private static JsonNode findingByTitle(JsonNode findings, String title) {
-        return StreamSupport.stream(findings.spliterator(), false)
+    private static JsonNode findingByTitle(List<JsonNode> findings, String title) {
+        return findings.stream()
                 .filter(f -> title.equals(f.path("title").asString()))
                 .findFirst()
                 .orElseThrow();
