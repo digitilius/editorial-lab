@@ -9,6 +9,7 @@ in API GET /events API path removed without deprecation
 #    against the contract. POST /articles/{id}/sources takes JSON (kind, ...) or a multipart
 #    file upload (6.4); springdoc describes the multipart form.
 in API POST /articles/{id}/sources the `file` request property `format` changed from `none` to `binary`
+in API POST /articles/{id}/sources the `file` request property contentMediaType changed from `application/octet-stream` to ``
 in API POST /imports added the new required `query` request parameter `office`
 in API POST /imports the `file` request property contentMediaType changed from `application/vnd.openxmlformats-officedocument.wordprocessingml.document` to ``
 in API POST /imports the `file` request property `format` changed from `none` to `binary`
