@@ -323,12 +323,12 @@ class ArticlesApiIntegrationTest {
     void unimplementedOperationReturns501ProblemJson() throws Exception {
         String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
 
-        UUID articleId = createArticleViaApi(token, "Unimplemented outline test", "writer", null);
-        HttpResponse<String> response = client.get("/api/v1/articles/" + articleId + "/outline", token);
+        UUID articleId = createArticleViaApi(token, "Unimplemented writer draft test", "writer", null);
+        HttpResponse<String> response = client.postJson("/api/v1/articles/" + articleId + "/writer/draft", token, "{}");
         assertThat(response.statusCode()).isEqualTo(501);
         JsonNode problem = client.readProblem(response);
         assertThat(problem.path("title").asString()).isEqualTo("Not Implemented");
-        assertThat(problem.path("detail").asString()).contains("getOutline");
+        assertThat(problem.path("detail").asString()).contains("writerDraft");
         assertThat(problem.path("code").asString()).isEqualTo("NOT_IMPLEMENTED");
         assertThat(response.headers().firstValue("Content-Type"))
                 .hasValueSatisfying(value -> assertThat(value).contains("application/problem+json"));

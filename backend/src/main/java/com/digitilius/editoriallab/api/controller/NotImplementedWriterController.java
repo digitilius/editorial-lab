@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.api.generated.model.JobAccepted;
 import com.digitilius.editoriallab.api.generated.model.Outline;
 import com.digitilius.editoriallab.api.generated.model.SourceDocument;
 import com.digitilius.editoriallab.api.generated.model.SourceDocumentCreate;
+import com.digitilius.editoriallab.api.service.OutlineApiService;
 import com.digitilius.editoriallab.api.service.SourceApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.http.HttpStatus;
@@ -33,11 +34,15 @@ public class NotImplementedWriterController implements WriterApi {
 
     private final CurrentUserService currentUserService;
     private final SourceApiService sourceApiService;
+    private final OutlineApiService outlineApiService;
 
     public NotImplementedWriterController(
-            CurrentUserService currentUserService, SourceApiService sourceApiService) {
+            CurrentUserService currentUserService,
+            SourceApiService sourceApiService,
+            OutlineApiService outlineApiService) {
         this.currentUserService = currentUserService;
         this.sourceApiService = sourceApiService;
+        this.outlineApiService = outlineApiService;
     }
 
     @Override
@@ -82,7 +87,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public Outline getOutline(UUID id) {
-        throw new OperationNotImplementedException("getOutline");
+        UUID userId = currentUserService.requireUserId();
+        return outlineApiService.getOutline(userId, id);
     }
 
     @Override
@@ -103,7 +109,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public Outline putOutline(UUID id, Outline outline) {
-        throw new OperationNotImplementedException("putOutline");
+        UUID userId = currentUserService.requireUserId();
+        return outlineApiService.putOutline(userId, id, outline);
     }
 
     @Override
