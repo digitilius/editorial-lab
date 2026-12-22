@@ -117,6 +117,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.openapitools:jackson-databind-nullable:0.2.13'
     implementation 'jakarta.annotation:jakarta.annotation-api'
+    implementation 'org.jsoup:jsoup:1.23.2'
+    implementation 'org.apache.httpcomponents.client5:httpclient5:5.5'
 
     testImplementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0'
     // Engine integration tests run the published flowable-engine image; they are skipped without Docker.

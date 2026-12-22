@@ -11,6 +11,8 @@ import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+
 @Component("editlab_SourceApiMapper")
 public class SourceApiMapper {
 
@@ -32,7 +34,11 @@ public class SourceApiMapper {
                         apiKind,
                         entity.getTitle(),
                         entity.getAddedAt());
-        model.setUrl(null);
+        if (entity.getKind() == SourceDocumentKind.URL && entity.getUrl() != null) {
+            model.setUrl(JsonNullable.of(URI.create(entity.getUrl())));
+        } else {
+            model.setUrl(null);
+        }
         if (entity.getKind() == SourceDocumentKind.FILE && entity.getFile() != null) {
             model.setFileUrl(JsonNullable.of(signedUrlService.issue(FileKind.SOURCE, entity.getId()).url()));
         } else {

@@ -9,7 +9,10 @@ import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.SourceDocument;
 import com.digitilius.editoriallab.entity.SourceDocumentKind;
 import com.digitilius.editoriallab.files.ContentStorage;
+import com.digitilius.editoriallab.sources.url.UrlFetchTestSupport;
 import com.digitilius.editoriallab.test_support.OpenApiResponseValidator;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.FileRef;
 import io.jmix.core.SaveContext;
@@ -17,10 +20,14 @@ import io.jmix.data.PersistenceHints;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import tools.jackson.databind.JsonNode;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -32,6 +39,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@Import(UrlFetchTestSupport.class)
 class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
 
     private final HttpClient http = HttpClient.newHttpClient();
@@ -146,17 +154,81 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     @Test
-    void urlKindIsRejected() throws Exception {
+    void urlKindFetchesAndValidatesAgainstOpenApi() throws Exception {
+        HttpServer server = startUrlFixtureServer("/ok", exchange -> htmlFixture(exchange, "Fetched page", "Snippet text"));
+        try {
+            String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+            UUID articleId = createArticleViaApi(token, "URL kind");
+            String path = sourcesPath(articleId);
+            String url = testSourceUrl(server, "/ok");
+            HttpResponse<String> response = client.postJson(
+                    "/api/v1" + path,
+                    token,
+                    "{\"kind\":\"url\",\"url\":" + objectMapper.writeValueAsString(url) + "}");
+            assertThat(response.statusCode()).isEqualTo(201);
+            OpenApiResponseValidator.assertValidPost(path, response);
+            JsonNode body = objectMapper.readTree(response.body());
+            assertThat(body.path("kind").asString()).isEqualTo("url");
+            assertThat(body.path("url").asString()).isEqualTo(url);
+            assertThat(body.path("textPreview").asString()).contains("Snippet text");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void urlKindFetchFailureStillCreatesSourceWithEmptyText() throws Exception {
+        HttpServer server = startUrlFixtureServer("/missing", exchange -> {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+        });
+        try {
+            String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+            UUID articleId = createArticleViaApi(token, "URL fetch fail");
+            String url = testSourceUrl(server, "/missing");
+            HttpResponse<String> response = client.postJson(
+                    "/api/v1" + sourcesPath(articleId),
+                    token,
+                    "{\"kind\":\"url\",\"url\":" + objectMapper.writeValueAsString(url) + "}");
+            assertThat(response.statusCode()).isEqualTo(201);
+            JsonNode body = objectMapper.readTree(response.body());
+            assertThat(body.path("textPreview").isMissingNode() || body.path("textPreview").asString().isEmpty())
+                    .isTrue();
+            UUID sourceId = UUID.fromString(body.path("id").asString());
+            SourceDocument stored = dataManager.load(SourceDocument.class).id(sourceId).one();
+            assertThat(stored.getText()).isEmpty();
+            assertThat(stored.getKind()).isEqualTo(SourceDocumentKind.URL);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void urlKindValidationErrors() throws Exception {
         String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
-        UUID articleId = createArticleViaApi(token, "URL kind");
-        HttpResponse<String> response = client.postJson(
-                "/api/v1" + sourcesPath(articleId),
-                token,
-                "{\"kind\":\"url\",\"url\":\"https://example.com\"}");
-        assertThat(response.statusCode()).isEqualTo(400);
-        JsonNode problem = client.readProblem(response);
-        assertThat(problem.path("code").asString()).isEqualTo("VALIDATION");
-        assertThat(problem.path("detail").asString()).containsIgnoringCase("URL sources are not supported");
+        UUID articleId = createArticleViaApi(token, "URL validation");
+        String path = "/api/v1" + sourcesPath(articleId);
+
+        HttpResponse<String> missing = client.postJson(path, token, "{\"kind\":\"url\"}");
+        assertThat(missing.statusCode()).isEqualTo(400);
+        assertThat(client.readProblem(missing).path("code").asString()).isEqualTo("VALIDATION");
+
+        HttpResponse<String> ftp = client.postJson(
+                path, token, "{\"kind\":\"url\",\"url\":\"ftp://example.com/doc\"}");
+        assertThat(ftp.statusCode()).isEqualTo(400);
+
+        HttpResponse<String> userinfo = client.postJson(
+                path, token, "{\"kind\":\"url\",\"url\":\"https://user@example.com/x\"}");
+        assertThat(userinfo.statusCode()).isEqualTo(400);
+
+        String tooLong = "https://example.com/" + "z".repeat(2040);
+        HttpResponse<String> longUrl = client.postJson(
+                path, token, "{\"kind\":\"url\",\"url\":" + objectMapper.writeValueAsString(tooLong) + "}");
+        assertThat(longUrl.statusCode()).isEqualTo(400);
+
+        HttpResponse<String> script = client.postJson(
+                path, token, "{\"kind\":\"url\",\"url\":\"javascript:alert(1)\"}");
+        assertThat(script.statusCode()).isEqualTo(400);
     }
 
     @Test
@@ -482,5 +554,28 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
 
     private static String sourcesPath(UUID articleId) {
         return "/articles/" + articleId + "/sources";
+    }
+
+    private static HttpServer startUrlFixtureServer(String contextPath, com.sun.net.httpserver.HttpHandler handler)
+            throws IOException {
+        HttpServer httpServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        httpServer.createContext(contextPath, handler);
+        httpServer.start();
+        return httpServer;
+    }
+
+    private static String testSourceUrl(HttpServer server, String path) {
+        return "http://" + UrlFetchTestSupport.TEST_HOST + ":" + server.getAddress().getPort() + path;
+    }
+
+    private static void htmlFixture(HttpExchange exchange, String title, String articleText) throws IOException {
+    String html = "<html><head><title>" + title + "</title></head><body><article><p>"
+            + articleText + "</p></article></body></html>";
+        byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+        exchange.sendResponseHeaders(200, bytes.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(bytes);
+        }
     }
 }
