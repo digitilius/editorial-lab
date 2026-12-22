@@ -5,6 +5,7 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Editor } from "@tiptap/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -203,6 +204,17 @@ function stubArticleResponses({
       return jsonResponse(200, outline);
     }
     if (path === `/api/v1/articles/${articleId}/chat`) {
+      if (input.method === "POST") {
+        const body = await input.clone().json();
+        return jsonResponse(202, {
+          id: "00000000-0000-4000-8000-000000000301",
+          authorKind: "human",
+          text: body.text,
+          at: "2026-01-01T10:00:00Z",
+          ...(body.blockRefs ? { blockRefs: body.blockRefs } : {}),
+          ...(body.findingRefs ? { findingRefs: body.findingRefs } : {}),
+        });
+      }
       return jsonResponse(200, chat);
     }
     if (path === "/api/v1/me") {
@@ -301,8 +313,24 @@ describe("ArticlePage", () => {
     renderPage();
 
     expect(await screen.findByRole("tab", { name: "Текст" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Писатель" })).not.toBeInTheDocument();
+    const mainTabList = screen.getAllByRole("tablist")[0]!;
+    expect(within(mainTabList).queryByRole("tab", { name: "Писатель" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("writer-workspace-tab")).toBeInTheDocument();
     expect(screen.getByText("Первый абзац черновика")).toBeInTheDocument();
+  });
+
+  it("opens writer chat from the inner workspace tab for a draft writer article", async () => {
+    const user = userEvent.setup();
+    stubArticleResponses({
+      state: "draft",
+      source: "writer",
+    });
+    renderPage();
+
+    await screen.findByTestId("writer-workspace-tab");
+    await user.click(screen.getByTestId("writer-workspace-tab"));
+    expect(await screen.findByTestId("writer-chat-panel")).toBeInTheDocument();
+    expect(await screen.findByTestId("writer-chat-empty")).toBeInTheDocument();
   });
 
   it("renders a paragraph from the working draft", async () => {
