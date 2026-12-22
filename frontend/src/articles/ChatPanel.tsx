@@ -3,6 +3,7 @@
 
 import { Alert, Box, Button, Group, Loader, Stack, Text, Textarea } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { queryKeys } from "../api/queryKeys";
@@ -14,8 +15,39 @@ import {
   listChat,
   postChat,
   type ChatMessage,
+  type ChatMessageCreate,
 } from "./chatApi";
+import { ChatProposalBlock } from "./ChatProposalBlock";
 import { useChatRuntime } from "./chatStore";
+import {
+  truncateWriterQuote,
+  WRITER_REWRITE_PREFILL,
+  WRITER_STRENGTHEN_PREFILL,
+  type WriterAttachedSelection,
+} from "./writerSelection";
+
+// Requests already sent; survives StrictMode remounts (refs would reset), keyed by object identity.
+const handledOutboundRequests = new WeakSet<ChatOutboundRequest>();
+
+export type ChatOutboundRequest = {
+  key: number;
+  body: ChatMessageCreate;
+  onSuccess?: () => void;
+  onError?: (message: string) => void;
+};
+
+export type ChatPanelProps = {
+  articleId: string;
+  editor?: Editor | null;
+  /** When false, hides composer (workspace read-only). Assignment chat omits this prop. */
+  canCompose?: boolean;
+  canDecideProposals?: boolean;
+  attachedSelection?: WriterAttachedSelection | null;
+  onClearAttachedSelection?: () => void;
+  outboundRequest?: ChatOutboundRequest | null;
+  onOutboundRequestConsumed?: () => void;
+  onGeneratingChange?: (generating: boolean) => void;
+};
 
 function hasAgentReplyAfter(messages: ChatMessage[] | undefined, humanId: string): boolean {
   if (!messages) {
@@ -35,11 +67,21 @@ function lastMessageIndicatesGenerating(messages: ChatMessage[] | undefined): bo
   return messages[messages.length - 1]!.authorKind === "human";
 }
 
-export function ChatPanel({ articleId }: { articleId: string }) {
+export function ChatPanel({
+  articleId,
+  editor = null,
+  canCompose = true,
+  canDecideProposals = true,
+  attachedSelection = null,
+  onClearAttachedSelection,
+  outboundRequest = null,
+  onOutboundRequestConsumed,
+  onGeneratingChange,
+}: ChatPanelProps) {
   const queryClient = useQueryClient();
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [composerText, setComposerText] = useState("");
-  // Id of the human message whose agent reply we are waiting for (local hint until history catches up).
   const [awaitingReplyTo, setAwaitingReplyTo] = useState<string | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -63,16 +105,23 @@ export function ChatPanel({ articleId }: { articleId: string }) {
   const showStreamingBubble = generating && !streamMessageInHistory;
 
   useEffect(() => {
+    onGeneratingChange?.(generating || false);
+  }, [generating, onGeneratingChange]);
+
+  useEffect(() => {
     sentinelRef.current?.scrollIntoView?.({ block: "end" });
   }, [messages, streamText, generating]);
 
   const postMutation = useMutation({
-    mutationFn: (text: string) => postChat(articleId, { text }),
-    onSuccess: (humanMessage) => {
+    mutationFn: (body: ChatMessageCreate) => postChat(articleId, body),
+    onSuccess: (humanMessage, body) => {
       setAwaitingReplyTo(humanMessage.id);
       setComposerText("");
       setClientError(null);
       setMutationError(null);
+      if (body.blockRefs?.length && onClearAttachedSelection) {
+        onClearAttachedSelection();
+      }
       queryClient.setQueryData<ChatMessage[]>(queryKeys.chatAll(articleId), (current) => {
         const list = current ?? [];
         if (list.some((m) => m.id === humanMessage.id)) {
@@ -102,6 +151,30 @@ export function ChatPanel({ articleId }: { articleId: string }) {
     },
   });
 
+  useEffect(() => {
+    if (!outboundRequest) {
+      return;
+    }
+    // Claim the request object before sending so a StrictMode effect re-run cannot post it twice.
+    if (handledOutboundRequests.has(outboundRequest)) {
+      return;
+    }
+    handledOutboundRequests.add(outboundRequest);
+    const request = outboundRequest;
+    postMutation.mutate(request.body, {
+      onSuccess: () => {
+        request.onSuccess?.();
+        onOutboundRequestConsumed?.();
+      },
+      onError: (error) => {
+        const message = chatMutationErrorMessage("post", error);
+        request.onError?.(message);
+        setMutationError(message);
+        onOutboundRequestConsumed?.();
+      },
+    });
+  }, [outboundRequest, onOutboundRequestConsumed, postMutation]);
+
   function trySend(): void {
     setClientError(null);
     setMutationError(null);
@@ -115,20 +188,28 @@ export function ChatPanel({ articleId }: { articleId: string }) {
       );
       return;
     }
-    postMutation.mutate(trimmed);
+    const body: ChatMessageCreate = { text: trimmed };
+    if (attachedSelection?.blockRefs.length) {
+      body.blockRefs = attachedSelection.blockRefs;
+    }
+    postMutation.mutate(body);
   }
 
   const displayError = clientError ?? mutationError;
   const composerDisabled = generating || postMutation.isPending;
+  const showComposerChrome = editor != null;
+  const showComposer = canCompose;
 
   const emptyHistory =
     historyLoaded && (messages?.length ?? 0) === 0 && !showStreamingBubble;
 
+  const focusComposer = () => {
+    composerRef.current?.focus();
+  };
+
   return (
     <Stack gap="sm" data-testid="writer-chat-panel">
-      {chatQuery.isPending && (
-        <CenteredLoader />
-      )}
+      {chatQuery.isPending && <CenteredLoader />}
       {chatQuery.isError && (
         <Alert color="red" title="Не удалось загрузить чат">
           <Button
@@ -152,7 +233,15 @@ export function ChatPanel({ articleId }: { articleId: string }) {
             if (stream && message.id === stream.chatMessageId && showStreamingBubble) {
               return null;
             }
-            return <ChatMessageBubble key={message.id} message={message} />;
+            return (
+              <ChatMessageBubble
+                key={message.id}
+                message={message}
+                articleId={articleId}
+                editor={editor}
+                canDecide={canDecideProposals}
+              />
+            );
           })}
           {showStreamingBubble && (
             <Box data-testid="writer-chat-streaming">
@@ -178,46 +267,107 @@ export function ChatPanel({ articleId }: { articleId: string }) {
           {displayError}
         </Alert>
       )}
-      <Group align="flex-end" wrap="nowrap">
-        <Textarea
-          data-testid="writer-chat-composer"
-          placeholder="Сообщение агенту"
-          value={composerText}
-          onChange={(e) => setComposerText(e.currentTarget.value)}
-          disabled={composerDisabled}
-          autosize
-          minRows={2}
-          style={{ flex: 1 }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              if (!composerDisabled && composerText.trim()) {
-                trySend();
-              }
-            }
-          }}
-        />
+      {showComposer && showComposerChrome && attachedSelection ? (
         <Stack gap="xs">
-          {generating && (
+          <Group gap="xs" wrap="wrap">
+            <Text size="sm" data-testid="writer-chat-fragment-chip">
+              Фрагмент: {truncateWriterQuote(attachedSelection.quote)}
+              {onClearAttachedSelection ? (
+                <Button
+                  variant="subtle"
+                  size="compact-xs"
+                  ml="xs"
+                  aria-label="Снять фрагмент"
+                  onClick={onClearAttachedSelection}
+                >
+                  ×
+                </Button>
+              ) : null}
+            </Text>
+          </Group>
+          <Group gap="xs">
             <Button
-              data-testid="writer-chat-stop"
-              variant="default"
-              loading={cancelMutation.isPending}
-              onClick={() => cancelMutation.mutate()}
+              size="xs"
+              variant="light"
+              data-testid="writer-chat-rewrite"
+              disabled={composerDisabled}
+              onClick={() => {
+                setComposerText((current) => {
+                  const trimmed = current.trim();
+                  if (trimmed === "" || trimmed === WRITER_STRENGTHEN_PREFILL) {
+                    return WRITER_REWRITE_PREFILL;
+                  }
+                  return current;
+                });
+                focusComposer();
+              }}
             >
-              Остановить
+              Переписать
             </Button>
-          )}
-          <Button
-            data-testid="writer-chat-send"
-            loading={postMutation.isPending}
-            disabled={composerDisabled}
-            onClick={trySend}
-          >
-            Отправить
-          </Button>
+            <Button
+              size="xs"
+              variant="light"
+              data-testid="writer-chat-strengthen"
+              disabled={composerDisabled}
+              onClick={() => {
+                setComposerText((current) => {
+                  const trimmed = current.trim();
+                  if (trimmed === "" || trimmed === WRITER_REWRITE_PREFILL) {
+                    return WRITER_STRENGTHEN_PREFILL;
+                  }
+                  return current;
+                });
+                focusComposer();
+              }}
+            >
+              Усилить
+            </Button>
+          </Group>
         </Stack>
-      </Group>
+      ) : null}
+      {showComposer ? (
+        <Group align="flex-end" wrap="nowrap">
+          <Textarea
+            ref={composerRef}
+            data-testid="writer-chat-composer"
+            placeholder="Сообщение агенту"
+            value={composerText}
+            onChange={(e) => setComposerText(e.currentTarget.value)}
+            disabled={composerDisabled}
+            autosize
+            minRows={2}
+            style={{ flex: 1 }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                if (!composerDisabled && composerText.trim()) {
+                  trySend();
+                }
+              }
+            }}
+          />
+          <Stack gap="xs">
+            {generating && (
+              <Button
+                data-testid="writer-chat-stop"
+                variant="default"
+                loading={cancelMutation.isPending}
+                onClick={() => cancelMutation.mutate()}
+              >
+                Остановить
+              </Button>
+            )}
+            <Button
+              data-testid="writer-chat-send"
+              loading={postMutation.isPending}
+              disabled={composerDisabled}
+              onClick={trySend}
+            >
+              Отправить
+            </Button>
+          </Stack>
+        </Group>
+      ) : null}
     </Stack>
   );
 }
@@ -251,7 +401,17 @@ function AgentBubble({ children }: { children: ReactNode }) {
   );
 }
 
-function ChatMessageBubble({ message }: { message: ChatMessage }) {
+function ChatMessageBubble({
+  message,
+  articleId,
+  editor,
+  canDecide,
+}: {
+  message: ChatMessage;
+  articleId: string;
+  editor: Editor | null;
+  canDecide: boolean;
+}) {
   const isHuman = message.authorKind === "human";
   const label = isHuman ? "Вы" : "Агент";
 
@@ -282,11 +442,14 @@ function ChatMessageBubble({ message }: { message: ChatMessage }) {
           <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
             {message.text}
           </Text>
-          {message.proposedChange && (
-            <Text size="xs" c="dimmed" mt={4}>
-              Есть предложение правки
-            </Text>
-          )}
+          {message.proposedChange ? (
+            <ChatProposalBlock
+              articleId={articleId}
+              message={message}
+              editor={editor}
+              canDecide={canDecide}
+            />
+          ) : null}
         </Box>
       </Stack>
     </Group>

@@ -20,8 +20,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/core";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useLocation, useParams } from "react-router-dom";
@@ -33,7 +35,13 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
+import type { ChatOutboundRequest } from "../articles/ChatPanel";
 import { WriterAssignmentPanel } from "../articles/WriterAssignmentPanel";
+import { WriterWorkspacePanel } from "../articles/WriterWorkspacePanel";
+import {
+  extractWriterAttachedSelection,
+  type WriterAttachedSelection,
+} from "../articles/writerSelection";
 import { DraftSaveStatus } from "../articles/DraftSaveStatus";
 import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
 import { VersionsPanel } from "../articles/VersionsPanel";
@@ -158,6 +166,38 @@ function ArticleWorkspace({
   const [createFindingFormKey, setCreateFindingFormKey] = useState(0);
   const [createFindingInitialAnchor, setCreateFindingInitialAnchor] =
     useState<ReturnType<typeof extractSelectionAnchor>>(null);
+  const [attachedSelection, setAttachedSelection] = useState<WriterAttachedSelection | null>(null);
+  const [workspaceSideTab, setWorkspaceSideTab] = useState<"findings" | "writer">("findings");
+  const [chatOutboundRequest, setChatOutboundRequest] = useState<ChatOutboundRequest | null>(null);
+  const [chatGenerating, setChatGenerating] = useState(false);
+  const outboundSeqRef = useRef(0);
+
+  const clearAttachedSelection = useCallback(() => {
+    setAttachedSelection(null);
+  }, []);
+
+  const consumeChatOutboundRequest = useCallback(() => {
+    setChatOutboundRequest(null);
+  }, []);
+
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+    const onSelectionUpdate = () => {
+      const next = extractWriterAttachedSelection(editor);
+      if (next) {
+        setAttachedSelection(next);
+      }
+    };
+    editor.on("selectionUpdate", onSelectionUpdate);
+    return () => {
+      editor.off("selectionUpdate", onSelectionUpdate);
+    };
+  }, [editor]);
+
+  const showWriterWorkspace =
+    article.source === "writer" && articleMode === "work";
 
   const openCreateFindingModal = useCallback(() => {
     setCreateFindingInitialAnchor(editor ? extractSelectionAnchor(editor) : null);
@@ -243,6 +283,20 @@ function ArticleWorkspace({
   const clearBatchSelection = useCallback(() => {
     setBatchSelected(new Set());
   }, []);
+
+  const showFixFindingsButton =
+    showWriterWorkspace && article.canEdit && effectiveBatchIds.length > 0;
+
+  const queueFixFindingsChat = useCallback(() => {
+    outboundSeqRef.current += 1;
+    const findingRefs = [...effectiveBatchIds];
+    setWorkspaceSideTab("writer");
+    setChatOutboundRequest({
+      key: outboundSeqRef.current,
+      body: { text: "Исправь эти находки", findingRefs },
+      onSuccess: clearBatchSelection,
+    });
+  }, [clearBatchSelection, effectiveBatchIds]);
 
   const openCount = useMemo(
     () => allFindings.filter((finding) => finding.status === "open" || finding.status === "inProgress").length,
@@ -356,13 +410,70 @@ function ArticleWorkspace({
 
   const batchBar =
     effectiveBatchIds.length > 0 ? (
-      <FindingsBatchBar
-        articleId={articleId}
-        selectedIds={effectiveBatchIds}
-        canRemember={canRemember}
-        onClearSelection={clearBatchSelection}
-      />
+      <Stack gap="xs">
+        <FindingsBatchBar
+          articleId={articleId}
+          selectedIds={effectiveBatchIds}
+          canRemember={canRemember}
+          onClearSelection={clearBatchSelection}
+        />
+        {showFixFindingsButton ? (
+          <Button
+            size="sm"
+            variant="light"
+            data-testid="writer-fix-findings"
+            disabled={chatGenerating}
+            onClick={queueFixFindingsChat}
+          >
+            Исправить эти находки
+          </Button>
+        ) : null}
+      </Stack>
     ) : null;
+
+  const writerWorkspacePanel = showWriterWorkspace ? (
+    <WriterWorkspacePanel
+      articleId={articleId}
+      article={article}
+      editor={editor}
+      attachedSelection={attachedSelection}
+      onClearAttachedSelection={clearAttachedSelection}
+      outboundRequest={chatOutboundRequest}
+      onOutboundRequestConsumed={consumeChatOutboundRequest}
+      onGeneratingChange={setChatGenerating}
+    />
+  ) : null;
+
+  const findingsSidePanel = (
+    <Stack gap="sm">
+      {batchBar}
+      <FindingMarginList {...listProps} />
+    </Stack>
+  );
+
+  const marginTabs =
+    showWriterWorkspace && writerWorkspacePanel ? (
+      <Tabs
+        value={workspaceSideTab}
+        onChange={(value) => setWorkspaceSideTab((value ?? "findings") as "findings" | "writer")}
+        keepMounted
+      >
+        <Tabs.List>
+          <Tabs.Tab value="findings">Замечания</Tabs.Tab>
+          <Tabs.Tab value="writer" data-testid="writer-workspace-tab">
+            Писатель
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="findings" pt="sm">
+          {findingsSidePanel}
+        </Tabs.Panel>
+        <Tabs.Panel value="writer" pt="sm">
+          {writerWorkspacePanel}
+        </Tabs.Panel>
+      </Tabs>
+    ) : (
+      findingsSidePanel
+    );
 
   const editorBlock = (
     <ArticleEditor
@@ -519,18 +630,16 @@ function ArticleWorkspace({
                       </Group>
                     )}
                     {editorBlock}
-                    {batchBar}
-                    <FindingMarginList {...listProps} />
+                    {marginTabs}
                   </Stack>
                 ) : (
                   <Group align="flex-start" wrap="nowrap" gap="md">
                     <Box flex={1} miw={0}>
                       {editorBlock}
                     </Box>
-                    <Stack flex={1} miw={0} gap="sm">
-                      {batchBar}
-                      <FindingMarginList {...listProps} />
-                    </Stack>
+                    <Box flex={1} miw={0}>
+                      {marginTabs}
+                    </Box>
                   </Group>
                 )}
               </Box>

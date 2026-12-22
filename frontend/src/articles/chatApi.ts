@@ -11,7 +11,7 @@ export type ChatMessageCreate = components["schemas"]["ChatMessageCreate"];
 export const CHAT_MESSAGE_MAX_CHARS = 32000;
 
 export function chatMutationErrorMessage(
-  operation: "post" | "cancel",
+  operation: "post" | "cancel" | "decide",
   error: unknown,
 ): string {
   if (!(error instanceof ApiError)) {
@@ -22,9 +22,12 @@ export function chatMutationErrorMessage(
     return "Недостаточно прав";
   }
   if (status === 404) {
-    return "Материал не найден";
+    return operation === "decide" ? "Сообщение не найдено" : "Материал не найден";
   }
   if (status === 409) {
+    if (operation === "decide") {
+      return "Решение по этой правке уже принято";
+    }
     return operation === "post" ? "Агент уже отвечает" : "Агент сейчас не отвечает";
   }
   if (status === 429) {
@@ -35,8 +38,23 @@ export function chatMutationErrorMessage(
     return detail ? `Не удалось отправить сообщение: ${detail}` : "Не удалось отправить сообщение";
   }
   const fallback =
-    operation === "post" ? "Не удалось отправить сообщение" : "Не удалось отменить ответ";
+    operation === "post"
+      ? "Не удалось отправить сообщение"
+      : operation === "cancel"
+        ? "Не удалось отменить ответ"
+        : "Не удалось сохранить решение";
   return error.message || fallback;
+}
+
+export async function decideProposal(
+  chatMessageId: string,
+  decision: "accept" | "reject",
+): Promise<ChatMessage> {
+  return (await unwrap(
+    await apiClient.POST("/chat/{id}/proposal/{decision}", {
+      params: { path: { id: chatMessageId, decision } },
+    }),
+  )) as ChatMessage;
 }
 
 export async function listChat(articleId: string, after?: string): Promise<ChatMessage[]> {
