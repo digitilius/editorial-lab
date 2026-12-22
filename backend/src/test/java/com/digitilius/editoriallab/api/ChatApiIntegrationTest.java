@@ -5,14 +5,17 @@ package com.digitilius.editoriallab.api;
 
 import com.digitilius.editoriallab.checks.support.FakeLlmGateway;
 import com.digitilius.editoriallab.checks.support.FakeLlmStream;
+import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.ChatMessage;
+import com.digitilius.editoriallab.entity.ProposalStatus;
 import com.digitilius.editoriallab.llm.LlmException;
 import com.digitilius.editoriallab.service.chat.ChatLlmExceptionMapper;
 import com.digitilius.editoriallab.test_support.Await;
 import com.digitilius.editoriallab.test_support.OpenApiResponseValidator;
 import com.digitilius.editoriallab.test_support.SseTestClient;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
+import com.digitilius.editoriallab.service.chat.ChatGenerationRegistry;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.data.PersistenceHints;
@@ -22,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import tools.jackson.databind.JsonNode;
 
+import java.io.InputStream;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
@@ -30,7 +34,6 @@ import java.util.concurrent.CountDownLatch;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,6 +45,9 @@ class ChatApiIntegrationTest extends FindingsApiIntegrationTest {
 
     @Autowired
     DataManager dataManager;
+
+    @Autowired
+    ChatGenerationRegistry generationRegistry;
 
     @AfterEach
     @Override
@@ -271,6 +277,319 @@ class ChatApiIntegrationTest extends FindingsApiIntegrationTest {
         HttpResponse<String> response =
                 client.postJson("/api/v1/articles/" + UUID.randomUUID() + "/chat", token, "{\"text\":\"x\"}");
         assertThat(response.statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void proposalViaRewriteAppearsInChatList() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson =
+                "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"KRaft\",\"replacement\":\"KRaft mode\"}]}"
+                        .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.rewrite", objectMapper.readTree(changesJson));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Proposal rewrite");
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String chatPath = "/articles/" + articleId + "/chat";
+        assertThat(client.postJson(
+                        "/api/v1" + chatPath,
+                        token,
+                        "{\"text\":\"правка\",\"blockRefs\":[\"" + PARAGRAPH_ID + "\"]}")
+                .statusCode())
+                .isEqualTo(202);
+
+        UUID agentId = awaitAgentMessageId(articleId);
+        awaitProposalOpen(agentId);
+        HttpResponse<String> list = client.get("/api/v1" + chatPath, token);
+        assertThat(list.statusCode()).isEqualTo(200);
+        OpenApiResponseValidator.assertValidGet(chatPath, list);
+        JsonNode agent = findMessage(list, agentId);
+        assertThat(agent.path("proposalStatus").asString()).isEqualTo("open");
+        assertThat(agent.path("proposedChange").path("anchors").get(0).path("quote").asString())
+                .isEqualTo("KRaft");
+    }
+
+    @Test
+    void invalidRewriteAnchorDropped() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson = "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"nope\",\"replacement\":\"x\"}]}"
+                .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.rewrite", objectMapper.readTree(changesJson));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Bad anchor");
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+        assertThat(client.postJson(
+                        "/api/v1/articles/" + articleId + "/chat",
+                        token,
+                        "{\"text\":\"x\",\"blockRefs\":[\"" + PARAGRAPH_ID + "\"]}")
+                .statusCode())
+                .isEqualTo(202);
+
+        UUID agentId = awaitAgentMessageId(articleId);
+        awaitGenerationFinished(articleId);
+        JsonNode agent = findMessage(client.get("/api/v1/articles/" + articleId + "/chat", token), agentId);
+        assertThat(agent.path("proposedChange").isNull()).isTrue();
+        assertThat(agent.path("proposalStatus").isNull()).isTrue();
+    }
+
+    @Test
+    void jsonModeProposalSkipsRewriteCall() throws Exception {
+        fakeLlmGateway.reset();
+        String structured = objectMapper.writeValueAsString(java.util.Map.of(
+                "text",
+                "Ответ",
+                "proposedChange",
+                java.util.Map.of(
+                        "blockId",
+                        PARAGRAPH_ID,
+                        "quote",
+                        "KRaft",
+                        "replacement",
+                        "KRaft 2"),
+                "authorFactRequests",
+                List.of()));
+        fakeLlmGateway.enqueueStream("chat", List.of(structured), FakeLlmStream.defaultCompletion(structured));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "JSON proposal");
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, "{\"text\":\"x\"}")
+                        .statusCode())
+                .isEqualTo(202);
+
+        UUID jsonAgentId = awaitAgentMessageId(articleId);
+        awaitProposalOpen(jsonAgentId);
+        JsonNode jsonAgent = findMessage(client.get("/api/v1/articles/" + articleId + "/chat", token), jsonAgentId);
+        assertThat(jsonAgent.path("proposalStatus").asString()).isEqualTo("open");
+        assertThat(jsonAgent.path("proposedChange").path("anchors").get(0).path("quote").asString())
+                .isEqualTo("KRaft");
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .map(FakeLlmGateway.RecordedCall::request)
+                        .map(req -> req.promptCode())
+                        .noneMatch("writer.rewrite"::equals))
+                .isTrue();
+    }
+
+    @Test
+    void chatWithoutBlockRefsSkipsRewriteCall() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("plain"), FakeLlmStream.defaultCompletion("plain"));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "No selection");
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, "{\"text\":\"question\"}")
+                        .statusCode())
+                .isEqualTo(202);
+
+        awaitAgentMessageId(articleId);
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .map(c -> c.request().promptCode())
+                        .noneMatch("writer.rewrite"::equals))
+                .isTrue();
+    }
+
+    @Test
+    void decideProposalAcceptAndReject() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID agentAccept = awaitStoredProposal(token, "Accept proposal");
+        String acceptPath = "/chat/" + agentAccept + "/proposal/accept";
+        HttpResponse<String> accept = postNoBody("/api/v1" + acceptPath, token);
+        assertThat(accept.statusCode()).isEqualTo(200);
+        OpenApiResponseValidator.assertValidPost(acceptPath, accept);
+        assertThat(objectMapper.readTree(accept.body()).path("proposalStatus").asString()).isEqualTo("accepted");
+
+        UUID agentReject = awaitStoredProposal(token, "Reject proposal");
+        String rejectPath = "/chat/" + agentReject + "/proposal/reject";
+        HttpResponse<String> reject = postNoBody("/api/v1" + rejectPath, token);
+        assertThat(reject.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readTree(reject.body()).path("proposalStatus").asString()).isEqualTo("rejected");
+    }
+
+    @Test
+    void secondDecideReturns409() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID agentId = awaitStoredProposal(token, "Twice");
+        String path = "/api/v1/chat/" + agentId + "/proposal/accept";
+        assertThat(postNoBody(path, token).statusCode()).isEqualTo(200);
+        assertThat(postNoBody(path, token).statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void decideWithoutProposalReturns409() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("plain"), FakeLlmStream.defaultCompletion("plain"));
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "No proposal");
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, "{\"text\":\"hi\"}")
+                        .statusCode())
+                .isEqualTo(202);
+        UUID agentId = awaitAgentMessageId(articleId);
+        assertThat(postNoBody("/api/v1/chat/" + agentId + "/proposal/accept", token).statusCode())
+                .isEqualTo(409);
+    }
+
+    @Test
+    void decideUnknownMessageReturns404() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        assertThat(postNoBody("/api/v1/chat/" + UUID.randomUUID() + "/proposal/accept", token).statusCode())
+                .isEqualTo(404);
+    }
+
+    @Test
+    void decideOtherOfficeReturns404() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID agentId = awaitStoredProposal(token, "Foreign decide");
+        String otherToken = client.obtainAccessToken(otherOfficeAuthor.getUsername(), PASSWORD);
+        assertThat(postNoBody("/api/v1/chat/" + agentId + "/proposal/accept", otherToken).statusCode())
+                .isEqualTo(404);
+    }
+
+    @Test
+    void decideUnauthorizedReturns401() throws Exception {
+        assertThat(postNoBody("/api/v1/chat/" + UUID.randomUUID() + "/proposal/accept", null).statusCode())
+                .isEqualTo(401);
+    }
+
+    @Test
+    void invalidDecisionReturns400() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID agentId = awaitStoredProposal(token, "Bad decision");
+        assertThat(postNoBody("/api/v1/chat/" + agentId + "/proposal/maybe", token).statusCode())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void acceptDoesNotChangeWorkingDraft() throws Exception {
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Draft unchanged");
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+        enqueueRewriteProposal();
+        assertThat(client.postJson(
+                        "/api/v1/articles/" + articleId + "/chat",
+                        token,
+                        "{\"text\":\"x\",\"blockRefs\":[\"" + PARAGRAPH_ID + "\"]}")
+                .statusCode())
+                .isEqualTo(202);
+        UUID agentId = awaitAgentMessageId(articleId);
+        Article before = dataManager.load(Article.class).id(articleId).one();
+        String draftBefore = before.getWorkingDraft();
+        Integer revisionBefore = before.getDraftRevision();
+
+        assertThat(postNoBody("/api/v1/chat/" + agentId + "/proposal/accept", token).statusCode())
+                .isEqualTo(200);
+
+        Article after = dataManager.load(Article.class).id(articleId).one();
+        assertThat(after.getWorkingDraft()).isEqualTo(draftBefore);
+        assertThat(after.getDraftRevision()).isEqualTo(revisionBefore);
+    }
+
+    private void enqueueRewriteProposal() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson =
+                "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"KRaft\",\"replacement\":\"KRaft mode\"}]}"
+                        .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.rewrite", objectMapper.readTree(changesJson));
+    }
+
+    private UUID awaitStoredProposal(String token, String title) throws Exception {
+        UUID articleId = createWriterArticle(token, title);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+        enqueueRewriteProposal();
+        assertThat(client.postJson(
+                        "/api/v1/articles/" + articleId + "/chat",
+                        token,
+                        "{\"text\":\"x\",\"blockRefs\":[\"" + PARAGRAPH_ID + "\"]}")
+                .statusCode())
+                .isEqualTo(202);
+        UUID agentId = awaitAgentMessageId(articleId);
+        Await.until(
+                () -> {
+                    ChatMessage row = dataManager.load(ChatMessage.class).id(agentId).one();
+                    assertThat(row.getProposalStatus()).isEqualTo(ProposalStatus.OPEN);
+                    assertThat(row.getProposedChange()).isNotBlank();
+                    return true;
+                },
+                Duration.ofSeconds(15),
+                Duration.ofMillis(100),
+                "stored proposal");
+        return agentId;
+    }
+
+    private void awaitProposalOpen(UUID agentId) {
+        Await.until(
+                () -> {
+                    ChatMessage row = dataManager.load(ChatMessage.class).id(agentId).one();
+                    assertThat(row.getProposalStatus()).isEqualTo(ProposalStatus.OPEN);
+                    return true;
+                },
+                Duration.ofSeconds(15),
+                Duration.ofMillis(100),
+                "proposal open");
+    }
+
+    private void awaitGenerationFinished(UUID articleId) {
+        Await.until(
+                () -> {
+                    assertThat(generationRegistry.get(articleId)).isEmpty();
+                    return true;
+                },
+                Duration.ofSeconds(15),
+                Duration.ofMillis(100),
+                "generation finished");
+    }
+
+    private UUID awaitAgentMessageId(UUID articleId) {
+        Await.until(
+                () -> {
+                    List<ChatMessage> rows = dataManager.load(ChatMessage.class)
+                            .query("select m from editlab_ChatMessage m where m.article.id = :id "
+                                    + "and m.authorKind = :kind")
+                            .parameter("id", articleId)
+                            .parameter("kind", AuthorKind.AGENT.getId())
+                            .list();
+                    assertThat(rows).hasSize(1);
+                    return true;
+                },
+                Duration.ofSeconds(15),
+                Duration.ofMillis(100),
+                "agent chat message");
+        return dataManager.load(ChatMessage.class)
+                .query("select m from editlab_ChatMessage m where m.article.id = :id and m.authorKind = :kind")
+                .parameter("id", articleId)
+                .parameter("kind", AuthorKind.AGENT.getId())
+                .one()
+                .getId();
+    }
+
+    private JsonNode findMessage(HttpResponse<String> list, UUID messageId) throws Exception {
+        JsonNode messages = objectMapper.readTree(list.body());
+        for (JsonNode message : messages) {
+            if (messageId.toString().equals(message.path("id").asString())) {
+                return message;
+            }
+        }
+        throw new AssertionError("Message not found in list: " + messageId);
+    }
+
+    /** Writer articles are assigned to the agent, so the author cannot PUT the draft; seed it directly. */
+    private void putWorkingDraft(String token, UUID articleId, String docJson) {
+        Article article = dataManager.load(Article.class).id(articleId).one();
+        article.setWorkingDraft(docJson);
+        article.setDraftRevision((article.getDraftRevision() == null ? 0 : article.getDraftRevision()) + 1);
+        dataManager.save(article);
+    }
+
+    private String loadExampleDocumentJson() throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/documents/document-example.json")) {
+            assertThat(in).isNotNull();
+            return documentProcessor.normalize(objectMapper.readTree(in)).json();
+        }
     }
 
     private SseTestClient.Frame awaitChatEvent(SseTestClient sse, String type) throws InterruptedException {

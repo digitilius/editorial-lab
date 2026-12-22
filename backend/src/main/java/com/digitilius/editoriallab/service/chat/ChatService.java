@@ -69,6 +69,14 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
+    public ChatMessage requireMessage(UUID messageId) {
+        return dataManager.load(ChatMessage.class)
+                .id(messageId)
+                .optional()
+                .orElseThrow(() -> new ChatMessageNotFoundException(messageId));
+    }
+
+    @Transactional(readOnly = true)
     public List<ChatMessage> listMessages(UUID articleId, @Nullable OffsetDateTime after) {
         String query = "select m from editlab_ChatMessage m where m.article.id = :articleId";
         if (after != null) {

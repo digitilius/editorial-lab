@@ -5,19 +5,26 @@ package com.digitilius.editoriallab.api.mapper;
 
 import com.digitilius.editoriallab.api.generated.model.AuthorKind;
 import com.digitilius.editoriallab.api.generated.model.ChatMessage;
+import com.digitilius.editoriallab.api.generated.model.ProposedChange;
+import com.digitilius.editoriallab.api.generated.model.ProposalStatus;
 import com.digitilius.editoriallab.service.chat.ChatJsonSupport;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Component("editlab_ChatMessageApiMapper")
 public class ChatMessageApiMapper {
 
     private final ArticleApiMapper articleApiMapper;
     private final ChatJsonSupport chatJsonSupport;
+    private final ObjectMapper objectMapper;
 
-    public ChatMessageApiMapper(ArticleApiMapper articleApiMapper, ChatJsonSupport chatJsonSupport) {
+    public ChatMessageApiMapper(
+            ArticleApiMapper articleApiMapper, ChatJsonSupport chatJsonSupport, ObjectMapper objectMapper) {
         this.articleApiMapper = articleApiMapper;
         this.chatJsonSupport = chatJsonSupport;
+        this.objectMapper = objectMapper;
     }
 
     public ChatMessage toApi(com.digitilius.editoriallab.entity.ChatMessage entity) {
@@ -32,8 +39,7 @@ public class ChatMessageApiMapper {
         }
         model.setBlockRefs(chatJsonSupport.readStringList(entity.getBlockRefs()));
         model.setFindingRefs(chatJsonSupport.readUuidList(entity.getFindingRefs()));
-        model.setProposedChange(null);
-        model.setProposalStatus(null);
+        applyProposalFields(model, entity);
         if (entity.getInterrupted() != null) {
             model.setInterrupted(entity.getInterrupted());
         }
@@ -41,5 +47,28 @@ public class ChatMessageApiMapper {
             model.setPromptVersionId(JsonNullable.of(entity.getPromptVersion().getId()));
         }
         return model;
+    }
+
+    private void applyProposalFields(ChatMessage model, com.digitilius.editoriallab.entity.ChatMessage entity) {
+        String json = entity.getProposedChange();
+        if (json == null || json.isBlank()) {
+            model.setProposedChange(JsonNullable.of(null));
+            model.setProposalStatus(JsonNullable.of(null));
+            return;
+        }
+        try {
+            ProposedChange parsed = objectMapper.readValue(json, ProposedChange.class);
+            model.setProposedChange(JsonNullable.of(parsed));
+        } catch (JacksonException e) {
+            model.setProposedChange(JsonNullable.of(null));
+            model.setProposalStatus(JsonNullable.of(null));
+            return;
+        }
+        com.digitilius.editoriallab.entity.ProposalStatus status = entity.getProposalStatus();
+        if (status == null) {
+            model.setProposalStatus(JsonNullable.of(null));
+            return;
+        }
+        model.setProposalStatus(JsonNullable.of(ProposalStatus.fromValue(status.getId())));
     }
 }

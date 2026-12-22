@@ -8,10 +8,12 @@ import com.digitilius.editoriallab.api.mapper.ChatMessageApiMapper;
 import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.ProposalStatus;
 import com.digitilius.editoriallab.entity.User;
 import io.jmix.core.DataManager;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import org.junit.jupiter.api.Test;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,7 +42,8 @@ class ChatMessageApiMapperTest {
 
     @Test
     void mapsHumanMessageWithJsonRefs() {
-        ChatMessageApiMapper mapper = new ChatMessageApiMapper(new ArticleApiMapper(objectMapper), chatJsonSupport);
+        ChatMessageApiMapper mapper =
+                new ChatMessageApiMapper(new ArticleApiMapper(objectMapper), chatJsonSupport, objectMapper);
         ChatMessage entity = dataManager.create(ChatMessage.class);
         entity.setId(UUID.randomUUID());
         entity.setAuthorKind(AuthorKind.HUMAN);
@@ -59,6 +62,47 @@ class ChatMessageApiMapperTest {
         assertThat(api.getAuthorKind().getValue()).isEqualTo("human");
         assertThat(api.getBlockRefs()).containsExactly("b1");
         assertThat(api.getFindingRefs()).hasSize(1);
-        assertThat(api.getProposedChange()).isNull();
+        assertThat(api.getProposedChange()).isEqualTo(JsonNullable.of(null));
+    }
+
+    @Test
+    void roundTripsProposedChangeAndStatus() throws Exception {
+        ChatMessageApiMapper mapper =
+                new ChatMessageApiMapper(new ArticleApiMapper(objectMapper), chatJsonSupport, objectMapper);
+        ChatMessage entity = dataManager.create(ChatMessage.class);
+        entity.setId(UUID.randomUUID());
+        entity.setAuthorKind(AuthorKind.AGENT);
+        entity.setText("agent");
+        entity.setAt(OffsetDateTime.parse("2030-01-01T00:00:00Z"));
+        String payload = """
+                {"anchors":[{"versionId":"6f1c0000-0000-4000-8000-000000000001",\
+                "blockId":"b_p1a0000002","start":0,"end":1,"quote":"K","status":"exact"}],\
+                "replacement":{"type":"doc","attrs":{"schemaVersion":1},"content":[]}}\
+                """;
+        entity.setProposedChange(payload);
+        entity.setProposalStatus(ProposalStatus.OPEN);
+
+        var api = mapper.toApi(entity);
+        assertThat(api.getProposedChange().isPresent()).isTrue();
+        assertThat(api.getProposedChange().get().getAnchors()).hasSize(1);
+        assertThat(api.getProposalStatus()).isEqualTo(JsonNullable.of(
+                com.digitilius.editoriallab.api.generated.model.ProposalStatus.OPEN));
+    }
+
+    @Test
+    void corruptProposedChangeJsonClearsApiFields() {
+        ChatMessageApiMapper mapper =
+                new ChatMessageApiMapper(new ArticleApiMapper(objectMapper), chatJsonSupport, objectMapper);
+        ChatMessage entity = dataManager.create(ChatMessage.class);
+        entity.setId(UUID.randomUUID());
+        entity.setAuthorKind(AuthorKind.AGENT);
+        entity.setText("agent");
+        entity.setAt(OffsetDateTime.parse("2030-01-01T00:00:00Z"));
+        entity.setProposedChange("{not-json");
+        entity.setProposalStatus(ProposalStatus.OPEN);
+
+        var api = mapper.toApi(entity);
+        assertThat(api.getProposedChange()).isEqualTo(JsonNullable.of(null));
+        assertThat(api.getProposalStatus()).isEqualTo(JsonNullable.of(null));
     }
 }

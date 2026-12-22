@@ -15,6 +15,8 @@ import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.service.MembershipService;
 import com.digitilius.editoriallab.service.chat.ChatNoActiveGenerationException;
 import com.digitilius.editoriallab.service.chat.ChatGenerationInProgressException;
+import com.digitilius.editoriallab.service.chat.ChatProposalConflictException;
+import com.digitilius.editoriallab.service.chat.ChatProposalService;
 import com.digitilius.editoriallab.service.chat.ChatProperties;
 import com.digitilius.editoriallab.service.chat.ChatService;
 import org.springframework.http.HttpStatus;
@@ -34,18 +36,21 @@ public class ChatApiService {
     private final ChatService chatService;
     private final ChatMessageApiMapper chatMessageApiMapper;
     private final ChatProperties chatProperties;
+    private final ChatProposalService chatProposalService;
 
     public ChatApiService(
             ArticleService articleService,
             MembershipService membershipService,
             ChatService chatService,
             ChatMessageApiMapper chatMessageApiMapper,
-            ChatProperties chatProperties) {
+            ChatProperties chatProperties,
+            ChatProposalService chatProposalService) {
         this.articleService = articleService;
         this.membershipService = membershipService;
         this.chatService = chatService;
         this.chatMessageApiMapper = chatMessageApiMapper;
         this.chatProperties = chatProperties;
+        this.chatProposalService = chatProposalService;
     }
 
     @Transactional(readOnly = true)
@@ -92,6 +97,26 @@ public class ChatApiService {
             chatService.cancel(articleId);
         } catch (ChatNoActiveGenerationException missing) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT, "No active chat generation");
+        }
+    }
+
+    @Transactional
+    public ChatMessage decideProposal(UUID userId, UUID messageId, String decision) {
+        if (!"accept".equals(decision) && !"reject".equals(decision)) {
+            throw validation("decision must be accept or reject");
+        }
+        com.digitilius.editoriallab.entity.ChatMessage message = chatService.requireMessage(messageId);
+        UUID articleId = message.getArticle().getId();
+        articleService.get(articleId).orElseThrow(() -> new ArticleNotFoundException(articleId));
+        membershipService
+                .findMembershipId(userId, message.getOffice().getId())
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+        try {
+            com.digitilius.editoriallab.entity.ChatMessage updated =
+                    chatProposalService.decideProposal(messageId, "accept".equals(decision));
+            return chatMessageApiMapper.toApi(updated);
+        } catch (ChatProposalConflictException conflict) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorCode.CONFLICT, conflict.getMessage());
         }
     }
 

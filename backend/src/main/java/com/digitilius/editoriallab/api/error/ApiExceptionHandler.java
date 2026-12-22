@@ -20,6 +20,7 @@ import com.digitilius.editoriallab.service.DraftConflictException;
 import com.digitilius.editoriallab.service.OutlineConflictException;
 import com.digitilius.editoriallab.service.FindingConflictException;
 import com.digitilius.editoriallab.service.FindingNotFoundException;
+import com.digitilius.editoriallab.service.chat.ChatMessageNotFoundException;
 import com.digitilius.editoriallab.service.ImportNotFoundException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import jakarta.persistence.OptimisticLockException;
@@ -98,6 +99,15 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(FindingNotFoundException.class)
     ResponseEntity<ProblemResponse> handleFindingNotFound(FindingNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, ProblemResponse.of(
+                ErrorCode.NOT_FOUND,
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(ChatMessageNotFoundException.class)
+    ResponseEntity<ProblemResponse> handleChatMessageNotFound(ChatMessageNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, ProblemResponse.of(
                 ErrorCode.NOT_FOUND,
                 HttpStatus.NOT_FOUND.value(),
