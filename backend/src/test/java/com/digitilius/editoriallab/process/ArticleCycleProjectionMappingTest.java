@@ -36,6 +36,7 @@ class ArticleCycleProjectionMappingTest {
 
     static Stream<Arguments> actionTypeCases() {
         return Stream.of(
+                Arguments.of(ArticleCycleProcess.TASK_WRITER, Optional.of(WorkActionType.WRITE)),
                 Arguments.of(ArticleCycleProcess.TASK_DRAFT, Optional.of(WorkActionType.SELF_CHECK)),
                 Arguments.of(ArticleCycleProcess.TASK_REVIEW, Optional.of(WorkActionType.REVIEW)),
                 Arguments.of(ArticleCycleProcess.TASK_VERIFY, Optional.of(WorkActionType.CLOSE_MEANING)),
@@ -45,6 +46,7 @@ class ArticleCycleProjectionMappingTest {
 
     static Stream<Arguments> activeStateCases() {
         return Stream.of(
+                Arguments.of(ArticleCycleProcess.TASK_WRITER, Optional.of(ArticleState.ASSIGNMENT)),
                 Arguments.of(ArticleCycleProcess.TASK_DRAFT, Optional.of(ArticleState.DRAFT)),
                 Arguments.of(ArticleCycleProcess.TASK_REVIEW, Optional.of(ArticleState.REVIEW)),
                 Arguments.of(ArticleCycleProcess.TASK_VERIFY, Optional.of(ArticleState.MEANING_CLOSED)),

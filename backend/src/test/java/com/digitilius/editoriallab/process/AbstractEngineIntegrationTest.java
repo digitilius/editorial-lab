@@ -162,6 +162,13 @@ abstract class AbstractEngineIntegrationTest {
 
     Article createArticle(String title) {
         Article article = systemAuthenticator.withUser(author.getUsername(), () -> articleService.create(
+                office.getId(), title, ArticleSource.PASTE, null, null, null));
+        toRemove.add(article);
+        return article;
+    }
+
+    Article createWriterArticle(String title) {
+        Article article = systemAuthenticator.withUser(author.getUsername(), () -> articleService.create(
                 office.getId(), title, ArticleSource.WRITER, null, null, null));
         toRemove.add(article);
         return article;

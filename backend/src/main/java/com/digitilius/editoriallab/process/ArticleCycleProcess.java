@@ -20,6 +20,7 @@ public final class ArticleCycleProcess {
     public static final String RESOURCE_NAME = "article-cycle.bpmn";
     public static final String DEPLOYMENT_PREFIX = "article-cycle-";
 
+    public static final String TASK_WRITER = "tWriter";
     public static final String TASK_DRAFT = "tDraft";
     public static final String TASK_REVIEW = "tReview";
     public static final String TASK_VERIFY = "tVerify";
@@ -33,6 +34,9 @@ public final class ArticleCycleProcess {
     public static final String VAR_AUTHOR_ID = "authorId";
     public static final String VAR_OFFICE_ID = "officeId";
     public static final String VAR_WAVE_TIMEOUT = "waveTimeout";
+    public static final String VAR_WRITER_MODE = "writerMode";
+    public static final String VAR_WRITER_ID = "writerId";
+    public static final String WRITER_MODE_TRUE = "true";
     public static final String VAR_REVIEW_DECISION = "reviewDecision";
 
     public static final String ELEMENT_ST_WAVE1 = "stWave1";
@@ -48,6 +52,7 @@ public final class ArticleCycleProcess {
     /** Pure mapping for unit tests and {@link TaskProjection}. */
     public static Optional<WorkActionType> actionTypeOf(String taskDefinitionKey) {
         return switch (taskDefinitionKey) {
+            case TASK_WRITER -> Optional.of(WorkActionType.WRITE);
             case TASK_DRAFT -> Optional.of(WorkActionType.SELF_CHECK);
             case TASK_REVIEW -> Optional.of(WorkActionType.REVIEW);
             case TASK_VERIFY -> Optional.of(WorkActionType.CLOSE_MEANING);
@@ -58,6 +63,7 @@ public final class ArticleCycleProcess {
 
     public static Optional<ArticleState> stateOfActiveTask(String taskDefinitionKey) {
         return switch (taskDefinitionKey) {
+            case TASK_WRITER -> Optional.of(ArticleState.ASSIGNMENT);
             case TASK_DRAFT -> Optional.of(ArticleState.DRAFT);
             case TASK_REVIEW -> Optional.of(ArticleState.REVIEW);
             case TASK_VERIFY -> Optional.of(ArticleState.MEANING_CLOSED);
