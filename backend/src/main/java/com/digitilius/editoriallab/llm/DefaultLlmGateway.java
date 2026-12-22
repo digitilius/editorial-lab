@@ -173,7 +173,7 @@ public class DefaultLlmGateway implements LlmGateway {
         LlmConnectionSnapshot snapshotForCall =
                 SnapshotWithModel.apply(resolved.snapshot(), effectiveModel);
         String rendered = PromptTemplateRenderer.render(promptVersion.getText(), req.vars());
-        String userPrompt = ChatHistoryFormatter.prependHistory(req.history(), rendered);
+        String userPrompt = appendPromptSuffix(ChatHistoryFormatter.prependHistory(req.history(), rendered), req.promptSuffix());
         String systemPrompt = systemPrompt(req);
         return new PreparedLlmCall(
                 ctx, resolved, promptVersion, snapshotForCall, systemPrompt, userPrompt, effectiveModel, req.promptCode());
@@ -183,6 +183,13 @@ public class DefaultLlmGateway implements LlmGateway {
         if (req.outputType() != String.class && req.outputSchema() == null) {
             throw new LlmException(OUTPUT_SCHEMA_REQUIRED, "outputSchema is required for structured output");
         }
+    }
+
+    private static String appendPromptSuffix(String userPrompt, @Nullable String promptSuffix) {
+        if (promptSuffix == null || promptSuffix.isBlank()) {
+            return userPrompt;
+        }
+        return userPrompt + "\n\n" + promptSuffix.trim();
     }
 
     private static <T> @Nullable String systemPrompt(LlmRequest<T> req) {

@@ -12,6 +12,7 @@ import io.jmix.core.DataManager;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -83,6 +84,50 @@ public class DomainEventSsePublisher {
                 "runId", runId.toString());
         sseEventPublisher.publish(SseEventRequest.builder(EventType.RUN_FINISHED.getId())
                 .topic("office:" + officeId)
+                .payload(payload)
+                .build());
+    }
+
+    public void publishChatDelta(
+            UUID initiatorUserId,
+            UUID officeId,
+            UUID articleId,
+            UUID chatMessageId,
+            int seq,
+            String delta) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", EventType.CHAT_DELTA.getId());
+        payload.put("articleId", articleId.toString());
+        payload.put("officeId", officeId.toString());
+        payload.put("chatMessageId", chatMessageId.toString());
+        payload.put("initiatorUserId", initiatorUserId.toString());
+        payload.put("seq", seq);
+        payload.put("delta", delta);
+        sseEventPublisher.publish(SseEventRequest.builder(EventType.CHAT_DELTA.getId())
+                .user(initiatorUserId.toString())
+                .topic("office:" + officeId)
+                .transientEvent(true)
+                .payload(payload)
+                .build());
+    }
+
+    public void publishChatMessage(
+            UUID initiatorUserId,
+            UUID officeId,
+            UUID articleId,
+            UUID chatMessageId,
+            com.digitilius.editoriallab.api.generated.model.ChatMessage message) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", EventType.CHAT_MESSAGE.getId());
+        payload.put("articleId", articleId.toString());
+        payload.put("officeId", officeId.toString());
+        payload.put("chatMessageId", chatMessageId.toString());
+        payload.put("initiatorUserId", initiatorUserId.toString());
+        payload.put("message", message);
+        sseEventPublisher.publish(SseEventRequest.builder(EventType.CHAT_MESSAGE.getId())
+                .user(initiatorUserId.toString())
+                .topic("office:" + officeId)
+                .transientEvent(false)
                 .payload(payload)
                 .build());
     }

@@ -151,6 +151,30 @@ class SseEventVisibilityTest {
         assertThat(visible(editor.getId(), UUID.randomUUID(), office.getId())).isFalse();
     }
 
+    @Test
+    void initiatorSeesChatDelta() {
+        assertThat(visibleChatDelta(author.getId(), articleByAuthor.getId(), office.getId(), author.getId()))
+                .isTrue();
+    }
+
+    @Test
+    void otherAuthorDoesNotSeeChatDelta() {
+        assertThat(visibleChatDelta(otherAuthor.getId(), articleByAuthor.getId(), office.getId(), author.getId()))
+                .isFalse();
+    }
+
+    @Test
+    void initiatorSeesChatMessage() {
+        assertThat(visibleChatMessage(editor.getId(), articleByAuthor.getId(), office.getId(), editor.getId()))
+                .isTrue();
+    }
+
+    @Test
+    void chatHiddenFromUserWithoutArticleAccess() {
+        assertThat(visibleChatMessage(otherAuthor.getId(), articleByAuthor.getId(), office.getId(), author.getId()))
+                .isFalse();
+    }
+
     private boolean visible(UUID userId, UUID articleId, UUID officeId) {
         SseEvent event = articleChangedEvent(articleId, officeId);
         return visibilityService.isVisible(event, userId);
@@ -166,6 +190,28 @@ class SseEventVisibilityTest {
                 {"type":"article.changed","articleId":"%s","officeId":"%s"}
                 """.formatted(articleId, officeId);
         return new SseEvent(1L, Instant.now(), "article.changed", null, null, "office:" + officeId, payload);
+    }
+
+    private boolean visibleChatDelta(UUID userId, UUID articleId, UUID officeId, UUID initiatorUserId) {
+        return visibilityService.isVisible(chatDeltaEvent(articleId, officeId, initiatorUserId), userId);
+    }
+
+    private boolean visibleChatMessage(UUID userId, UUID articleId, UUID officeId, UUID initiatorUserId) {
+        return visibilityService.isVisible(chatMessageEvent(articleId, officeId, initiatorUserId), userId);
+    }
+
+    private SseEvent chatDeltaEvent(UUID articleId, UUID officeId, UUID initiatorUserId) {
+        String payload = """
+                {"type":"chat.delta","articleId":"%s","officeId":"%s","initiatorUserId":"%s","chatMessageId":"%s","seq":1,"delta":"x"}
+                """.formatted(articleId, officeId, initiatorUserId, UUID.randomUUID());
+        return new SseEvent(1L, Instant.now(), "chat.delta", null, null, "office:" + officeId, payload);
+    }
+
+    private SseEvent chatMessageEvent(UUID articleId, UUID officeId, UUID initiatorUserId) {
+        String payload = """
+                {"type":"chat.message","articleId":"%s","officeId":"%s","initiatorUserId":"%s","chatMessageId":"%s"}
+                """.formatted(articleId, officeId, initiatorUserId, UUID.randomUUID());
+        return new SseEvent(2L, Instant.now(), "chat.message", null, null, "office:" + officeId, payload);
     }
 
     private SseEvent runFinishedEvent(UUID articleId, UUID officeId, UUID runId) {

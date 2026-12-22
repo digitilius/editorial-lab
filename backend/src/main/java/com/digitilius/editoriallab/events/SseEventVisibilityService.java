@@ -35,15 +35,18 @@ public class SseEventVisibilityService {
     }
 
     public boolean isVisible(SseEvent event, UUID userId) {
-        if (!"article.changed".equals(event.type())
-                && !"action.created".equals(event.type())
-                && !"run.finished".equals(event.type())) {
-            return false;
-        }
         JsonNode payload;
         try {
             payload = objectMapper.readTree(event.payload());
         } catch (JacksonException e) {
+            return false;
+        }
+        if ("chat.delta".equals(event.type()) || "chat.message".equals(event.type())) {
+            return chatEventVisible(payload, userId);
+        }
+        if (!"article.changed".equals(event.type())
+                && !"action.created".equals(event.type())
+                && !"run.finished".equals(event.type())) {
             return false;
         }
         UUID officeId = parseUuid(payload, "officeId");
@@ -53,6 +56,20 @@ public class SseEventVisibilityService {
         }
         // The add-on calls this on the publishing thread (after commit, under the publisher's authentication)
         // or on the stream request thread; decide as system so the result depends on userId only.
+        return systemAuthenticator.withSystem(() -> membershipService.isActiveMember(userId, officeId)
+                && articleAccessByUserService.canUserAccessArticle(userId, articleId));
+    }
+
+    private boolean chatEventVisible(JsonNode payload, UUID userId) {
+        UUID initiatorUserId = parseUuid(payload, "initiatorUserId");
+        if (initiatorUserId == null || !initiatorUserId.equals(userId)) {
+            return false;
+        }
+        UUID officeId = parseUuid(payload, "officeId");
+        UUID articleId = parseUuid(payload, "articleId");
+        if (officeId == null || articleId == null) {
+            return false;
+        }
         return systemAuthenticator.withSystem(() -> membershipService.isActiveMember(userId, officeId)
                 && articleAccessByUserService.canUserAccessArticle(userId, articleId));
     }

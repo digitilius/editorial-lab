@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.api.generated.model.JobAccepted;
 import com.digitilius.editoriallab.api.generated.model.Outline;
 import com.digitilius.editoriallab.api.generated.model.SourceDocument;
 import com.digitilius.editoriallab.api.generated.model.SourceDocumentCreate;
+import com.digitilius.editoriallab.api.service.ChatApiService;
 import com.digitilius.editoriallab.api.service.OutlineApiService;
 import com.digitilius.editoriallab.api.service.SourceApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
@@ -35,14 +36,17 @@ public class NotImplementedWriterController implements WriterApi {
     private final CurrentUserService currentUserService;
     private final SourceApiService sourceApiService;
     private final OutlineApiService outlineApiService;
+    private final ChatApiService chatApiService;
 
     public NotImplementedWriterController(
             CurrentUserService currentUserService,
             SourceApiService sourceApiService,
-            OutlineApiService outlineApiService) {
+            OutlineApiService outlineApiService,
+            ChatApiService chatApiService) {
         this.currentUserService = currentUserService;
         this.sourceApiService = sourceApiService;
         this.outlineApiService = outlineApiService;
+        this.chatApiService = chatApiService;
     }
 
     @Override
@@ -76,7 +80,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public void cancelChat(UUID id) {
-        throw new OperationNotImplementedException("cancelChat");
+        UUID userId = currentUserService.requireUserId();
+        chatApiService.cancelChat(userId, id);
     }
 
     @Override
@@ -93,7 +98,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public List<ChatMessage> listChat(UUID id, @Nullable OffsetDateTime after) {
-        throw new OperationNotImplementedException("listChat");
+        UUID userId = currentUserService.requireUserId();
+        return chatApiService.listChat(userId, id, after);
     }
 
     @Override
@@ -103,8 +109,10 @@ public class NotImplementedWriterController implements WriterApi {
     }
 
     @Override
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public ChatMessage postChat(UUID id, ChatMessageCreate chatMessageCreate) {
-        throw new OperationNotImplementedException("postChat");
+        UUID userId = currentUserService.requireUserId();
+        return chatApiService.postChat(userId, id, chatMessageCreate);
     }
 
     @Override
