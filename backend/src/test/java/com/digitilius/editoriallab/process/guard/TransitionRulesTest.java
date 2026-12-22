@@ -3,7 +3,9 @@
 
 package com.digitilius.editoriallab.process.guard;
 
+import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.CheckRun;
+import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.CheckRunStatus;
 import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.ClaimStatus;
@@ -67,6 +69,22 @@ class TransitionRulesTest {
         assertRunBlocks(outdatedRun(), true);
         assertRunBlocks(doneRun(), false);
         assertRunBlocks(runningRun(), false);
+    }
+
+    @Test
+    void canLeaveAssignmentToDraft_requiresAgentCurrentVersionOrTakeOver() {
+        assertThat(TransitionRules.canLeaveAssignmentToDraft(null, false)).isFalse();
+        assertThat(TransitionRules.canLeaveAssignmentToDraft(null, true)).isTrue();
+
+        TextVersion human = new TextVersion();
+        human.setAuthorKind(AuthorKind.HUMAN);
+        assertThat(TransitionRules.canLeaveAssignmentToDraft(human, false)).isFalse();
+        assertThat(TransitionRules.canLeaveAssignmentToDraft(human, true)).isTrue();
+
+        TextVersion agent = new TextVersion();
+        agent.setAuthorKind(AuthorKind.AGENT);
+        assertThat(TransitionRules.canLeaveAssignmentToDraft(agent, false)).isTrue();
+        assertThat(TransitionRules.hasAgentVersionOne(agent)).isTrue();
     }
 
     @Test

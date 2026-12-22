@@ -6,15 +6,19 @@ package com.digitilius.editoriallab.process.guard;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.CheckRunStatus;
 import com.digitilius.editoriallab.entity.ClaimStatus;
+import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.Finding;
 import com.digitilius.editoriallab.entity.FindingSeverity;
 import com.digitilius.editoriallab.entity.FindingType;
+import com.digitilius.editoriallab.entity.TextVersion;
 import java.util.EnumSet;
 import java.util.Set;
+import org.springframework.lang.Nullable;
 
 /**
  * Normative transition table from {@code docs/model/states-and-checks.md}: pure predicates and specs,
- * no I/O.
+ * no I/O. Includes ASSIGNMENT→DRAFT ({@code tWriter} completion) guards separate from finding-guarded
+ * review transitions.
  */
 public final class TransitionRules {
 
@@ -43,6 +47,17 @@ public final class TransitionRules {
             RunPredicate runPredicate) {}
 
     private TransitionRules() {}
+
+    /**
+     * ASSIGNMENT → DRAFT: agent-committed text on {@code currentVersion}, or author take-over.
+     */
+    public static boolean canLeaveAssignmentToDraft(@Nullable TextVersion currentVersion, boolean viaTakeOver) {
+        return viaTakeOver || hasAgentVersionOne(currentVersion);
+    }
+
+    public static boolean hasAgentVersionOne(@Nullable TextVersion version) {
+        return version != null && version.getAuthorKind() == AuthorKind.AGENT;
+    }
 
     public static TransitionSpec spec(GuardedTransition transition) {
         return switch (transition) {

@@ -6,6 +6,8 @@ package com.digitilius.editoriallab.process;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleSource;
 import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.WorkActionStatus;
 import com.digitilius.editoriallab.entity.WorkActionType;
@@ -88,6 +90,12 @@ class ArticleCycleEngineIntegrationTest {
 
     @Autowired
     AgentIdentityService agentIdentityService;
+
+    @Autowired
+    ArticleActionService articleActionService;
+
+    @Autowired
+    WriterTaskService writerTaskService;
 
     @MockitoSpyBean
     EngineClient engineClient;
@@ -184,6 +192,58 @@ class ArticleCycleEngineIntegrationTest {
         assertThat(open).hasSize(1);
         assertThat(open.getFirst().getActionType()).isEqualTo(WorkActionType.WRITE);
         assertThat(open.getFirst().getMembership().getId()).isEqualTo(agentMembership.getId());
+    }
+
+    @Test
+    void takeOverCompletesWriterAndProjectsDraftForAuthor() {
+        agentIdentityService.ensureAgent(office.getId());
+        Article article = createWriterArticle("Take over");
+
+        taskProjection.reconcileArticle(article.getId());
+
+        articleActionService.perform(
+                article.getId(), author.getId(), ArticleActionService.TAKE_OVER, null, null, false);
+
+        String processInstanceId = reload(article).getProcessInstanceId();
+        List<EngineTask> tasks = engineClient.tasksOfProcessInstance(processInstanceId);
+        assertThat(tasks).hasSize(1);
+        assertThat(tasks.getFirst().taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_DRAFT);
+        assertThat(tasks.getFirst().assignee()).isEqualTo(authorMembership.getId().toString());
+
+        Article projected = reloadWithAssignee(article);
+        assertThat(projected.getState()).isEqualTo(ArticleState.DRAFT);
+        assertThat(projected.getCurrentAssignee().getId()).isEqualTo(authorMembership.getId());
+
+        List<WorkAction> open = systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
+                .query("select e from editlab_WorkAction e where e.article.id = :id and e.status = :open")
+                .parameter("id", article.getId())
+                .parameter("open", WorkActionStatus.OPEN.getId())
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("membership", FetchPlan.BASE))
+                .list());
+        assertThat(open).hasSize(1);
+        assertThat(open.getFirst().getActionType()).isEqualTo(WorkActionType.SELF_CHECK);
+        assertThat(open.getFirst().getMembership().getId()).isEqualTo(authorMembership.getId());
+
+        List<Event> takeOverEvents = systemAuthenticator.withSystem(() -> dataManager.load(Event.class)
+                .query("select e from editlab_Event e where e.article.id = :id and e.type = :type")
+                .parameter("id", article.getId())
+                .parameter("type", EventType.STATE_CHANGED.getId())
+                .list());
+        assertThat(takeOverEvents.stream().map(Event::getPayload).filter(p -> p != null && p.contains("take-over")))
+                .isNotEmpty();
+    }
+
+    @Test
+    void completeWriterTaskWithoutAgentVersionNotAvailable() {
+        agentIdentityService.ensureAgent(office.getId());
+        Article article = createWriterArticle("Agent path blocked");
+
+        taskProjection.reconcileArticle(article.getId());
+
+        assertThatThrownBy(() -> writerTaskService.completeWriterTask(article.getId()))
+                .isInstanceOfSatisfying(
+                        ProcessActionException.class,
+                        e -> assertThat(e.getReason()).isEqualTo(ProcessActionException.Reason.NOT_AVAILABLE));
     }
 
     @Test

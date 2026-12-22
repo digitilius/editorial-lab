@@ -40,6 +40,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.Nullable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -58,6 +59,7 @@ public class ArticleActionService {
     public static final String READY = "ready";
     public static final String PUBLISH = "publish";
     public static final String REJECT = "reject";
+    public static final String TAKE_OVER = "take-over";
 
     private static final Logger log = LoggerFactory.getLogger(ArticleActionService.class);
 
@@ -88,6 +90,7 @@ public class ArticleActionService {
     private final FindingGuard findingGuard;
     private final EventLog eventLog;
     private final TimeSource timeSource;
+    private final WriterTaskService writerTaskService;
 
     public ArticleActionService(ArticleService articleService,
                                 MembershipService membershipService,
@@ -98,7 +101,8 @@ public class ArticleActionService {
                                 SystemAuthenticator systemAuthenticator,
                                 FindingGuard findingGuard,
                                 EventLog eventLog,
-                                TimeSource timeSource) {
+                                TimeSource timeSource,
+                                WriterTaskService writerTaskService) {
         this.articleService = articleService;
         this.membershipService = membershipService;
         this.versionService = versionService;
@@ -109,6 +113,7 @@ public class ArticleActionService {
         this.findingGuard = findingGuard;
         this.eventLog = eventLog;
         this.timeSource = timeSource;
+        this.writerTaskService = writerTaskService;
     }
 
   /**
@@ -229,6 +234,12 @@ public class ArticleActionService {
                 }
                 recordRejection(article, caller, stateBefore, reason);
             }
+            case TAKE_OVER -> {
+                requireArticleAuthor(articleId, caller);
+                requireTask(task, ArticleCycleProcess.TASK_WRITER, action);
+                writerTaskService.completeWriterTaskForTakeOver(articleId);
+                recordTakeOverStateChange(article, caller);
+            }
             default -> throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
                     "Action " + action + " is not available in this process");
         }
@@ -319,6 +330,32 @@ public class ArticleActionService {
         fresh.setPublishedAt(timeSource.now().toOffsetDateTime());
         Article saved = dataManager.save(fresh);
         eventLog.append(EventType.PUBLISHED, saved.getOffice(), saved, actor, null, null, null);
+    }
+
+    private void requireArticleAuthor(UUID articleId, Membership caller) {
+        Article withAuthor = systemAuthenticator.withSystem(() -> dataManager.load(Article.class)
+                .id(articleId)
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("author", FetchPlan.BASE))
+                .one());
+        if (!Objects.equals(caller.getId(), withAuthor.getAuthor().getId())) {
+            throw new AccessDeniedException("Only the article author can take over the writing task");
+        }
+    }
+
+    private void recordTakeOverStateChange(Article article, Membership actor) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("from", ArticleState.ASSIGNMENT.getId());
+        payload.put("to", ArticleState.DRAFT.getId());
+        payload.put("action", TAKE_OVER);
+        Article fresh = loadArticle(article.getId());
+        eventLog.append(
+                EventType.STATE_CHANGED,
+                fresh.getOffice(),
+                fresh,
+                actor,
+                null,
+                null,
+                payload);
     }
 
     private void recordRejection(Article article, Membership actor, ArticleState from, String reason) {
@@ -464,7 +501,13 @@ public class ArticleActionService {
         UUID holder = open.getMembership() == null ? null : open.getMembership().getId();
         boolean editor = caller.getRole() == MembershipRole.EDITOR;
         boolean free = holder == null || holder.equals(caller.getId());
-        if (article.getState() == ArticleState.DRAFT && open.getActionType() == WorkActionType.SELF_CHECK) {
+        if (article.getState() == ArticleState.ASSIGNMENT
+                && open.getActionType() == WorkActionType.WRITE) {
+            boolean isAuthor = Objects.equals(caller.getId(), article.getAuthor().getId());
+            if (isAuthor) {
+                buttons.add(new Button(TAKE_OVER, "Напишу сам", true, false, false));
+            }
+        } else if (article.getState() == ArticleState.DRAFT && open.getActionType() == WorkActionType.SELF_CHECK) {
             buttons.add(new Button(SUBMIT, "Сдать редактору", Objects.equals(holder, caller.getId()), false, false));
             buttons.add(new Button(REJECT, "Отклонить", editor, true, false));
         } else if (article.getState() == ArticleState.REVIEW && open.getActionType() == WorkActionType.REVIEW) {
@@ -504,6 +547,7 @@ public class ArticleActionService {
                 .id(articleId)
                 .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
                         .add("office", FetchPlan.BASE)
+                        .add("author", FetchPlan.BASE)
                         .add("currentVersion", FetchPlan.BASE)
                         .add("currentAssignee", b -> b.addFetchPlan(FetchPlan.BASE).add("user", FetchPlan.BASE)))
                 .one());
