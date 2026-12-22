@@ -25,6 +25,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -45,13 +47,16 @@ public class FirstSliceSeedService {
     private final DataManager dataManager;
     private final PasswordEncoder passwordEncoder;
     private final FirstSliceSeedProperties properties;
+    private final AgentIdentityService agentIdentityService;
 
     public FirstSliceSeedService(DataManager dataManager,
                                  PasswordEncoder passwordEncoder,
-                                 FirstSliceSeedProperties properties) {
+                                 FirstSliceSeedProperties properties,
+                                 AgentIdentityService agentIdentityService) {
         this.dataManager = dataManager;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
+        this.agentIdentityService = agentIdentityService;
     }
 
     /**
@@ -91,6 +96,33 @@ public class FirstSliceSeedService {
                         role(UiMinimalRole.CODE, RoleAssignmentRoleType.RESOURCE)
                 )
         );
+        // Agent creation writes users in REQUIRES_NEW transactions; run it only after this
+        // transaction commits, otherwise it waits on locks held by the seed transaction itself.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    backfillOfficeAgents();
+                }
+            });
+        } else {
+            backfillOfficeAgents();
+        }
+    }
+
+    private void backfillOfficeAgents() {
+        List<EditorialOffice> offices = dataManager.load(EditorialOffice.class).all().list();
+        for (EditorialOffice office : offices) {
+            try {
+                agentIdentityService.ensureAgent(office.getId());
+            } catch (RuntimeException e) {
+                LOG.warn(
+                        "First-slice seed: could not ensure agent for office {} ({}): {}",
+                        office.getId(),
+                        office.getSlug(),
+                        e.toString());
+            }
+        }
     }
 
     private EditorialOffice findOrCreateOffice() {
