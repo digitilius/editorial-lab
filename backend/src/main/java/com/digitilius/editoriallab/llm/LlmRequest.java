@@ -3,6 +3,8 @@
 
 package com.digitilius.editoriallab.llm;
 
+import org.springframework.lang.Nullable;
+
 import java.util.List;
 import java.util.Map;
 
@@ -17,4 +19,17 @@ public record LlmRequest<T>(
         Class<T> outputType,
         JsonSchema outputSchema,
         ModelHint modelHint,
-        Integer maxOutputTokens) {}
+        Integer maxOutputTokens,
+        @Nullable String promptSuffix) {
+
+    public LlmRequest(
+            String promptCode,
+            Map<String, Object> vars,
+            List<ChatTurn> history,
+            Class<T> outputType,
+            JsonSchema outputSchema,
+            ModelHint modelHint,
+            Integer maxOutputTokens) {
+        this(promptCode, vars, history, outputType, outputSchema, modelHint, maxOutputTokens, null);
+    }
+}

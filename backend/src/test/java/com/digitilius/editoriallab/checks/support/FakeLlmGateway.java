@@ -18,16 +18,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.CountDownLatch;
 
 public final class FakeLlmGateway implements LlmGateway {
 
     public record RecordedCall(CallContext callContext, LlmRequest<?> request) {}
 
-    private sealed interface Queued permits QueuedSuccess, QueuedFailure {}
+    private sealed interface Queued permits QueuedSuccess, QueuedFailure, QueuedStream {}
 
     private record QueuedSuccess(Object value, LlmResult<?> template) implements Queued {}
 
     private record QueuedFailure(LlmException failure) implements Queued {}
+
+    private record QueuedStream(FakeLlmStream stream) implements Queued {}
 
     private final Map<String, Deque<Queued>> queues = new LinkedHashMap<>();
     private final List<RecordedCall> recorded = new ArrayList<>();
@@ -44,6 +47,29 @@ public final class FakeLlmGateway implements LlmGateway {
     public void enqueueFailure(String promptCode, LlmException failure) {
         queues.computeIfAbsent(promptCode, ignored -> new ConcurrentLinkedDeque<>())
                 .addLast(new QueuedFailure(failure));
+    }
+
+    public void enqueueStream(String promptCode, List<String> chunks, LlmResult<String> completionTemplate) {
+        FakeLlmStream stream = FakeLlmStream.streaming(chunks, completionTemplate);
+        queues.computeIfAbsent(promptCode, ignored -> new ConcurrentLinkedDeque<>())
+                .addLast(new QueuedStream(stream));
+    }
+
+    public void enqueueGatedStream(
+            String promptCode, List<String> chunks, LlmResult<String> completionTemplate, CountDownLatch gate) {
+        FakeLlmStream stream = FakeLlmStream.gated(chunks, completionTemplate, gate);
+        queues.computeIfAbsent(promptCode, ignored -> new ConcurrentLinkedDeque<>())
+                .addLast(new QueuedStream(stream));
+    }
+
+    public void enqueueStreamStartFailure(String promptCode, LlmException failure) {
+        enqueueFailure(promptCode, failure);
+    }
+
+    public void enqueueMidStreamFailure(String promptCode, LlmResult<String> partialTemplate) {
+        FakeLlmStream stream = FakeLlmStream.failMidStream(partialTemplate);
+        queues.computeIfAbsent(promptCode, ignored -> new ConcurrentLinkedDeque<>())
+                .addLast(new QueuedStream(stream));
     }
 
     public List<RecordedCall> recordedCalls() {
@@ -74,6 +100,9 @@ public final class FakeLlmGateway implements LlmGateway {
         if (next instanceof QueuedFailure failure) {
             throw failure.failure();
         }
+        if (next instanceof QueuedStream) {
+            throw new IllegalStateException("Next queued item is a stream, not a call result");
+        }
         QueuedSuccess success = (QueuedSuccess) next;
         LlmResult<?> template = success.template();
         return new LlmResult<>(
@@ -89,7 +118,19 @@ public final class FakeLlmGateway implements LlmGateway {
 
     @Override
     public LlmStream stream(CallContext ctx, LlmRequest<String> req) throws LlmException {
-        throw new LlmException("streamUnsupported", "not implemented");
+        recorded.add(new RecordedCall(ctx, req));
+        Deque<Queued> queue = queues.get(req.promptCode());
+        if (queue == null || queue.isEmpty()) {
+            throw new LlmException("streamUnsupported", "No queued stream for prompt code: " + req.promptCode());
+        }
+        Queued next = queue.removeFirst();
+        if (next instanceof QueuedFailure failure) {
+            throw failure.failure();
+        }
+        if (next instanceof QueuedStream stream) {
+            return stream.stream();
+        }
+        throw new LlmException("streamUnsupported", "Next queued item is not a stream");
     }
 
     private static <T> LlmResult<T> defaultTemplate() {
