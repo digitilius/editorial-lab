@@ -5,6 +5,9 @@ package com.digitilius.editoriallab.api.mapper;
 
 import com.digitilius.editoriallab.entity.SourceDocument;
 import com.digitilius.editoriallab.entity.SourceDocumentKind;
+import com.digitilius.editoriallab.files.FileKind;
+import com.digitilius.editoriallab.files.SignedUrlService;
+import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -14,9 +17,11 @@ public class SourceApiMapper {
     private static final int TEXT_PREVIEW_MAX_CHARS = 200;
 
     private final ArticleApiMapper articleApiMapper;
+    private final SignedUrlService signedUrlService;
 
-    public SourceApiMapper(ArticleApiMapper articleApiMapper) {
+    public SourceApiMapper(ArticleApiMapper articleApiMapper, SignedUrlService signedUrlService) {
         this.articleApiMapper = articleApiMapper;
+        this.signedUrlService = signedUrlService;
     }
 
     public com.digitilius.editoriallab.api.generated.model.SourceDocument toSourceDocument(SourceDocument entity) {
@@ -28,7 +33,11 @@ public class SourceApiMapper {
                         entity.getTitle(),
                         entity.getAddedAt());
         model.setUrl(null);
-        model.setFileUrl(null);
+        if (entity.getKind() == SourceDocumentKind.FILE && entity.getFile() != null) {
+            model.setFileUrl(JsonNullable.of(signedUrlService.issue(FileKind.SOURCE, entity.getId()).url()));
+        } else {
+            model.setFileUrl(null);
+        }
         String preview = textPreview(entity.getText());
         if (preview != null) {
             model.setTextPreview(preview);

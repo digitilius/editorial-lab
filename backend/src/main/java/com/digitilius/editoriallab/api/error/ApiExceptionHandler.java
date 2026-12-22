@@ -37,6 +37,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.multipart.MultipartException;
 
 import java.util.List;
 import java.util.regex.Pattern;
@@ -239,9 +242,6 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemResponse> handleHttpMediaTypeNotSupported(
             HttpMediaTypeNotSupportedException exception, HttpServletRequest request)
             throws HttpMediaTypeNotSupportedException {
-        if (isArticleSourcesPost(request)) {
-            return validationProblem("File sources are not supported yet");
-        }
         throw exception;
     }
 
@@ -249,12 +249,43 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemResponse> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpServletRequest request)
             throws HttpMessageNotReadableException {
-        if (isArticleSourcesPost(request)) {
-            return isMultipart(request)
-                    ? validationProblem("File sources are not supported yet")
-                    : validationProblem("Request body is not valid JSON");
+        if (isArticleSourcesPost(request) && !isMultipart(request)) {
+            return validationProblem("Request body is not valid JSON");
         }
         throw exception;
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ProblemResponse> handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException exception, HttpServletRequest request)
+            throws MaxUploadSizeExceededException {
+        if (!isArticleSourcesPost(request)) {
+            throw exception;
+        }
+        return validationProblem("File is larger than 20 MB");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ProblemResponse> handleMissingServletRequestPart(
+            MissingServletRequestPartException exception, HttpServletRequest request)
+            throws MissingServletRequestPartException {
+        if (!isArticleSourcesPost(request)) {
+            throw exception;
+        }
+        return validationProblem("file is required");
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ProblemResponse> handleMultipartException(
+            MultipartException exception, HttpServletRequest request) throws MultipartException {
+        if (!isArticleSourcesPost(request)) {
+            throw exception;
+        }
+        if (exception instanceof MaxUploadSizeExceededException maxUpload) {
+            return handleMaxUploadSizeExceeded(maxUpload, request);
+        }
+        String detail = "The multipart request could not be read";
+        return validationProblem(detail);
     }
 
     @ExceptionHandler(OperationNotImplementedException.class)

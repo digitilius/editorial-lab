@@ -7,12 +7,16 @@ import com.digitilius.editoriallab.api.error.ApiException;
 import com.digitilius.editoriallab.api.error.ErrorCode;
 import com.digitilius.editoriallab.api.generated.model.SourceDocumentCreate;
 import com.digitilius.editoriallab.api.mapper.SourceApiMapper;
+import com.digitilius.editoriallab.conversion.PandocException;
+import com.digitilius.editoriallab.conversion.PandocProperties;
+import com.digitilius.editoriallab.conversion.SourceFileTextExtractor;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.SourceDocument;
 import com.digitilius.editoriallab.entity.SourceDocumentKind;
+import com.digitilius.editoriallab.files.ContentStorage;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.service.EventLog;
@@ -20,11 +24,20 @@ import com.digitilius.editoriallab.service.MembershipService;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.FetchPlans;
+import io.jmix.core.FileRef;
 import io.jmix.core.TimeSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +45,8 @@ import java.util.UUID;
 
 @Service("editlab_SourceApiService")
 public class SourceApiService {
+
+    private static final Logger log = LoggerFactory.getLogger(SourceApiService.class);
 
     static final int TEXT_MAX_LENGTH = 512_000;
     private static final int TITLE_MAX_LENGTH = 255;
@@ -43,6 +58,9 @@ public class SourceApiService {
     private final EventLog eventLog;
     private final TimeSource timeSource;
     private final FetchPlan sourceFetchPlan;
+    private final ContentStorage contentStorage;
+    private final SourceFileTextExtractor sourceFileTextExtractor;
+    private final PandocProperties pandocProperties;
 
     public SourceApiService(
             ArticleService articleService,
@@ -51,7 +69,10 @@ public class SourceApiService {
             SourceApiMapper sourceApiMapper,
             EventLog eventLog,
             TimeSource timeSource,
-            FetchPlans fetchPlans) {
+            FetchPlans fetchPlans,
+            ContentStorage contentStorage,
+            SourceFileTextExtractor sourceFileTextExtractor,
+            PandocProperties pandocProperties) {
         this.articleService = articleService;
         this.dataManager = dataManager;
         this.membershipService = membershipService;
@@ -64,6 +85,9 @@ public class SourceApiService {
                         .addFetchPlan(FetchPlan.BASE)
                         .add("user", user -> user.addFetchPlan(FetchPlan.BASE)))
                 .build();
+        this.contentStorage = contentStorage;
+        this.sourceFileTextExtractor = sourceFileTextExtractor;
+        this.pandocProperties = pandocProperties;
     }
 
     @Transactional(readOnly = true)
@@ -109,6 +133,66 @@ public class SourceApiService {
     }
 
     @Transactional
+    public com.digitilius.editoriallab.api.generated.model.SourceDocument addSourceFromFile(
+            UUID userId, UUID articleId, MultipartFile file, @Nullable String title) {
+        Article article = ensureArticleVisible(articleId);
+        EditorialOffice office = article.getOffice();
+        Membership addedBy = membershipService.findActiveMembership(userId, office.getId())
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+
+        if (file == null || file.isEmpty()) {
+            throw validation("file has no extractable text");
+        }
+        long maxBytes = pandocProperties.getMaxInputSize().toBytes();
+        if (file.getSize() > maxBytes) {
+            throw validation("File is larger than " + pandocProperties.getMaxInputSize().toMegabytes() + " MB");
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException exception) {
+            throw validation("file cannot be read");
+        }
+        SourceFileTextExtractor.ExtractionResult extracted;
+        try {
+            extracted = sourceFileTextExtractor.extract(bytes, file.getOriginalFilename());
+        } catch (IllegalArgumentException exception) {
+            throw validation(exception.getMessage());
+        } catch (PandocException exception) {
+            handlePandocException(exception);
+            throw new IllegalStateException("unreachable");
+        }
+        String text = extracted.text();
+        if (text.length() > TEXT_MAX_LENGTH) {
+            throw validation("text is too long");
+        }
+        String resolvedTitle = resolveFileTitle(title, file.getOriginalFilename(), text);
+
+        SourceDocument source = dataManager.create(SourceDocument.class);
+        source.setArticle(article);
+        source.setOffice(office);
+        source.setKind(SourceDocumentKind.FILE);
+        source.setTitle(resolvedTitle);
+        source.setText(text);
+        source.setUrl(null);
+        source.setAddedBy(addedBy);
+        source.setAddedAt(timeSource.now().toOffsetDateTime());
+
+        String key = ContentStorage.sourceKey(
+                office.getId(), articleId, source.getId(), extracted.storageExtension());
+        FileRef stored = contentStorage.store(key, new ByteArrayInputStream(bytes));
+        source.setFile(stored);
+        try {
+            SourceDocument saved = dataManager.save(source);
+            appendSourcesChangedEvent(office, article);
+            return sourceApiMapper.toSourceDocument(reload(saved.getId()));
+        } catch (RuntimeException exception) {
+            contentStorage.delete(stored);
+            throw exception;
+        }
+    }
+
+    @Transactional
     public void deleteSource(UUID userId, UUID sourceId) {
         SourceDocument source = dataManager.load(SourceDocument.class)
                 .id(sourceId)
@@ -123,8 +207,43 @@ public class SourceApiService {
         }
         ensureArticleVisible(article.getId());
         EditorialOffice office = source.getOffice();
+        FileRef file = source.getKind() == SourceDocumentKind.FILE ? source.getFile() : null;
         dataManager.remove(source);
         appendSourcesChangedEvent(office, article);
+        if (file != null) {
+            deleteStoredFileAfterCommit(file);
+        }
+    }
+
+    private void handlePandocException(PandocException exception) {
+        if (exception.getReason() == PandocException.Reason.NOT_AVAILABLE) {
+            throw exception;
+        }
+        if (exception.getReason() == PandocException.Reason.INPUT_TOO_LARGE
+                || exception.getReason() == PandocException.Reason.OUTPUT_TOO_LARGE) {
+            throw validation("File is larger than " + pandocProperties.getMaxInputSize().toMegabytes() + " MB");
+        }
+        throw validation("File could not be converted");
+    }
+
+    private void deleteStoredFileAfterCommit(FileRef file) {
+        Runnable delete = () -> {
+            try {
+                contentStorage.delete(file);
+            } catch (RuntimeException exception) {
+                log.warn("Failed to delete source file {}: {}", file, exception.getMessage());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    delete.run();
+                }
+            });
+        } else {
+            delete.run();
+        }
     }
 
     private SourceDocument reload(UUID sourceId) {
@@ -199,6 +318,49 @@ public class SourceApiService {
             throw validation("title is required");
         }
         return title;
+    }
+
+    private static String resolveFileTitle(
+            @Nullable String titleParam, @Nullable String originalFilename, String text) {
+        if (titleParam != null) {
+            String title = titleParam.strip();
+            if (title.isEmpty()) {
+                throw validation("title is required");
+            }
+            if (title.length() > TITLE_MAX_LENGTH) {
+                throw validation("title is too long");
+            }
+            return title;
+        }
+        String fromFilename = basenameWithoutExtension(originalFilename);
+        if (fromFilename != null) {
+            fromFilename = fromFilename.strip();
+            if (!fromFilename.isEmpty()) {
+                return truncateTitle(fromFilename);
+            }
+        }
+        String derived = deriveTitleFromText(text);
+        if (derived.isEmpty()) {
+            throw validation("title is required");
+        }
+        return derived;
+    }
+
+    @Nullable
+    private static String basenameWithoutExtension(@Nullable String filename) {
+        if (filename == null || filename.isBlank()) {
+            return null;
+        }
+        String name = filename;
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) {
+            name = name.substring(slash + 1);
+        }
+        int dot = name.lastIndexOf('.');
+        if (dot <= 0) {
+            return dot == 0 ? "" : name;
+        }
+        return name.substring(0, dot);
     }
 
     private static String deriveTitleFromText(String text) {
