@@ -17,6 +17,7 @@ import com.digitilius.editoriallab.service.ArticleHasNoCommittedVersionException
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.CheckRunNotFoundException;
 import com.digitilius.editoriallab.service.DraftConflictException;
+import com.digitilius.editoriallab.service.OutlineConflictException;
 import com.digitilius.editoriallab.service.FindingConflictException;
 import com.digitilius.editoriallab.service.FindingNotFoundException;
 import com.digitilius.editoriallab.service.ImportNotFoundException;
@@ -141,6 +142,15 @@ public class ApiExceptionHandler {
         };
         return problem(HttpStatus.CONFLICT, ProblemResponse.of(
                 code,
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(OutlineConflictException.class)
+    ResponseEntity<ProblemResponse> handleOutlineConflict(OutlineConflictException exception) {
+        return problem(HttpStatus.CONFLICT, ProblemResponse.of(
+                ErrorCode.STALE_REVISION,
                 HttpStatus.CONFLICT.value(),
                 HttpStatus.CONFLICT.getReasonPhrase(),
                 exception.getMessage()));
