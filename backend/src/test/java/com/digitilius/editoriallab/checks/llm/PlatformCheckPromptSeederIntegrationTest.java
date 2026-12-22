@@ -64,15 +64,17 @@ class PlatformCheckPromptSeederIntegrationTest {
 
     @Test
     void applicationStartupSeedsFourPlatformPrompts() {
-        List<Prompt> platform = loadAllPlatformPrompts();
-        assertThat(platform)
+        List<Prompt> checkPlatform = loadAllPlatformPrompts().stream()
+                .filter(p -> p.getPurpose() == PromptPurpose.CHECK)
+                .toList();
+        assertThat(checkPlatform)
                 .extracting(Prompt::getCode)
                 .containsExactlyInAnyOrderElementsOf(
                         PlatformCheckPromptCatalog.ALL.stream()
                                 .map(PlatformCheckPromptDefinition::code)
                                 .collect(Collectors.toSet()));
-        assertThat(platform).hasSize(4);
-        for (Prompt prompt : platform) {
+        assertThat(checkPlatform).hasSize(4);
+        for (Prompt prompt : checkPlatform) {
             assertThat(prompt.getOffice()).isNull();
             List<PromptVersion> versions = loadVersions(prompt.getId());
             assertThat(versions).hasSize(1);
@@ -90,7 +92,10 @@ class PlatformCheckPromptSeederIntegrationTest {
         seeder.ensureAll();
         seeder.ensureAll();
         assertThat(snapshotApprovedTexts()).isEqualTo(textsBefore);
-        assertThat(loadAllPlatformPrompts()).hasSize(4);
+        assertThat(loadAllPlatformPrompts().stream()
+                        .filter(p -> p.getPurpose() == PromptPurpose.CHECK)
+                        .toList())
+                .hasSize(4);
     }
 
     @Test
