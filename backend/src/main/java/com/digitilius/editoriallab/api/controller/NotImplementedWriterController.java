@@ -75,7 +75,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public ChatMessage decideProposal(UUID id, String decision) {
-        throw new OperationNotImplementedException("decideProposal");
+        UUID userId = currentUserService.requireUserId();
+        return chatApiService.decideProposal(userId, id, decision);
     }
 
     @Override

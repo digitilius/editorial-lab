@@ -12,8 +12,9 @@ public class CompositeChatPostStep implements ChatPostStep {
 
     private final List<ChatPostStep> steps;
 
-    public CompositeChatPostStep(OutlineChatPostStep outlineChatPostStep) {
-        this.steps = List.of(outlineChatPostStep);
+    public CompositeChatPostStep(
+            OutlineChatPostStep outlineChatPostStep, ProposedChangeChatPostStep proposedChangeChatPostStep) {
+        this.steps = List.of(outlineChatPostStep, proposedChangeChatPostStep);
     }
 
     @Override
