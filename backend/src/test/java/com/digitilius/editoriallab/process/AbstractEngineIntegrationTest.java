@@ -139,9 +139,17 @@ abstract class AbstractEngineIntegrationTest {
                 removeVersions(article);
             }
         }
+        List<Object> offices = new ArrayList<>();
         for (int i = toRemove.size() - 1; i >= 0; i--) {
-            remove(toRemove.get(i));
+            Object entity = toRemove.get(i);
+            if (entity instanceof EditorialOffice) {
+                offices.add(entity);
+                continue;
+            }
+            remove(entity);
         }
+        TestEventCleanup.deleteLeftoverOfficeMemberships(dataManager, toRemove);
+        offices.forEach(this::remove);
     }
 
     private void removeVersions(Article article) {

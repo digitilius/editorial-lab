@@ -8,7 +8,10 @@ import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Event;
 import com.digitilius.editoriallab.entity.WorkAction;
+import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.User;
+import com.digitilius.editoriallab.entity.UserKind;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.data.PersistenceHints;
@@ -115,6 +118,41 @@ public final class TestEventCleanup {
         }
         if (toRemove.isEmpty()) {
             return;
+        }
+        dataManager.save(new SaveContext()
+                .removing(toRemove)
+                .setHint(PersistenceHints.SKIP_ENTITY_CHANGED_EVENT, true));
+    }
+
+    /**
+     * Removes memberships of the given offices that were not tracked by the test (the system agent
+     * membership created by the writer process start) together with their agent users. Call after the
+     * tracked entities, including articles, have been removed and before offices are removed.
+     */
+    public static void deleteLeftoverOfficeMemberships(DataManager dataManager, Iterable<?> entities) {
+        List<UUID> officeIds = new ArrayList<>();
+        for (Object entity : entities) {
+            if (entity instanceof EditorialOffice office && office.getId() != null) {
+                officeIds.add(office.getId());
+            }
+        }
+        if (officeIds.isEmpty()) {
+            return;
+        }
+        List<Membership> memberships = dataManager.load(Membership.class)
+                .query("select m from editlab_Membership m where m.office.id in :officeIds")
+                .parameter("officeIds", officeIds)
+                .fetchPlan(builder -> builder.addFetchPlan(io.jmix.core.FetchPlan.BASE).add("user", io.jmix.core.FetchPlan.BASE))
+                .list();
+        if (memberships.isEmpty()) {
+            return;
+        }
+        List<Object> toRemove = new ArrayList<>(memberships);
+        for (Membership membership : memberships) {
+            User user = membership.getUser();
+            if (user != null && user.getKind() == UserKind.AGENT) {
+                toRemove.add(user);
+            }
         }
         dataManager.save(new SaveContext()
                 .removing(toRemove)
