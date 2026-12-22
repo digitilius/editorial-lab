@@ -102,6 +102,7 @@ function panelResponse(overrides: Record<string, unknown> = {}) {
 const findingsPath = `/api/v1/articles/${articleId}/findings`;
 const runsPath = `/api/v1/articles/${articleId}/runs`;
 const sourcesPath = `/api/v1/articles/${articleId}/sources`;
+const outlinePath = `/api/v1/articles/${articleId}/outline`;
 
 function sampleFinding(
   overrides: Partial<components["schemas"]["Finding"]> & Pick<components["schemas"]["Finding"], "id" | "title">,
@@ -141,6 +142,7 @@ function stubArticleResponses({
   panel = panelResponse(),
   findings = [] as components["schemas"]["Finding"][],
   sources = [] as components["schemas"]["SourceDocument"][],
+  outline = { revision: 0, items: [] } as components["schemas"]["Outline"],
   me = defaultMe(),
 }: {
   canEdit?: boolean;
@@ -154,6 +156,7 @@ function stubArticleResponses({
   panel?: unknown;
   findings?: components["schemas"]["Finding"][];
   sources?: components["schemas"]["SourceDocument"][];
+  outline?: components["schemas"]["Outline"];
   me?: components["schemas"]["Me"];
 } = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
@@ -193,6 +196,9 @@ function stubArticleResponses({
     }
     if (path === sourcesPath) {
       return jsonResponse(200, sources);
+    }
+    if (path === outlinePath) {
+      return jsonResponse(200, outline);
     }
     if (path === "/api/v1/me") {
       return jsonResponse(200, me);
@@ -271,7 +277,10 @@ describe("ArticlePage", () => {
     expect(screen.getByText("Напишите обзор рынка")).toBeInTheDocument();
     expect(screen.getByTestId("writer-sources-panel")).toBeInTheDocument();
     expect(await screen.findByTestId("writer-sources-empty")).toHaveTextContent("Источников пока нет");
-    expect(screen.getByTestId("writer-placeholder-outline")).toHaveTextContent("План появится здесь");
+    expect(await screen.findByTestId("writer-outline-panel")).toBeInTheDocument();
+    expect(await screen.findByTestId("writer-outline-empty")).toHaveTextContent(
+      "План пока не составлен",
+    );
     expect(screen.getByTestId("writer-placeholder-chat")).toHaveTextContent(
       "Чат с агентом появится здесь",
     );
