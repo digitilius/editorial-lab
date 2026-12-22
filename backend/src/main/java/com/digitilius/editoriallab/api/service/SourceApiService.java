@@ -21,6 +21,10 @@ import com.digitilius.editoriallab.service.ArticleNotFoundException;
 import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.service.EventLog;
 import com.digitilius.editoriallab.service.MembershipService;
+import com.digitilius.editoriallab.sources.url.SourcesUrlProperties;
+import com.digitilius.editoriallab.sources.url.UrlFetchFailureReason;
+import com.digitilius.editoriallab.sources.url.UrlSourceTextExtractor;
+import com.digitilius.editoriallab.sources.url.UrlSourceValidator;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.FetchPlans;
@@ -31,13 +35,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +68,9 @@ public class SourceApiService {
     private final ContentStorage contentStorage;
     private final SourceFileTextExtractor sourceFileTextExtractor;
     private final PandocProperties pandocProperties;
+    private final TransactionTemplate transactionTemplate;
+    private final SourcesUrlProperties sourcesUrlProperties;
+    private final UrlSourceTextExtractor urlSourceTextExtractor;
 
     public SourceApiService(
             ArticleService articleService,
@@ -72,7 +82,10 @@ public class SourceApiService {
             FetchPlans fetchPlans,
             ContentStorage contentStorage,
             SourceFileTextExtractor sourceFileTextExtractor,
-            PandocProperties pandocProperties) {
+            PandocProperties pandocProperties,
+            PlatformTransactionManager transactionManager,
+            SourcesUrlProperties sourcesUrlProperties,
+            UrlSourceTextExtractor urlSourceTextExtractor) {
         this.articleService = articleService;
         this.dataManager = dataManager;
         this.membershipService = membershipService;
@@ -88,6 +101,9 @@ public class SourceApiService {
         this.contentStorage = contentStorage;
         this.sourceFileTextExtractor = sourceFileTextExtractor;
         this.pandocProperties = pandocProperties;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.sourcesUrlProperties = sourcesUrlProperties;
+        this.urlSourceTextExtractor = urlSourceTextExtractor;
     }
 
     @Transactional(readOnly = true)
@@ -103,33 +119,21 @@ public class SourceApiService {
         return rows.stream().map(sourceApiMapper::toSourceDocument).toList();
     }
 
-    @Transactional
     public com.digitilius.editoriallab.api.generated.model.SourceDocument addSource(
             UUID userId, UUID articleId, SourceDocumentCreate body) {
-        Article article = ensureArticleVisible(articleId);
-        EditorialOffice office = article.getOffice();
-        Membership addedBy = membershipService.findActiveMembership(userId, office.getId())
-                .orElseThrow(() -> new ArticleNotFoundException(articleId));
-
         SourceDocumentKind kind = resolveKind(body);
-        String text = normalizeText(body, kind);
-        String title = resolveTitle(body, text);
-
-        SourceDocument source = dataManager.create(SourceDocument.class);
-        source.setArticle(article);
-        source.setOffice(office);
-        source.setKind(kind);
-        source.setTitle(title);
-        source.setText(text);
-        source.setUrl(null);
-        source.setFile(null);
-        source.setAddedBy(addedBy);
-        source.setAddedAt(timeSource.now().toOffsetDateTime());
-        SourceDocument saved = dataManager.save(source);
-
-        appendSourcesChangedEvent(office, article);
-
-        return sourceApiMapper.toSourceDocument(reload(saved.getId()));
+        if (kind == SourceDocumentKind.URL) {
+            return addUrlSource(userId, articleId, body);
+        }
+        return transactionTemplate.execute(status -> {
+            Article article = ensureArticleVisible(articleId);
+            EditorialOffice office = article.getOffice();
+            Membership addedBy = membershipService.findActiveMembership(userId, office.getId())
+                    .orElseThrow(() -> new ArticleNotFoundException(articleId));
+            String text = normalizeText(body, kind);
+            String title = resolveTitle(body, text);
+            return persistNewSource(article, office, addedBy, kind, title, text, null);
+        });
     }
 
     @Transactional
@@ -275,7 +279,7 @@ public class SourceApiService {
             throw validation("kind is required");
         }
         if (apiKind == SourceDocumentCreate.KindEnum.URL) {
-            throw validation("URL sources are not supported yet");
+            return SourceDocumentKind.URL;
         }
         if (apiKind == SourceDocumentCreate.KindEnum.NOTE) {
             return SourceDocumentKind.NOTE;
@@ -381,6 +385,97 @@ public class SourceApiService {
             end--;
         }
         return title.substring(0, end);
+    }
+
+    private com.digitilius.editoriallab.api.generated.model.SourceDocument addUrlSource(
+            UUID userId, UUID articleId, SourceDocumentCreate body) {
+        // Access check in a short read-only transaction; the network fetch runs with no open transaction.
+        transactionTemplate.executeWithoutResult(status -> {
+            Article article = ensureArticleVisible(articleId);
+            membershipService.findActiveMembership(userId, article.getOffice().getId())
+                    .orElseThrow(() -> new ArticleNotFoundException(articleId));
+        });
+        if (!sourcesUrlProperties.isEnabled()) {
+            throw validation("URL sources are disabled");
+        }
+        String url = UrlSourceValidator.validateAndNormalize(body.getUrl() == null ? null : body.getUrl().toString());
+        URI uri = URI.create(url);
+        UrlSourceTextExtractor.Outcome outcome = urlSourceTextExtractor.extract(url);
+        boolean fetchFailed = outcome.failureReason() != null;
+        String title = resolveUrlTitle(body, outcome.pageTitle(), uri, fetchFailed);
+        String text = fetchFailed ? "" : truncateSourceText(outcome.text());
+        if (fetchFailed) {
+            UrlFetchFailureReason reason = outcome.failureReason();
+            log.warn(
+                    "URL source fetch failed: reason={} host={}",
+                    reason != null ? reason.name() : "UNKNOWN",
+                    UrlSourceValidator.displayHost(uri));
+        }
+        return transactionTemplate.execute(status -> {
+            Article article = ensureArticleVisible(articleId);
+            EditorialOffice office = article.getOffice();
+            Membership addedBy = membershipService.findActiveMembership(userId, office.getId())
+                    .orElseThrow(() -> new ArticleNotFoundException(articleId));
+            return persistNewSource(article, office, addedBy, SourceDocumentKind.URL, title, text, url);
+        });
+    }
+
+    private com.digitilius.editoriallab.api.generated.model.SourceDocument persistNewSource(
+            Article article,
+            EditorialOffice office,
+            Membership addedBy,
+            SourceDocumentKind kind,
+            String title,
+            String text,
+            @Nullable String url) {
+        SourceDocument source = dataManager.create(SourceDocument.class);
+        source.setArticle(article);
+        source.setOffice(office);
+        source.setKind(kind);
+        source.setTitle(title);
+        source.setText(text);
+        source.setUrl(url);
+        source.setFile(null);
+        source.setAddedBy(addedBy);
+        source.setAddedAt(timeSource.now().toOffsetDateTime());
+        SourceDocument saved = dataManager.save(source);
+        appendSourcesChangedEvent(office, article);
+        return sourceApiMapper.toSourceDocument(reload(saved.getId()));
+    }
+
+    private static String resolveUrlTitle(
+            SourceDocumentCreate body, @Nullable String pageTitle, URI uri, boolean fetchFailed) {
+        String title = body.getTitle();
+        if (title != null && !title.isBlank()) {
+            title = title.strip();
+            if (title.isEmpty()) {
+                throw validation("title is required");
+            }
+            if (title.length() > TITLE_MAX_LENGTH) {
+                throw validation("title is too long");
+            }
+            return title;
+        }
+        if (!fetchFailed) {
+            if (pageTitle != null && !pageTitle.isBlank()) {
+                return truncateTitle(pageTitle.strip());
+            }
+        }
+        return truncateTitle(UrlSourceValidator.displayHost(uri));
+    }
+
+    private static String truncateSourceText(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        if (text.length() <= TEXT_MAX_LENGTH) {
+            return text;
+        }
+        int end = TEXT_MAX_LENGTH;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(0, end);
     }
 
     private static ApiException validation(String message) {
