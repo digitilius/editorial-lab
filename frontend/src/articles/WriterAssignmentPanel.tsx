@@ -4,6 +4,7 @@
 import { Paper, Stack, Text, Title } from "@mantine/core";
 
 import type { components } from "../api/schema";
+import { SourcesPanel } from "./SourcesPanel";
 
 export function WriterAssignmentPanel({
   article,
@@ -30,9 +31,7 @@ export function WriterAssignmentPanel({
       <Paper withBorder p="md" radius="md">
         <Stack gap="xs">
           <Title order={4}>Источники</Title>
-          <Text size="sm" c="dimmed" data-testid="writer-placeholder-sources">
-            Источники появятся здесь
-          </Text>
+          <SourcesPanel articleId={article.id} />
         </Stack>
       </Paper>
 

@@ -90,6 +90,7 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.article("art-9") });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passport("art-9") });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsAll("art-9") });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesAll("art-9") });
     });
   });
 
@@ -169,6 +170,7 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesPrefix });
     });
   });
 
@@ -197,6 +199,7 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.actionsAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.articlesAll });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
     });
   });

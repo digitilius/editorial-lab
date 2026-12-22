@@ -32,5 +32,7 @@ export const queryKeys = {
     ["findings", articleId, filters] as const,
   passportPrefix: ["passport"] as const,
   passport: (articleId: string) => ["passport", articleId] as const,
+  sourcesPrefix: ["sources"] as const,
+  sourcesAll: (articleId: string) => ["sources", articleId] as const,
   discussion: (findingId: string) => ["discussion", findingId] as const,
 };
