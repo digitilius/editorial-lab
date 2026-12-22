@@ -105,6 +105,8 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.findingsAll("art-9") });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesAll("art-9") });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.outlineAll("art-9") });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ["draft", "art-9"] });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ["versions", "art-9"] });
     });
   });
 
@@ -252,6 +254,8 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.outlinePrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.chatPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ["draft"] });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ["versions"] });
     });
   });
 
@@ -284,6 +288,8 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.outlinePrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.chatPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ["draft"] });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ["versions"] });
     });
   });
 

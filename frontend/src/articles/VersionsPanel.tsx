@@ -3,6 +3,7 @@
 
 import {
   Alert,
+  Badge,
   Button,
   Center,
   Group,
@@ -43,7 +44,18 @@ function formatDate(value: string): string {
 function VersionMeta({ version }: { version: VersionSummary }) {
   return (
     <Stack gap={2}>
-      <Text fw={500}>Версия {version.number}</Text>
+      <Group gap="xs" align="center">
+        <Text fw={500}>Версия {version.number}</Text>
+        {version.authorKind === "agent" ? (
+          <Badge
+            variant="light"
+            color="violet"
+            data-testid={`version-agent-badge-${version.number}`}
+          >
+            Агент
+          </Badge>
+        ) : null}
+      </Group>
       <Text size="sm" c="dimmed">
         {formatDate(version.createdAt)}
         {" · "}
@@ -51,6 +63,11 @@ function VersionMeta({ version }: { version: VersionSummary }) {
         {" · "}
         {authorKindLabels[version.authorKind] ?? version.authorKind}
       </Text>
+      {version.model ? (
+        <Text size="xs" c="dimmed">
+          Модель: {version.model}
+        </Text>
+      ) : null}
       {version.committedBy?.fullName && (
         <Text size="sm">Автор: {version.committedBy.fullName}</Text>
       )}

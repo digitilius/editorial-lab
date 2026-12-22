@@ -44,6 +44,8 @@ export function useLiveEvents(): LiveConnectionState {
         void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
         if (event.articleId) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.article(event.articleId) });
+          void queryClient.invalidateQueries({ queryKey: ["draft", event.articleId] });
+          void queryClient.invalidateQueries({ queryKey: ["versions", event.articleId] });
           void queryClient.invalidateQueries({ queryKey: queryKeys.findingsAll(event.articleId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.passport(event.articleId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.sourcesAll(event.articleId) });
@@ -75,6 +77,8 @@ export function useLiveEvents(): LiveConnectionState {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sourcesPrefix });
       void queryClient.invalidateQueries({ queryKey: queryKeys.outlinePrefix });
       void queryClient.invalidateQueries({ queryKey: queryKeys.chatPrefix });
+      void queryClient.invalidateQueries({ queryKey: ["draft"] });
+      void queryClient.invalidateQueries({ queryKey: ["versions"] });
     }
 
     void connectLiveEvents({
