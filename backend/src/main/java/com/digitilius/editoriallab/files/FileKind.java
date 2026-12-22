@@ -11,7 +11,8 @@ import java.util.Optional;
  */
 public enum FileKind {
     MEDIA("media"),
-    EXPORT("export");
+    EXPORT("export"),
+    SOURCE("source");
 
     private final String pathSegment;
 

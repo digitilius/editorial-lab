@@ -29,4 +29,8 @@ public interface ContentStorage {
     static String mediaKey(UUID officeId, UUID articleId, UUID mediaId, String extension) {
         return "office-" + officeId + "/article-" + articleId + "/media/" + mediaId + "." + extension;
     }
+
+    static String sourceKey(UUID officeId, UUID articleId, UUID sourceId, String extension) {
+        return "office-" + officeId + "/article-" + articleId + "/sources/" + sourceId + "." + extension;
+    }
 }
