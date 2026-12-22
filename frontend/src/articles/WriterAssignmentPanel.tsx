@@ -4,6 +4,7 @@
 import { Paper, Stack, Text, Title } from "@mantine/core";
 
 import type { components } from "../api/schema";
+import { OutlinePanel } from "./OutlinePanel";
 import { SourcesPanel } from "./SourcesPanel";
 
 export function WriterAssignmentPanel({
@@ -38,9 +39,7 @@ export function WriterAssignmentPanel({
       <Paper withBorder p="md" radius="md">
         <Stack gap="xs">
           <Title order={4}>План</Title>
-          <Text size="sm" c="dimmed" data-testid="writer-placeholder-outline">
-            План появится здесь
-          </Text>
+          <OutlinePanel articleId={article.id} />
         </Stack>
       </Paper>
 
