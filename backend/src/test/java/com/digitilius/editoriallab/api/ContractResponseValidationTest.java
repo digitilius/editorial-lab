@@ -194,6 +194,11 @@ class ContractResponseValidationTest {
         assertThat(articleGet.statusCode()).isEqualTo(200);
         OpenApiResponseValidator.assertValidGet(articlePath, articleGet);
 
+        String sourcesPath = articlePath + "/sources";
+        HttpResponse<String> sourcesList = client.get("/api/v1" + sourcesPath, authorToken);
+        assertThat(sourcesList.statusCode()).isEqualTo(200);
+        OpenApiResponseValidator.assertValidGet(sourcesPath, sourcesList);
+
         String articlePatchBody = "{\"title\":\"Contract article renamed\"}";
         HttpResponse<String> articlePatch = client.patchJson("/api/v1" + articlePath, authorToken, articlePatchBody);
         assertThat(articlePatch.statusCode()).isEqualTo(200);

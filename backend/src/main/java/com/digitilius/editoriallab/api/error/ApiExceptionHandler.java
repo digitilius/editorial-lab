@@ -22,6 +22,8 @@ import com.digitilius.editoriallab.service.FindingNotFoundException;
 import com.digitilius.editoriallab.service.ImportNotFoundException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,15 +32,20 @@ import org.springframework.security.access.AccessDeniedException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 @RestControllerAdvice(basePackages = "com.digitilius.editoriallab.api")
 public class ApiExceptionHandler {
+
+    private static final Pattern ARTICLE_SOURCES_POST_PATH =
+            Pattern.compile("/articles/[0-9a-fA-F\\-]{36}/sources/?");
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemResponse> handleApiException(ApiException exception) {
@@ -228,6 +235,28 @@ public class ApiExceptionHandler {
                 message));
     }
 
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ProblemResponse> handleHttpMediaTypeNotSupported(
+            HttpMediaTypeNotSupportedException exception, HttpServletRequest request)
+            throws HttpMediaTypeNotSupportedException {
+        if (isArticleSourcesPost(request)) {
+            return validationProblem("File sources are not supported yet");
+        }
+        throw exception;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ProblemResponse> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception, HttpServletRequest request)
+            throws HttpMessageNotReadableException {
+        if (isArticleSourcesPost(request)) {
+            return isMultipart(request)
+                    ? validationProblem("File sources are not supported yet")
+                    : validationProblem("Request body is not valid JSON");
+        }
+        throw exception;
+    }
+
     @ExceptionHandler(OperationNotImplementedException.class)
     ResponseEntity<ProblemResponse> handleOperationNotImplemented(OperationNotImplementedException exception) {
         String detail = "Operation \"" + exception.getOperationId() + "\" is not implemented";
@@ -312,5 +341,24 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(status)
                 .contentType(MediaType.parseMediaType("application/problem+json"))
                 .body(body);
+    }
+
+    private static boolean isMultipart(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        return contentType != null
+                && contentType.toLowerCase(java.util.Locale.ROOT).startsWith(MediaType.MULTIPART_FORM_DATA_VALUE);
+    }
+
+    private static boolean isArticleSourcesPost(HttpServletRequest request) {
+        if (!"POST".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        String path = request.getRequestURI();
+        if (path == null) {
+            return false;
+        }
+        int apiIndex = path.indexOf("/api/v1");
+        String suffix = apiIndex >= 0 ? path.substring(apiIndex + "/api/v1".length()) : path;
+        return ARTICLE_SOURCES_POST_PATH.matcher(suffix).matches();
     }
 }

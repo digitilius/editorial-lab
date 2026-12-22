@@ -11,6 +11,8 @@ import com.digitilius.editoriallab.api.generated.model.JobAccepted;
 import com.digitilius.editoriallab.api.generated.model.Outline;
 import com.digitilius.editoriallab.api.generated.model.SourceDocument;
 import com.digitilius.editoriallab.api.generated.model.SourceDocumentCreate;
+import com.digitilius.editoriallab.api.service.SourceApiService;
+import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,9 +23,19 @@ import java.util.UUID;
 @RestController
 public class NotImplementedWriterController implements WriterApi {
 
+    private final CurrentUserService currentUserService;
+    private final SourceApiService sourceApiService;
+
+    public NotImplementedWriterController(
+            CurrentUserService currentUserService, SourceApiService sourceApiService) {
+        this.currentUserService = currentUserService;
+        this.sourceApiService = sourceApiService;
+    }
+
     @Override
     public SourceDocument addSource(UUID id, SourceDocumentCreate sourceDocumentCreate) {
-        throw new OperationNotImplementedException("addSource");
+        UUID userId = currentUserService.requireUserId();
+        return sourceApiService.addSource(userId, id, sourceDocumentCreate);
     }
 
     @Override
@@ -38,7 +50,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public void deleteSource(UUID id) {
-        throw new OperationNotImplementedException("deleteSource");
+        UUID userId = currentUserService.requireUserId();
+        sourceApiService.deleteSource(userId, id);
     }
 
     @Override
@@ -53,7 +66,8 @@ public class NotImplementedWriterController implements WriterApi {
 
     @Override
     public List<SourceDocument> listSources(UUID id) {
-        throw new OperationNotImplementedException("listSources");
+        UUID userId = currentUserService.requireUserId();
+        return sourceApiService.listSources(userId, id);
     }
 
     @Override
