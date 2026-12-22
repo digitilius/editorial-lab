@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,6 +66,7 @@ public class ChatProposalService {
     private final LlmGateway llmGateway;
     private final PlatformWriterSchemaLoader schemaLoader;
     private final MarkdownPasteConverter markdownPasteConverter;
+    private final ChatFixFindingsSupport fixFindingsSupport;
 
     public ChatProposalService(
             DataManager dataManager,
@@ -73,7 +75,8 @@ public class ChatProposalService {
             ChatJsonSupport chatJsonSupport,
             LlmGateway llmGateway,
             PlatformWriterSchemaLoader schemaLoader,
-            MarkdownPasteConverter markdownPasteConverter) {
+            MarkdownPasteConverter markdownPasteConverter,
+            ChatFixFindingsSupport fixFindingsSupport) {
         this.dataManager = dataManager;
         this.documentProcessor = documentProcessor;
         this.objectMapper = objectMapper;
@@ -81,6 +84,7 @@ public class ChatProposalService {
         this.llmGateway = llmGateway;
         this.schemaLoader = schemaLoader;
         this.markdownPasteConverter = markdownPasteConverter;
+        this.fixFindingsSupport = fixFindingsSupport;
     }
 
     void runPostStep(ChatPostStepContext ctx) {
@@ -90,12 +94,23 @@ public class ChatProposalService {
         try {
             List<String> humanBlockRefs =
                     chatJsonSupport.readStringList(ctx.humanMessage().getBlockRefs());
+            List<UUID> humanFindingRefs =
+                    chatJsonSupport.readUuidList(ctx.humanMessage().getFindingRefs());
             Optional<ProposedChange> built = Optional.empty();
 
             if (ctx.parsedStructuredResponse() != null) {
                 Article article = reloadArticle(ctx.article().getId());
                 built = rawFromStructured(ctx.parsedStructuredResponse())
                         .flatMap(raw -> buildProposedChange(article, raw, humanBlockRefs, false));
+            } else if (!humanFindingRefs.isEmpty()) {
+                Article article = reloadArticle(ctx.article().getId());
+                if (hasIndexableDraft(article)) {
+                    Optional<ChatFixFindingsSupport.FixFindingsBundle> bundle =
+                            fixFindingsSupport.resolveForPostStep(article, humanFindingRefs);
+                    if (bundle.isPresent()) {
+                        built = proposalFromFixFindings(ctx, article, bundle.get(), humanBlockRefs);
+                    }
+                }
             } else if (!humanBlockRefs.isEmpty()) {
                 Article article = reloadArticle(ctx.article().getId());
                 if (hasIndexableDraft(article) && intersectsDraft(article, humanBlockRefs)) {
@@ -246,11 +261,77 @@ public class ChatProposalService {
                 "chat-rewrite-" + articleId + "-" + agentMessageId);
 
         LlmResult<JsonNode> result = llmGateway.call(callContext, req);
-        return firstValidProposal(article, result.value(), humanBlockRefs);
+        Set<String> allowed = new HashSet<>(humanBlockRefs);
+        return firstValidProposal(article, result.value(), allowed, true);
+    }
+
+    private Optional<ProposedChange> proposalFromFixFindings(
+            ChatPostStepContext ctx,
+            Article article,
+            ChatFixFindingsSupport.FixFindingsBundle bundle,
+            List<String> humanBlockRefs)
+            throws LlmException {
+        Map<String, TextBlock> blocksById = indexWorkingDraftBlocks(article);
+        if (blocksById.isEmpty()) {
+            return Optional.empty();
+        }
+
+        List<String> blockIdsForVars = orderedBlockIdsForFixFindings(blocksById, bundle, humanBlockRefs);
+
+        Map<String, Object> vars = new HashMap<>();
+        vars.put("findings", fixFindingsSupport.findingsJson(bundle));
+        vars.put("blocks", blocksVar(blocksById, blockIdsForVars));
+
+        JsonSchema schema = schemaLoader.load("writer-block-edits");
+        LlmRequest<JsonNode> req = new LlmRequest<>(
+                "writer.fix_findings",
+                vars,
+                List.of(),
+                JsonNode.class,
+                schema,
+                null,
+                null);
+
+        UUID articleId = article.getId();
+        UUID agentMessageId = ctx.agentMessage().getId();
+        CallContext callContext = new CallContext(
+                ctx.office().getId(),
+                articleId,
+                null,
+                null,
+                ctx.membershipId(),
+                Purpose.CHAT,
+                "chat-fix-findings-" + articleId + "-" + agentMessageId);
+
+        LlmResult<JsonNode> result = llmGateway.call(callContext, req);
+        Set<String> allowed = new HashSet<>(bundle.anchorBlockIds());
+        allowed.addAll(humanBlockRefs);
+        return firstValidProposal(article, result.value(), allowed, true);
+    }
+
+    private static List<String> orderedBlockIdsForFixFindings(
+            Map<String, TextBlock> blocksById,
+            ChatFixFindingsSupport.FixFindingsBundle bundle,
+            List<String> humanBlockRefs) {
+        LinkedHashSet<String> ordered = new LinkedHashSet<>();
+        for (String blockId : bundle.anchorBlockIds()) {
+            if (blocksById.containsKey(blockId)) {
+                ordered.add(blockId);
+            }
+        }
+        for (String blockId : humanBlockRefs) {
+            if (blocksById.containsKey(blockId)) {
+                ordered.add(blockId);
+            }
+        }
+        return List.copyOf(ordered);
     }
 
     private Optional<ProposedChange> firstValidProposal(
-            Article article, @Nullable JsonNode root, List<String> humanBlockRefs) {
+            Article article,
+            @Nullable JsonNode root,
+            Set<String> allowedBlockIds,
+            boolean requireAllowedBlockMatch) {
         if (root == null || !root.isObject()) {
             return Optional.empty();
         }
@@ -258,13 +339,14 @@ public class ChatProposalService {
         if (changes == null || !changes.isArray()) {
             return Optional.empty();
         }
+        List<String> allowedList = List.copyOf(allowedBlockIds);
         for (JsonNode entry : changes) {
             Optional<RawChange> parsed = parseRawChange(entry);
             if (parsed.isEmpty()) {
                 continue;
             }
-            Optional<ProposedChange> built =
-                    buildProposedChange(article, parsed.get(), humanBlockRefs, true);
+            Optional<ProposedChange> built = buildProposedChange(
+                    article, parsed.get(), allowedList, requireAllowedBlockMatch);
             if (built.isPresent()) {
                 return built;
             }

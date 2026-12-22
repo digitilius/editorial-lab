@@ -8,7 +8,14 @@ import com.digitilius.editoriallab.checks.support.FakeLlmStream;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.ChatMessage;
+import com.digitilius.editoriallab.entity.Finding;
+import com.digitilius.editoriallab.entity.FindingSeverity;
+import com.digitilius.editoriallab.entity.FindingStatus;
+import com.digitilius.editoriallab.entity.FindingType;
 import com.digitilius.editoriallab.entity.ProposalStatus;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.TextVersion;
+import com.digitilius.editoriallab.entity.VersionReason;
 import com.digitilius.editoriallab.llm.LlmException;
 import com.digitilius.editoriallab.service.chat.ChatLlmExceptionMapper;
 import com.digitilius.editoriallab.test_support.Await;
@@ -464,6 +471,249 @@ class ChatApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     @Test
+    void proposalViaFixFindingsAppearsInChatList() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson =
+                "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"KRaft\",\"replacement\":\"KRaft mode\"}]}"
+                        .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.fix_findings", objectMapper.readTree(changesJson));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Fix findings");
+        TextVersion v1 = commitExampleVersionDirect(articleId);
+        Finding finding = seedFindingWithAnchor(
+                v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String chatPath = "/articles/" + articleId + "/chat";
+        String body = "{\"text\":\"исправь\",\"findingRefs\":[\"" + finding.getId() + "\"]}";
+        assertThat(client.postJson("/api/v1" + chatPath, token, body).statusCode()).isEqualTo(202);
+
+        awaitGenerationFinished(articleId);
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .anyMatch(c -> "writer.fix_findings".equals(c.request().promptCode())))
+                .isTrue();
+        String findingsVar = fakeLlmGateway.recordedCalls().stream()
+                .filter(c -> "writer.fix_findings".equals(c.request().promptCode()))
+                .findFirst()
+                .map(c -> (String) c.request().vars().get("findings"))
+                .orElseThrow();
+        assertThat(findingsVar).contains(finding.getId().toString());
+
+        UUID agentId = awaitAgentMessageId(articleId);
+        awaitProposalOpen(agentId);
+        HttpResponse<String> list = client.get("/api/v1" + chatPath, token);
+        OpenApiResponseValidator.assertValidGet(chatPath, list);
+        JsonNode agent = findMessage(list, agentId);
+        assertThat(agent.path("proposalStatus").asString()).isEqualTo("open");
+        assertThat(agent.path("proposedChange").path("anchors").get(0).path("quote").asString())
+                .isEqualTo("KRaft");
+    }
+
+    @Test
+    void invalidFixFindingsAnchorDropped() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson = "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"nope\",\"replacement\":\"x\"}]}"
+                .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.fix_findings", objectMapper.readTree(changesJson));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Bad fix anchor");
+        TextVersion v1 = commitExampleVersionDirect(articleId);
+        Finding finding = seedFindingWithAnchor(
+                v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String body = "{\"text\":\"x\",\"findingRefs\":[\"" + finding.getId() + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        UUID agentId = awaitAgentMessageId(articleId);
+        awaitGenerationFinished(articleId);
+        JsonNode agent = findMessage(client.get("/api/v1/articles/" + articleId + "/chat", token), agentId);
+        assertThat(agent.path("proposedChange").isNull()).isTrue();
+        assertThat(agent.path("proposalStatus").isNull()).isTrue();
+    }
+
+    @Test
+    void foreignFindingRefIgnored() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Foreign finding");
+        commitExampleVersionDirect(articleId);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String otherToken = client.obtainAccessToken(authorB.getUsername(), PASSWORD);
+        UUID otherArticleId = createWriterArticle(otherToken, "Other article");
+        TextVersion otherV1 = commitExampleVersionDirect(otherArticleId);
+        Finding foreign = seedFindingWithAnchor(
+                otherV1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.OPEN);
+
+        String body = "{\"text\":\"x\",\"findingRefs\":[\"" + foreign.getId() + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        awaitAgentMessageId(articleId);
+        awaitGenerationFinished(articleId);
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .map(c -> c.request().promptCode())
+                        .noneMatch("writer.fix_findings"::equals))
+                .isTrue();
+    }
+
+    @Test
+    void unknownFindingIdSkipsWriterCalls() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Unknown finding");
+        commitExampleVersionDirect(articleId);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String body = "{\"text\":\"x\",\"findingRefs\":[\"" + UUID.randomUUID() + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        awaitAgentMessageId(articleId);
+        awaitGenerationFinished(articleId);
+        assertThat(noWriterPostCalls()).isTrue();
+    }
+
+    @Test
+    void rejectedFindingSkipsWriterCalls() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Rejected finding");
+        TextVersion v1 = commitExampleVersionDirect(articleId);
+        Finding rejected = seedFindingWithAnchor(
+                v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.REJECTED);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String body = "{\"text\":\"x\",\"findingRefs\":[\"" + rejected.getId() + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        awaitAgentMessageId(articleId);
+        awaitGenerationFinished(articleId);
+        assertThat(noWriterPostCalls()).isTrue();
+    }
+
+    @Test
+    void findingRefsWithoutBlockRefsWorks() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson =
+                "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"KRaft\",\"replacement\":\"KRaft 2\"}]}"
+                        .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.fix_findings", objectMapper.readTree(changesJson));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Findings only");
+        TextVersion v1 = commitExampleVersionDirect(articleId);
+        Finding finding = seedFindingWithAnchor(
+                v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String body = "{\"text\":\"fix\",\"findingRefs\":[\"" + finding.getId() + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        UUID agentId = awaitAgentMessageId(articleId);
+        awaitProposalOpen(agentId);
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .anyMatch(c -> "writer.fix_findings".equals(c.request().promptCode())))
+                .isTrue();
+        JsonNode agent = findMessage(client.get("/api/v1/articles/" + articleId + "/chat", token), agentId);
+        assertThat(agent.path("proposalStatus").asString()).isEqualTo("open");
+    }
+
+    @Test
+    void findingRefsSkipsRewriteWhenBothPresent() throws Exception {
+        fakeLlmGateway.reset();
+        fakeLlmGateway.enqueueStream("chat", List.of("ok"), FakeLlmStream.defaultCompletion("ok"));
+        String changesJson =
+                "{\"changes\":[{\"blockId\":\"%s\",\"quote\":\"KRaft\",\"replacement\":\"KRaft x\"}]}"
+                        .formatted(PARAGRAPH_ID);
+        fakeLlmGateway.enqueueSuccess("writer.fix_findings", objectMapper.readTree(changesJson));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "Findings beat rewrite");
+        TextVersion v1 = commitExampleVersionDirect(articleId);
+        Finding finding = seedFindingWithAnchor(
+                v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String body = "{\"text\":\"x\",\"findingRefs\":[\"" + finding.getId() + "\"],\"blockRefs\":[\""
+                + PARAGRAPH_ID + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        awaitAgentMessageId(articleId);
+        awaitGenerationFinished(articleId);
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .anyMatch(c -> "writer.fix_findings".equals(c.request().promptCode())))
+                .isTrue();
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .map(c -> c.request().promptCode())
+                        .noneMatch("writer.rewrite"::equals))
+                .isTrue();
+    }
+
+    @Test
+    void jsonModeWithFindingRefsSkipsFixFindings() throws Exception {
+        fakeLlmGateway.reset();
+        String structured = objectMapper.writeValueAsString(java.util.Map.of(
+                "text",
+                "Ответ",
+                "proposedChange",
+                java.util.Map.of(
+                        "blockId",
+                        PARAGRAPH_ID,
+                        "quote",
+                        "KRaft",
+                        "replacement",
+                        "KRaft 2"),
+                "authorFactRequests",
+                List.of()));
+        fakeLlmGateway.enqueueStream("chat", List.of(structured), FakeLlmStream.defaultCompletion(structured));
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createWriterArticle(token, "JSON beats findings");
+        TextVersion v1 = commitExampleVersionDirect(articleId);
+        Finding finding = seedFindingWithAnchor(
+                v1, PARAGRAPH_ID, "KRaft", FindingType.STYLE, FindingSeverity.ADVISORY, FindingStatus.OPEN);
+        putWorkingDraft(token, articleId, loadExampleDocumentJson());
+
+        String body = "{\"text\":\"x\",\"findingRefs\":[\"" + finding.getId() + "\"],\"blockRefs\":[\""
+                + PARAGRAPH_ID + "\"]}";
+        assertThat(client.postJson("/api/v1/articles/" + articleId + "/chat", token, body).statusCode())
+                .isEqualTo(202);
+
+        UUID agentId = awaitAgentMessageId(articleId);
+        awaitProposalOpen(agentId);
+        assertThat(fakeLlmGateway.recordedCalls().stream()
+                        .map(c -> c.request().promptCode())
+                        .noneMatch("writer.fix_findings"::equals))
+                .isTrue();
+        JsonNode agent = findMessage(client.get("/api/v1/articles/" + articleId + "/chat", token), agentId);
+        assertThat(agent.path("proposedChange").path("anchors").get(0).path("quote").asString())
+                .isEqualTo("KRaft");
+    }
+
+    private boolean noWriterPostCalls() {
+        return fakeLlmGateway.recordedCalls().stream()
+                .map(c -> c.request().promptCode())
+                .noneMatch(code -> "writer.fix_findings".equals(code) || "writer.rewrite".equals(code));
+    }
+
+    @Test
     void acceptDoesNotChangeWorkingDraft() throws Exception {
         String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
         UUID articleId = createWriterArticle(token, "Draft unchanged");
@@ -575,6 +825,26 @@ class ChatApiIntegrationTest extends FindingsApiIntegrationTest {
             }
         }
         throw new AssertionError("Message not found in list: " + messageId);
+    }
+
+    /** Writer articles are assigned to the agent; committed version is seeded directly for tests. */
+    private TextVersion commitExampleVersionDirect(UUID articleId) throws Exception {
+        String docJson = loadExampleDocumentJson();
+        Article article = dataManager.load(Article.class).id(articleId).one();
+        Membership author = article.getAuthor();
+        TextVersion version = dataManager.create(TextVersion.class);
+        version.setArticle(article);
+        version.setOffice(article.getOffice());
+        version.setNumber(1);
+        version.setDocument(docJson);
+        version.setPlainText(documentProcessor.indexCommittedDocument(docJson).plainText());
+        version.setHash("d".repeat(64));
+        version.setReason(VersionReason.MANUAL);
+        version.setCommittedBy(author);
+        version = dataManager.save(version);
+        article.setCurrentVersion(version);
+        dataManager.save(article);
+        return version;
     }
 
     /** Writer articles are assigned to the agent, so the author cannot PUT the draft; seed it directly. */
