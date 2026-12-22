@@ -139,6 +139,7 @@ public class ProcessReconciler {
                 .parameter("office", officeId)
                 .parameter("states", List.of(
                         ArticleState.DRAFT.getId(),
+                        ArticleState.ASSIGNMENT.getId(),
                         ArticleState.REVIEW.getId(),
                         ArticleState.MEANING_CLOSED.getId(),
                         ArticleState.READY_TO_RELEASE.getId()))

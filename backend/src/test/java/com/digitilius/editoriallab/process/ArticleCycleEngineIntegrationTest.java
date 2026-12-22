@@ -5,6 +5,10 @@ package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleSource;
+import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.WorkAction;
+import com.digitilius.editoriallab.entity.WorkActionStatus;
+import com.digitilius.editoriallab.entity.WorkActionType;
 import com.digitilius.editoriallab.entity.BasicEntity;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
@@ -13,11 +17,13 @@ import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.security.IsolationRole;
 import com.digitilius.editoriallab.security.MemberRole;
 import com.digitilius.editoriallab.security.OwnArticlesRole;
+import com.digitilius.editoriallab.service.AgentIdentityService;
 import com.digitilius.editoriallab.service.ArticleService;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import com.digitilius.editoriallab.test_support.EngineContainers;
 import com.digitilius.editoriallab.test_support.TestEventCleanup;
 import io.jmix.core.DataManager;
+import io.jmix.core.FetchPlan;
 import io.jmix.core.SaveContext;
 import io.jmix.core.security.SystemAuthenticator;
 import io.jmix.data.PersistenceHints;
@@ -49,7 +55,7 @@ import static org.mockito.Mockito.doThrow;
 
 /**
  * Deployment, process start and task operations of the core against the real engine with article-cycle
- * BPMN v2. Skipped when Docker is not available.
+ * BPMN v3. Skipped when Docker is not available.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -79,6 +85,9 @@ class ArticleCycleEngineIntegrationTest {
 
     @Autowired
     TaskProjection taskProjection;
+
+    @Autowired
+    AgentIdentityService agentIdentityService;
 
     @MockitoSpyBean
     EngineClient engineClient;
@@ -139,6 +148,34 @@ class ArticleCycleEngineIntegrationTest {
         assertThat(tasks.getFirst().taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_DRAFT);
         assertThat(tasks.getFirst().assignee()).isEqualTo(authorMembership.getId().toString());
         assertThat(tasks.getFirst().tenantId()).isEqualTo(tenant());
+    }
+
+    @Test
+    void writerArticleStartsAtWriterTaskWithAgentAssignee() {
+        Membership agentMembership = agentIdentityService.ensureAgent(office.getId());
+        Article article = createWriterArticle("Writer start");
+
+        String processInstanceId = reload(article).getProcessInstanceId();
+        assertThat(processInstanceId).isNotNull();
+
+        List<EngineTask> tasks = engineClient.tasksOfProcessInstance(processInstanceId);
+        assertThat(tasks).hasSize(1);
+        assertThat(tasks.getFirst().taskDefinitionKey()).isEqualTo(ArticleCycleProcess.TASK_WRITER);
+        assertThat(tasks.getFirst().assignee()).isEqualTo(agentMembership.getId().toString());
+
+        Article projected = reloadWithAssignee(article);
+        assertThat(projected.getState()).isEqualTo(ArticleState.ASSIGNMENT);
+        assertThat(projected.getCurrentAssignee().getId()).isEqualTo(agentMembership.getId());
+
+        List<WorkAction> open = systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
+                .query("select e from editlab_WorkAction e where e.article.id = :id and e.status = :open")
+                .parameter("id", article.getId())
+                .parameter("open", WorkActionStatus.OPEN.getId())
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("membership", FetchPlan.BASE))
+                .list());
+        assertThat(open).hasSize(1);
+        assertThat(open.getFirst().getActionType()).isEqualTo(WorkActionType.WRITE);
+        assertThat(open.getFirst().getMembership().getId()).isEqualTo(agentMembership.getId());
     }
 
     @Test
@@ -270,6 +307,13 @@ class ArticleCycleEngineIntegrationTest {
 
     private Article createArticle(String title) {
         Article article = systemAuthenticator.withUser(author.getUsername(), () -> articleService.create(
+                office.getId(), title, ArticleSource.PASTE, null, null, null));
+        toRemove.add(article);
+        return article;
+    }
+
+    private Article createWriterArticle(String title) {
+        Article article = systemAuthenticator.withUser(author.getUsername(), () -> articleService.create(
                 office.getId(), title, ArticleSource.WRITER, null, null, null));
         toRemove.add(article);
         return article;
@@ -277,6 +321,13 @@ class ArticleCycleEngineIntegrationTest {
 
     private Article reload(Article article) {
         return systemAuthenticator.withSystem(() -> dataManager.load(Article.class).id(article.getId()).one());
+    }
+
+    private Article reloadWithAssignee(Article article) {
+        return systemAuthenticator.withSystem(() -> dataManager.load(Article.class)
+                .id(article.getId())
+                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("currentAssignee", FetchPlan.BASE))
+                .one());
     }
 
     private String tenant() {

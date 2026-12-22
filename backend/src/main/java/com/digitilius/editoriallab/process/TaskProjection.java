@@ -40,8 +40,9 @@ import java.util.UUID;
  * assignee. It always reads the current tasks of the process over REST and never trusts the order or
  * the content of webhooks, so it is idempotent and can be called from webhooks, polling and actions.
  *
- * <p>Mapping of article-cycle v2: active user tasks {@code tDraft}, {@code tReview}, {@code tVerify} and
- * {@code tRelease} drive DRAFT, REVIEW, MEANING_CLOSED and READY_TO_RELEASE; while the process waits on
+ * <p>Mapping of article-cycle v3: active user tasks {@code tWriter}, {@code tDraft}, {@code tReview},
+ * {@code tVerify} and {@code tRelease} drive ASSIGNMENT, DRAFT, REVIEW, MEANING_CLOSED and
+ * READY_TO_RELEASE; while the process waits on
  * a wave ({@code stWave*}) with no user task, the article state is unchanged. A finished process maps
  * {@code endPublished}, {@code endRejected} and legacy {@code end} to PUBLISHED, REJECTED and
  * MEANING_CLOSED.
@@ -197,6 +198,7 @@ public class TaskProjection {
             case ArticleCycleProcess.TASK_VERIFY -> 3;
             case ArticleCycleProcess.TASK_REVIEW -> 2;
             case ArticleCycleProcess.TASK_DRAFT -> 1;
+            case ArticleCycleProcess.TASK_WRITER -> 0;
             default -> 0;
         };
     }

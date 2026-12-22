@@ -4,6 +4,9 @@
 package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleSource;
+import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.service.AgentIdentityService;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.security.SystemAuthenticator;
@@ -43,6 +46,7 @@ public class ArticleProcessStarter {
     private final SystemAuthenticator systemAuthenticator;
     private final TransactionTemplate requiresNew;
     private final TaskProjection taskProjection;
+    private final AgentIdentityService agentIdentityService;
 
     public ArticleProcessStarter(EngineClient engineClient,
                                  EngineProperties properties,
@@ -50,7 +54,8 @@ public class ArticleProcessStarter {
                                  DataManager dataManager,
                                  SystemAuthenticator systemAuthenticator,
                                  PlatformTransactionManager transactionManager,
-                                 TaskProjection taskProjection) {
+                                 TaskProjection taskProjection,
+                                 AgentIdentityService agentIdentityService) {
         this.engineClient = engineClient;
         this.properties = properties;
         this.processDeployer = processDeployer;
@@ -59,6 +64,7 @@ public class ArticleProcessStarter {
         this.requiresNew = new TransactionTemplate(transactionManager);
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.taskProjection = taskProjection;
+        this.agentIdentityService = agentIdentityService;
     }
 
     /**
@@ -136,6 +142,11 @@ public class ArticleProcessStarter {
                 variables.put(ArticleCycleProcess.VAR_AUTHOR_ID, article.getAuthor().getId().toString());
                 variables.put(ArticleCycleProcess.VAR_OFFICE_ID, tenantId);
                 variables.put(ArticleCycleProcess.VAR_WAVE_TIMEOUT, properties.getWaveTimeout().toString());
+                if (article.getSource() == ArticleSource.WRITER) {
+                    Membership agentMembership = agentIdentityService.ensureAgent(officeId);
+                    variables.put(ArticleCycleProcess.VAR_WRITER_MODE, ArticleCycleProcess.WRITER_MODE_TRUE);
+                    variables.put(ArticleCycleProcess.VAR_WRITER_ID, agentMembership.getId().toString());
+                }
                 processInstanceId = engineClient.startProcess(ArticleCycleProcess.PROCESS_KEY, businessKey, tenantId, variables).id();
                 log.info("Started process {} for article {}", processInstanceId, articleId);
             }
