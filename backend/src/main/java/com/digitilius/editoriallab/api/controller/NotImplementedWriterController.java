@@ -32,6 +32,11 @@ public class NotImplementedWriterController implements WriterApi {
     }
 
     @Override
+    public void cancelChat(UUID id) {
+        throw new OperationNotImplementedException("cancelChat");
+    }
+
+    @Override
     public void deleteSource(UUID id) {
         throw new OperationNotImplementedException("deleteSource");
     }

@@ -193,7 +193,7 @@ office, fingerprint, checkType, scope (office / article), decision (doNotShow), 
 ## 6. Процесс и работа
 
 ### Действие в списке (WorkAction) [MVP]
-article, membership, actionType (selfCheck / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task.
+article, membership, actionType (selfCheck / write / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task (`tWriter`, тип `write`).
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
 article, decidedBy, decidedAt, version, comment. **Реализовано в 5.7** (таблица `EDITLAB_RELEASE_DECISION`, запись при действии `ready`).
@@ -314,7 +314,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 | FindingType | typography, style, glossary, requirement, fact, risk, ai_signal, gap, comment | да |
 | SourceKind | web, dictionary, article, registry | да |
 | MemoryScope | office, article | да |
-| WorkActionType | self_check, review, close_meaning, release | да |
+| WorkActionType | self_check, write, review, close_meaning, release | да |
 | ImportFormat | docx, paste | да |
 | Converter | pandoc, docx4j | да |
 | ExportFormat | docx, md | да |

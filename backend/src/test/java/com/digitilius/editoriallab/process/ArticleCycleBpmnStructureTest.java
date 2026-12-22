@@ -7,12 +7,16 @@ import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
 import javax.xml.namespace.NamespaceContext;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
+import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,7 +27,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Structural checks for Track 5 BPMN v2 ({@code docs/process/article-cycle.bpmn}).
+ * Structural checks for Track 6 BPMN v3 ({@code docs/process/article-cycle.bpmn}).
  */
 class ArticleCycleBpmnStructureTest {
 
@@ -34,6 +38,8 @@ class ArticleCycleBpmnStructureTest {
     private static final Map<String, String> FLOW_NODES =
             Map.ofEntries(
                     Map.entry("start", "startEvent"),
+                    Map.entry("gwWriter", "exclusiveGateway"),
+                    Map.entry("tWriter", "userTask"),
                     Map.entry("tDraft", "userTask"),
                     Map.entry("bRej", "boundaryEvent"),
                     Map.entry("stWave1", "serviceTask"),
@@ -52,17 +58,17 @@ class ArticleCycleBpmnStructureTest {
     private static final String[] FORBIDDEN_FRAGMENTS = {
         "delegateExpression",
         "taskListener",
-        "gwWriter",
-        "tWriter",
-        "writerMode",
         "transitionAllowed",
         "articleStateDelegate",
         "transitionGuardDelegate",
         "assigneeResolver"
     };
 
+    private static final Set<String> WRITER_BRANCH_EDGE_IDS =
+            Set.of("fWriterNo", "fWriterYes", "fWriterDone");
+
     @Test
-    void articleCycleBpmnMatchesTrack5Design() throws Exception {
+    void articleCycleBpmnMatchesTrack6WriterContracts() throws Exception {
         Path design = Path.of("..", "docs", "process", "article-cycle.bpmn");
         byte[] raw = Files.readAllBytes(design);
         // Documentation text may name the forbidden constructs ("no delegateExpression"); scan the model only.
@@ -100,16 +106,59 @@ class ArticleCycleBpmnStructureTest {
                     .isNotNull();
         }
 
+        for (String edgeId : WRITER_BRANCH_EDGE_IDS) {
+            assertThat(xpath.evaluate(
+                            "//bpmndi:BPMNEdge[@bpmnElement='" + edgeId + "']", doc, XPathConstants.NODE))
+                    .isNotNull();
+        }
+
         assertExternalWorker(doc, "stWave1", "checks.enqueue");
         assertExternalWorker(doc, "stWave2", "checks.enqueue");
         assertExternalWorker(doc, "stExpire1", "checks.expire");
 
+        Element gwWriter = elementById(doc, "exclusiveGateway", "gwWriter");
+        assertThat(gwWriter.getAttribute("default")).isEqualTo("fWriterNo");
+
+        Element fWriterYes =
+                (Element)
+                        xpath.evaluate(
+                                "//*[local-name()='sequenceFlow' and @id='fWriterYes']",
+                                doc,
+                                XPathConstants.NODE);
+        assertThat(fWriterYes).isNotNull();
+        assertThat(
+                        xpath.evaluate(
+                                ".//*[local-name()='conditionExpression']/text()",
+                                fWriterYes))
+                .contains("execution.getVariable('writerMode') == 'true'");
+
+        Element f1 =
+                (Element)
+                        xpath.evaluate(
+                                "//*[local-name()='sequenceFlow' and @id='f1']", doc, XPathConstants.NODE);
+        assertThat(f1.getAttribute("sourceRef")).isEqualTo("start");
+        assertThat(f1.getAttribute("targetRef")).isEqualTo("gwWriter");
+
+        Element tWriter = elementById(doc, "userTask", "tWriter");
+        assertThat(tWriter.getAttributeNS(FLOWABLE_NS, "assignee")).isEqualTo("${writerId}");
+
         Element tDraft = elementById(doc, "userTask", "tDraft");
         assertThat(tDraft.getAttributeNS(FLOWABLE_NS, "assignee")).isEqualTo("${authorId}");
+        assertThat(collectIncomingFlowIds(tDraft))
+                .containsExactlyInAnyOrder("fWriterNo", "fWriterDone", "fReturn");
+
         for (String taskId : Set.of("tReview", "tVerify", "tRelease")) {
             Element task = elementById(doc, "userTask", taskId);
             assertThat(task.getAttributeNS(FLOWABLE_NS, "candidateGroups")).isEqualTo("${officeId}:editor");
         }
+
+        NodeList boundariesOnWriter =
+                (NodeList)
+                        xpath.evaluate(
+                                "//*[local-name()='boundaryEvent' and @attachedToRef='tWriter']",
+                                doc,
+                                XPathConstants.NODESET);
+        assertThat(boundariesOnWriter.getLength()).isZero();
 
         assertThat(xpath.evaluate(
                         "//*[local-name()='intermediateCatchEvent' and @id='timer1']"
@@ -131,6 +180,13 @@ class ArticleCycleBpmnStructureTest {
         assertThat(boundary.getAttribute("cancelActivity")).isEmpty();
     }
 
+    private static Set<String> collectIncomingFlowIds(Element task) {
+        NodeList incoming = task.getElementsByTagNameNS(MODEL_NS, "incoming");
+        return java.util.stream.IntStream.range(0, incoming.getLength())
+                .mapToObj(i -> incoming.item(i).getTextContent().trim())
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
     private static void assertExternalWorker(Document doc, String id, String topic) {
         Element task = elementById(doc, "serviceTask", id);
         assertThat(task.getAttributeNS(FLOWABLE_NS, "type")).isEqualTo("external-worker");
@@ -149,7 +205,7 @@ class ArticleCycleBpmnStructureTest {
     }
 
     private static void assertMessageCatch(XPath xpath, Document doc, String eventId, String messageName)
-            throws Exception {
+            throws XPathExpressionException {
         String messageRef =
                 xpath.evaluate(
                         "//*[local-name()='"
@@ -165,7 +221,7 @@ class ArticleCycleBpmnStructureTest {
                 .isEqualTo(messageName);
     }
 
-    private static Document parse(Path path) throws Exception {
+    private static Document parse(Path path) throws ParserConfigurationException, IOException, SAXException {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         return factory.newDocumentBuilder().parse(path.toFile());

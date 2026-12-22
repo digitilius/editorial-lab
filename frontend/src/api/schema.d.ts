@@ -355,6 +355,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/articles/{id}/chat/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отменить текущий ответ агента; частичный текст сохраняется с interrupted=true */
+        post: operations["cancelChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chat/{id}/proposal/{decision}": {
         parameters: {
             query?: never;
@@ -718,7 +735,7 @@ export interface components {
         /** @enum {string} */
         MembershipRole: "editor" | "author";
         /** @enum {string} */
-        PanelAction: "submit" | "close-meaning" | "ready" | "publish" | "reject" | "return";
+        PanelAction: "submit" | "close-meaning" | "ready" | "publish" | "reject" | "return" | "take-over";
         /** @enum {string} */
         CheckType: "typography" | "style" | "glossary" | "requirements" | "facts" | "risks" | "ai_signal";
         /** @enum {string} */
@@ -756,7 +773,7 @@ export interface components {
         /** @enum {string} */
         UsageKind: "tokens" | "search";
         /** @enum {string} */
-        WorkActionType: "self_check" | "review" | "close_meaning" | "release";
+        WorkActionType: "self_check" | "write" | "review" | "close_meaning" | "release";
         /** @enum {string} */
         EventType: "article.created" | "article.changed" | "action.created" | "chat.message" | "chat.delta" | "version.committed" | "article.handed_over" | "run.started" | "run.finished" | "run.failed" | "finding.decided" | "state.changed" | "exported" | "published" | "rejected" | "dictionary.changed" | "settings.changed" | "byok.key.failed";
         /** @description RFC 9457 problem+json */
@@ -2590,6 +2607,32 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooMany"];
+        };
+    };
+    cancelChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Отменено */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     decideProposal: {

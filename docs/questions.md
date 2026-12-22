@@ -18,7 +18,7 @@
 ## Вопросы
 
 ### question-1
-- **Вопрос:** В `architecture/security-roles.md` перечислены действия (`finding.decide`, `article.release`, `memory.write`, `office.settings`), но не задано, какие роли членства (`editor`, `author`, `agent`) их разрешают. Как сервис проверки действия должен сопоставлять действие и роль?
+- **Вопрос:** В `architecture/security-roles.md` перечислены действия (`finding.decide`, `article.release`, `memory.write`, `office.settings`), но не задано, какие роли членства (`editor`, `author`) их разрешают. Как сервис проверки действия должен сопоставлять действие и роль? (Агент — `User.kind=agent` с теми же ролями в членстве, см. D2 2026-12-21.)
 - **Варианты:** (a) каждый вызывающий сервис передаёт допустимые роли в `MembershipService.requireRole`; (b) централизованная таблица «действие → роли» в `MembershipService` или в конфигурации.
 - **Рекомендация:** (a) до появления специфичных политик действий: проверка остаётся в одном месте (`MembershipService`), а действие описывает вызывающий сервис.
 - **Шаг плана:** 1.2.2 (MembershipService).

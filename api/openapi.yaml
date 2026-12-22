@@ -739,6 +739,23 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooMany'
+  /articles/{id}/chat/cancel:
+    post:
+      operationId: cancelChat
+      tags:
+      - writer
+      summary: Отменить текущий ответ агента; частичный текст сохраняется с interrupted=true
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Отменено
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
   /chat/{id}/proposal/{decision}:
     post:
       operationId: decideProposal
@@ -1609,6 +1626,7 @@ components:
       - publish
       - reject
       - return
+      - take-over
     CheckType:
       type: string
       enum:
@@ -1733,6 +1751,7 @@ components:
       type: string
       enum:
       - self_check
+      - write
       - review
       - close_meaning
       - release

@@ -48,6 +48,7 @@
 | DELETE | `/sources/{id}` | убрать источник |
 | GET/PUT | `/articles/{id}/outline` | план (меняется и через чат) |
 | GET/POST | `/articles/{id}/chat` | сообщения; ответ агента — асинхронно: поток фрагментов SSE `chat.delta`, затем итоговое `chat.message` (`contracts/llm-gateway.md`) |
+| POST | `/articles/{id}/chat/cancel` | отменить текущий ответ агента; частичный текст сохраняется с `interrupted=true` |
 | POST | `/chat/{id}/proposal/{decision}` | принять / отклонить предложенную правку (`accept` / `reject`) |
 | POST | `/articles/{id}/writer/draft` | написать черновик по плану и источникам → версия 1 от агента |
 Промпты — только в админке (Jmix UI), в API их нет; агент берёт утверждённые версии.
