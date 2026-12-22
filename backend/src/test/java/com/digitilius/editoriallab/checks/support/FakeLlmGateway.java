@@ -24,9 +24,11 @@ public final class FakeLlmGateway implements LlmGateway {
 
     public record RecordedCall(CallContext callContext, LlmRequest<?> request) {}
 
-    private sealed interface Queued permits QueuedSuccess, QueuedFailure, QueuedStream {}
+    private sealed interface Queued permits QueuedSuccess, QueuedGatedSuccess, QueuedFailure, QueuedStream {}
 
     private record QueuedSuccess(Object value, LlmResult<?> template) implements Queued {}
+
+    private record QueuedGatedSuccess(Object value, LlmResult<?> template, CountDownLatch gate) implements Queued {}
 
     private record QueuedFailure(LlmException failure) implements Queued {}
 
@@ -47,6 +49,12 @@ public final class FakeLlmGateway implements LlmGateway {
     public void enqueueFailure(String promptCode, LlmException failure) {
         queues.computeIfAbsent(promptCode, ignored -> new ConcurrentLinkedDeque<>())
                 .addLast(new QueuedFailure(failure));
+    }
+
+    public <T> void enqueueGatedSuccess(
+            String promptCode, T value, LlmResult<T> template, CountDownLatch gate) {
+        queues.computeIfAbsent(promptCode, ignored -> new ConcurrentLinkedDeque<>())
+                .addLast(new QueuedGatedSuccess(value, template, gate));
     }
 
     public void enqueueStream(String promptCode, List<String> chunks, LlmResult<String> completionTemplate) {
@@ -103,10 +111,19 @@ public final class FakeLlmGateway implements LlmGateway {
         if (next instanceof QueuedStream) {
             throw new IllegalStateException("Next queued item is a stream, not a call result");
         }
-        QueuedSuccess success = (QueuedSuccess) next;
-        LlmResult<?> template = success.template();
+        Object value;
+        LlmResult<?> template;
+        if (next instanceof QueuedGatedSuccess gated) {
+            await(gated.gate());
+            value = gated.value();
+            template = gated.template();
+        } else {
+            QueuedSuccess success = (QueuedSuccess) next;
+            value = success.value();
+            template = success.template();
+        }
         return new LlmResult<>(
-                (T) success.value(),
+                (T) value,
                 template.promptVersionId(),
                 template.connectionId(),
                 template.model(),
@@ -131,6 +148,15 @@ public final class FakeLlmGateway implements LlmGateway {
             return stream.stream();
         }
         throw new LlmException("streamUnsupported", "Next queued item is not a stream");
+    }
+
+    private static void await(CountDownLatch gate) {
+        try {
+            gate.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting on LLM gate", e);
+        }
     }
 
     private static <T> LlmResult<T> defaultTemplate() {

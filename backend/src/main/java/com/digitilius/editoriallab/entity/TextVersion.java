@@ -90,6 +90,10 @@ public class TextVersion extends BasicEntity {
     @Column(name = "MODEL", length = 255)
     private String model;
 
+    @JoinColumn(name = "PROMPT_VERSION_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private PromptVersion promptVersion;
+
     @InstanceName
     @DependsOnProperties({"article", "number"})
     public String getDisplayName() {
@@ -201,5 +205,13 @@ public class TextVersion extends BasicEntity {
 
     public void setModel(String model) {
         this.model = model;
+    }
+
+    public PromptVersion getPromptVersion() {
+        return promptVersion;
+    }
+
+    public void setPromptVersion(PromptVersion promptVersion) {
+        this.promptVersion = promptVersion;
     }
 }

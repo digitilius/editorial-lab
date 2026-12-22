@@ -11,6 +11,8 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.ArticleSource;
+import com.digitilius.editoriallab.entity.PromptVersion;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.UserKind;
@@ -169,6 +171,79 @@ public class VersionService {
                 article.getOffice(),
                 article,
                 committedBy,
+                null,
+                null,
+                Map.of("fields", List.of("currentVersion")));
+
+        return version;
+    }
+
+    /**
+     * Commits agent text version 1 during async writer draft (no current-assignee check).
+     */
+    @Transactional
+    public TextVersion commitAgentFirstVersion(
+            UUID articleId,
+            String normalizedDocumentJson,
+            @Nullable String model,
+            @Nullable UUID promptVersionId,
+            UUID agentMembershipId) {
+        Article article = dataManager.load(Article.class)
+                .id(articleId)
+                .lockMode(LockModeType.PESSIMISTIC_WRITE)
+                .optional()
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+
+        if (article.getSource() != ArticleSource.WRITER) {
+            throw new IllegalStateException("Writer agent commit requires source writer");
+        }
+        if (article.getCurrentVersion() != null) {
+            throw new IllegalStateException("Article already has a committed version");
+        }
+
+        NormalizedDocument normalized = documentProcessor.normalize(normalizedDocumentJson);
+        String canonicalDocument = documentProcessor.canonicalJson().canonicalize(normalized.document());
+        String hash = documentProcessor.canonicalJson().sha256Hex(normalized.document());
+
+        Membership agentMembership = loadOfficeMembership(agentMembershipId, article);
+
+        TextVersion version = dataManager.create(TextVersion.class);
+        version.setArticle(article);
+        version.setOffice(article.getOffice());
+        version.setNumber(1);
+        version.setDocument(canonicalDocument);
+        version.setPlainText(normalized.plainText());
+        version.setHash(hash);
+        version.setReason(VersionReason.MANUAL);
+        version.setCommittedBy(agentMembership);
+        version.setAuthorKind(AuthorKind.AGENT);
+        version.setModel(model);
+        if (promptVersionId != null) {
+            dataManager.load(PromptVersion.class).id(promptVersionId).optional().ifPresent(version::setPromptVersion);
+        }
+
+        article.setCurrentVersion(version);
+        article.setWorkingDraft(canonicalDocument);
+        article.setWorkingDraftDirty(false);
+
+        dataManager.save(new SaveContext().saving(version, article));
+
+        Map<String, Object> versionPayload = Map.of(
+                "number", version.getNumber(),
+                "reason", VersionReason.MANUAL.getId());
+        eventLog.append(
+                EventType.VERSION_COMMITTED,
+                article.getOffice(),
+                article,
+                agentMembership,
+                "TextVersion",
+                version.getId(),
+                versionPayload);
+        eventLog.append(
+                EventType.ARTICLE_CHANGED,
+                article.getOffice(),
+                article,
+                agentMembership,
                 null,
                 null,
                 Map.of("fields", List.of("currentVersion")));
