@@ -15,6 +15,8 @@ import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.Finding;
 import com.digitilius.editoriallab.entity.Discussion;
+import com.digitilius.editoriallab.entity.SourceDocument;
+import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.ReleaseDecision;
@@ -117,6 +119,18 @@ public interface MemberRole {
     @EntityAttributePolicy(entityClass = Discussion.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = Discussion.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = SourceDocument.class, actions = {
+            EntityPolicyAction.READ, EntityPolicyAction.CREATE, EntityPolicyAction.DELETE})
+    @EntityAttributePolicy(entityClass = SourceDocument.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = SourceDocument.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = ChatMessage.class, actions = {
+            EntityPolicyAction.READ, EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE})
+    @EntityAttributePolicy(entityClass = ChatMessage.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = ChatMessage.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = EditorialMemory.class,
             actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})

@@ -13,6 +13,8 @@ import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.Finding;
 import com.digitilius.editoriallab.entity.Discussion;
+import com.digitilius.editoriallab.entity.SourceDocument;
+import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.ReleaseDecision;
@@ -153,6 +155,16 @@ public interface IsolationRole {
             where = ACTIVE_MEMBERSHIP_WHERE)
     void discussionRead();
 
+    @JpqlRowLevelPolicy(entityClass = SourceDocument.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void sourceDocumentRead();
+
+    @JpqlRowLevelPolicy(entityClass = ChatMessage.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void chatMessageRead();
+
     @JpqlRowLevelPolicy(entityClass = EditorialMemory.class,
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
@@ -272,6 +284,20 @@ public interface IsolationRole {
     default RowLevelBiPredicate<Discussion, ApplicationContext> discussionWrite() {
         return (discussion, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(discussion.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = SourceDocument.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<SourceDocument, ApplicationContext> sourceDocumentWrite() {
+        return (sourceDocument, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(sourceDocument.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = ChatMessage.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<ChatMessage, ApplicationContext> chatMessageWrite() {
+        return (chatMessage, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(chatMessage.getOffice());
     }
 
     @PredicateRowLevelPolicy(entityClass = EditorialMemory.class,

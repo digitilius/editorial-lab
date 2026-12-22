@@ -11,6 +11,8 @@ import com.digitilius.editoriallab.entity.Anchor;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.Finding;
 import com.digitilius.editoriallab.entity.Discussion;
+import com.digitilius.editoriallab.entity.SourceDocument;
+import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.TextVersion;
@@ -165,6 +167,12 @@ public interface OwnArticlesRole {
 
     @JpqlRowLevelPolicy(entityClass = Discussion.class, where = TEXT_VERSION_READ_WHERE)
     void discussionRead();
+
+    @JpqlRowLevelPolicy(entityClass = SourceDocument.class, where = TEXT_VERSION_READ_WHERE)
+    void sourceDocumentRead();
+
+    @JpqlRowLevelPolicy(entityClass = ChatMessage.class, where = TEXT_VERSION_READ_WHERE)
+    void chatMessageRead();
 
     @JpqlRowLevelPolicy(entityClass = EditorialMemory.class, where = MEMORY_READ_WHERE)
     void editorialMemoryRead();
