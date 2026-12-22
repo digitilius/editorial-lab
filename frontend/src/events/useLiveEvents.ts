@@ -45,6 +45,7 @@ export function useLiveEvents(): LiveConnectionState {
           void queryClient.invalidateQueries({ queryKey: queryKeys.article(event.articleId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.findingsAll(event.articleId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.passport(event.articleId) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.sourcesAll(event.articleId) });
         }
       }
       // chat.delta and chat.message are not shown on these screens.
@@ -58,6 +59,7 @@ export function useLiveEvents(): LiveConnectionState {
       void queryClient.invalidateQueries({ queryKey: queryKeys.articlesAll });
       void queryClient.invalidateQueries({ queryKey: queryKeys.findingsPrefix });
       void queryClient.invalidateQueries({ queryKey: queryKeys.passportPrefix });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sourcesPrefix });
     }
 
     void connectLiveEvents({
