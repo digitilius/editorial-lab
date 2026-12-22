@@ -9,9 +9,22 @@ import { queryKeys } from "../api/queryKeys";
 import { FatalError, type SseEvent } from "./liveEvents";
 import { useLiveEvents } from "./useLiveEvents";
 
-const { connectLiveEventsMock } = vi.hoisted(() => ({
+const { connectLiveEventsMock, applyChatDeltaMock, applyChatMessageMock } = vi.hoisted(() => ({
   connectLiveEventsMock: vi.fn(),
+  applyChatDeltaMock: vi.fn(),
+  applyChatMessageMock: vi.fn(),
 }));
+
+vi.mock("../articles/chatStore", async () => {
+  const actual = await vi.importActual<typeof import("../articles/chatStore")>(
+    "../articles/chatStore",
+  );
+  return {
+    ...actual,
+    applyChatDelta: applyChatDeltaMock,
+    applyChatMessage: applyChatMessageMock,
+  };
+});
 
 vi.mock("./liveEvents", async () => {
   const actual = await vi.importActual<typeof import("./liveEvents")>("./liveEvents");
@@ -145,6 +158,71 @@ describe("useLiveEvents", () => {
     });
   });
 
+  it("applies chat.delta via the chat store", async () => {
+    let onEvent: ((e: SseEvent) => void) | undefined;
+    connectLiveEventsMock.mockImplementation(async (options: { onEvent: (e: SseEvent) => void }) => {
+      onEvent = options.onEvent;
+      return;
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(connectLiveEventsMock).toHaveBeenCalledTimes(1));
+    const event = {
+      type: "chat.delta" as const,
+      articleId: "art-9",
+      chatMessageId: "cm-1",
+      seq: 1,
+      delta: "x",
+    };
+    onEvent?.(event);
+
+    await waitFor(() => {
+      expect(applyChatDeltaMock).toHaveBeenCalledWith(event);
+    });
+  });
+
+  it("applies chat.message and invalidates chat history", async () => {
+    let onEvent: ((e: SseEvent) => void) | undefined;
+    connectLiveEventsMock.mockImplementation(async (options: { onEvent: (e: SseEvent) => void }) => {
+      onEvent = options.onEvent;
+      return;
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(connectLiveEventsMock).toHaveBeenCalledTimes(1));
+    const event = {
+      type: "chat.message" as const,
+      articleId: "art-9",
+      message: {
+        id: "cm-1",
+        authorKind: "agent" as const,
+        text: "ok",
+        at: "2026-01-01T00:00:00Z",
+      },
+    };
+    onEvent?.(event);
+
+    await waitFor(() => {
+      expect(applyChatMessageMock).toHaveBeenCalledWith(event);
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.chatAll("art-9") });
+    });
+  });
+
   it("invalidates actions and articles on the first open", async () => {
     let onOpen: ((wasReconnect: boolean) => void) | undefined;
     connectLiveEventsMock.mockImplementation(
@@ -173,6 +251,7 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.outlinePrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.chatPrefix });
     });
   });
 
@@ -204,6 +283,7 @@ describe("useLiveEvents", () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.sourcesPrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.outlinePrefix });
       expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.passportPrefix });
+      expect(spy).toHaveBeenCalledWith({ queryKey: queryKeys.chatPrefix });
     });
   });
 

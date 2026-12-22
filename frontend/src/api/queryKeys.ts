@@ -36,5 +36,7 @@ export const queryKeys = {
   sourcesAll: (articleId: string) => ["sources", articleId] as const,
   outlinePrefix: ["outline"] as const,
   outlineAll: (articleId: string) => ["outline", articleId] as const,
+  chatPrefix: ["chat"] as const,
+  chatAll: (articleId: string) => ["chat", articleId] as const,
   discussion: (findingId: string) => ["discussion", findingId] as const,
 };

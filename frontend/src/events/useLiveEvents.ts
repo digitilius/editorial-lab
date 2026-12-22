@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { queryKeys } from "../api/queryKeys";
+import { applyChatDelta, applyChatMessage } from "../articles/chatStore";
 import { getValidAccessToken, recoverAccessToken } from "../auth/oauth";
 import {
   connectLiveEvents,
@@ -48,8 +49,19 @@ export function useLiveEvents(): LiveConnectionState {
           void queryClient.invalidateQueries({ queryKey: queryKeys.sourcesAll(event.articleId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.outlineAll(event.articleId) });
         }
+        return;
       }
-      // chat.delta and chat.message are not shown on these screens.
+      if (event.type === "chat.delta") {
+        applyChatDelta(event);
+        return;
+      }
+      if (event.type === "chat.message") {
+        applyChatMessage(event);
+        if (event.articleId) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.chatAll(event.articleId) });
+        }
+        return;
+      }
     }
 
     function onOpen(_wasReconnect: boolean): void {
@@ -62,6 +74,7 @@ export function useLiveEvents(): LiveConnectionState {
       void queryClient.invalidateQueries({ queryKey: queryKeys.passportPrefix });
       void queryClient.invalidateQueries({ queryKey: queryKeys.sourcesPrefix });
       void queryClient.invalidateQueries({ queryKey: queryKeys.outlinePrefix });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatPrefix });
     }
 
     void connectLiveEvents({
