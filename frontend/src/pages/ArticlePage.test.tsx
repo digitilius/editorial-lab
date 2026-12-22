@@ -143,6 +143,7 @@ function stubArticleResponses({
   findings = [] as components["schemas"]["Finding"][],
   sources = [] as components["schemas"]["SourceDocument"][],
   outline = { revision: 0, items: [] } as components["schemas"]["Outline"],
+  chat = [] as components["schemas"]["ChatMessage"][],
   me = defaultMe(),
 }: {
   canEdit?: boolean;
@@ -157,6 +158,7 @@ function stubArticleResponses({
   findings?: components["schemas"]["Finding"][];
   sources?: components["schemas"]["SourceDocument"][];
   outline?: components["schemas"]["Outline"];
+  chat?: components["schemas"]["ChatMessage"][];
   me?: components["schemas"]["Me"];
 } = {}) {
   const fetchMock = vi.fn(async (input: Request) => {
@@ -199,6 +201,9 @@ function stubArticleResponses({
     }
     if (path === outlinePath) {
       return jsonResponse(200, outline);
+    }
+    if (path === `/api/v1/articles/${articleId}/chat`) {
+      return jsonResponse(200, chat);
     }
     if (path === "/api/v1/me") {
       return jsonResponse(200, me);
@@ -281,9 +286,8 @@ describe("ArticlePage", () => {
     expect(await screen.findByTestId("writer-outline-empty")).toHaveTextContent(
       "План пока не составлен",
     );
-    expect(screen.getByTestId("writer-placeholder-chat")).toHaveTextContent(
-      "Чат с агентом появится здесь",
-    );
+    expect(await screen.findByTestId("writer-chat-panel")).toBeInTheDocument();
+    expect(await screen.findByTestId("writer-chat-empty")).toHaveTextContent("Сообщений пока нет");
     expect(document.querySelector(".ProseMirror")).toBeNull();
     expect(screen.queryByText("Первый абзац черновика")).not.toBeInTheDocument();
   });

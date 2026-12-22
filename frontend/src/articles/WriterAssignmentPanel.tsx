@@ -4,6 +4,7 @@
 import { Paper, Stack, Text, Title } from "@mantine/core";
 
 import type { components } from "../api/schema";
+import { ChatPanel } from "./ChatPanel";
 import { OutlinePanel } from "./OutlinePanel";
 import { SourcesPanel } from "./SourcesPanel";
 
@@ -46,9 +47,7 @@ export function WriterAssignmentPanel({
       <Paper withBorder p="md" radius="md">
         <Stack gap="xs">
           <Title order={4}>Чат с агентом</Title>
-          <Text size="sm" c="dimmed" data-testid="writer-placeholder-chat">
-            Чат с агентом появится здесь
-          </Text>
+          <ChatPanel articleId={article.id} />
         </Stack>
       </Paper>
     </Stack>
