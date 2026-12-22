@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text", "proposedChange", "authorFactRequests"],
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "proposedChange": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["blockId", "quote", "replacement"],
+          "properties": {
+            "blockId": {
+              "type": "string"
+            },
+            "quote": {
+              "type": "string"
+            },
+            "replacement": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "authorFactRequests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
