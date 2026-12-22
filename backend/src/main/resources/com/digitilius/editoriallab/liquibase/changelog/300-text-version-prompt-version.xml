@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/300-text-version-prompt-version.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <addColumn tableName="EDITLAB_TEXT_VERSION">
+            <column name="PROMPT_VERSION_ID" type="${uuid.type}"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="EDITLAB_TEXT_VERSION" baseColumnNames="PROMPT_VERSION_ID"
+                                 referencedTableName="EDITLAB_PROMPT_VERSION" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_TEXT_VERSION_PROMPT_VERSION"/>
+        <createIndex indexName="IDX_EDITLAB_TEXT_VERSION_PROMPT_VERSION" tableName="EDITLAB_TEXT_VERSION">
+            <column name="PROMPT_VERSION_ID"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

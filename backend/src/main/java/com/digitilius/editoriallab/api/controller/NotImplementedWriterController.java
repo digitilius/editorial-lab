@@ -3,7 +3,6 @@
 
 package com.digitilius.editoriallab.api.controller;
 
-import com.digitilius.editoriallab.api.error.OperationNotImplementedException;
 import com.digitilius.editoriallab.api.generated.api.WriterApi;
 import com.digitilius.editoriallab.api.generated.model.ChatMessage;
 import com.digitilius.editoriallab.api.generated.model.ChatMessageCreate;
@@ -14,6 +13,7 @@ import com.digitilius.editoriallab.api.generated.model.SourceDocumentCreate;
 import com.digitilius.editoriallab.api.service.ChatApiService;
 import com.digitilius.editoriallab.api.service.OutlineApiService;
 import com.digitilius.editoriallab.api.service.SourceApiService;
+import com.digitilius.editoriallab.api.service.WriterDraftApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -37,16 +37,19 @@ public class NotImplementedWriterController implements WriterApi {
     private final SourceApiService sourceApiService;
     private final OutlineApiService outlineApiService;
     private final ChatApiService chatApiService;
+    private final WriterDraftApiService writerDraftApiService;
 
     public NotImplementedWriterController(
             CurrentUserService currentUserService,
             SourceApiService sourceApiService,
             OutlineApiService outlineApiService,
-            ChatApiService chatApiService) {
+            ChatApiService chatApiService,
+            WriterDraftApiService writerDraftApiService) {
         this.currentUserService = currentUserService;
         this.sourceApiService = sourceApiService;
         this.outlineApiService = outlineApiService;
         this.chatApiService = chatApiService;
+        this.writerDraftApiService = writerDraftApiService;
     }
 
     @Override
@@ -123,7 +126,9 @@ public class NotImplementedWriterController implements WriterApi {
     }
 
     @Override
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public JobAccepted writerDraft(UUID id) {
-        throw new OperationNotImplementedException("writerDraft");
+        UUID userId = currentUserService.requireUserId();
+        return writerDraftApiService.startDraft(userId, id);
     }
 }
