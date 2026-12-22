@@ -304,6 +304,23 @@ describe("ArticlePage", () => {
     expect(screen.queryByText("Первый абзац черновика")).not.toBeInTheDocument();
   });
 
+  it("shows take-over in the assignment shell when the panel exposes it", async () => {
+    stubArticleResponses({
+      state: "assignment",
+      source: "writer",
+      doc: paragraphDoc(""),
+      panel: panelResponse({
+        state: "assignment",
+        currentAction: "write",
+        buttons: [{ action: "take-over", label: "Напишу сам", enabled: true }],
+      }),
+    });
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Напишу сам" })).toBeInTheDocument();
+    expect(screen.getByTestId("writer-draft-button")).toBeInTheDocument();
+  });
+
   it("shows the text tab for a writer article in draft state", async () => {
     stubArticleResponses({
       state: "draft",
@@ -860,6 +877,7 @@ describe("ArticlePage", () => {
     expect(screen.getByText(/при передаче/)).toBeInTheDocument();
     expect(screen.getByText(/человек/)).toBeInTheDocument();
     expect(screen.getByText(/агент/)).toBeInTheDocument();
+    expect(screen.getByTestId("version-agent-badge-1")).toHaveTextContent("Агент");
 
     const openButtons = screen.getAllByRole("button", { name: "Открыть" });
     fireEvent.click(openButtons[0]!);

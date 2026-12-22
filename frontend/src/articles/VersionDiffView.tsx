@@ -113,6 +113,11 @@ const changeColors: Record<DiffBlock["change"], string> = {
   unchanged: "gray",
 };
 
+const authorAccent: Record<AuthorKind, string> = {
+  agent: "violet",
+  human: "blue",
+};
+
 function BlockLine({ text, kind }: { text: string | undefined; kind: "old" | "new" | "same" }) {
   const style = { whiteSpace: "pre-wrap" as const };
   if (text === undefined) {
@@ -150,19 +155,34 @@ function DiffBlockRow({
   if (block.change === "unchanged") return <BlockLine text={to ?? from} kind="same" />;
 
   const color = changeColors[block.change];
+  const authorBorder =
+    block.authorKind && (block.change === "added" || block.change === "changed")
+      ? authorAccent[block.authorKind]
+      : color;
+  const authorTestId =
+    block.authorKind === "agent"
+      ? "diff-block-author-agent"
+      : block.authorKind === "human"
+        ? "diff-block-author-human"
+        : undefined;
   return (
     <Paper
       p="xs"
       radius="sm"
       bg={`${color}.0`}
-      style={{ borderLeft: `3px solid var(--mantine-color-${color}-6)` }}
+      data-testid={authorTestId}
+      style={{ borderLeft: `3px solid var(--mantine-color-${authorBorder}-6)` }}
     >
       <Group gap="xs" mb={4}>
         <Text size="xs" fw={700} c={`${color}.9`}>
           {changeLabels[block.change]}
         </Text>
         {block.authorKind && (
-          <Badge size="xs" variant="light" color="gray">
+          <Badge
+            size="xs"
+            variant="light"
+            color={authorAccent[block.authorKind] ?? "gray"}
+          >
             {authorKindLabels[block.authorKind] ?? block.authorKind}
           </Badge>
         )}
@@ -340,6 +360,14 @@ export function VersionDiffView({
             {changeLabels[change]}
           </Badge>
         ))}
+      </Group>
+      <Group gap="sm">
+        <Badge color="violet" variant="light">
+          Правки агента
+        </Badge>
+        <Badge color="blue" variant="light">
+          Правки человека
+        </Badge>
       </Group>
       <Stack gap={6}>{renderBlocks(diffQuery.data.blocks, fromTexts, toTexts)}</Stack>
     </Stack>

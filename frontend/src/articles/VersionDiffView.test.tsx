@@ -179,9 +179,13 @@ describe("VersionDiffView", () => {
     expect(screen.getByText("Было так")).toBeInTheDocument();
     expect(screen.getByText("Стало так")).toBeInTheDocument();
     expect(screen.getAllByText("Без изменений").length).toBeGreaterThan(0);
+    expect(screen.getByText("Правки агента")).toBeInTheDocument();
+    expect(screen.getByText("Правки человека")).toBeInTheDocument();
     // authorKind badges
     expect(screen.getByText("агент")).toBeInTheDocument();
     expect(screen.getByText("человек")).toBeInTheDocument();
+    expect(screen.getByTestId("diff-block-author-agent")).toBeInTheDocument();
+    expect(screen.getByTestId("diff-block-author-human")).toBeInTheDocument();
   });
 
   it("shows unavailable placeholder for missing block text", async () => {
