@@ -99,6 +99,7 @@ public interface AdminRole {
             "editlab_PromptVersion.detail",
             "editlab_LlmTrace.list",
             "editlab_LlmTrace.detail",
+            "editlab_UsageRecord.list",
             "editlab_Processes",
             "editlab_ModelConnection.list",
             "editlab_ModelConnection.detail"
@@ -110,6 +111,7 @@ public interface AdminRole {
             "editlab_Membership.list",
             "editlab_Prompt.list",
             "editlab_LlmTrace.list",
+            "editlab_UsageRecord.list",
             "editlab_Processes",
             "editlab_ModelConnection.list"
     })

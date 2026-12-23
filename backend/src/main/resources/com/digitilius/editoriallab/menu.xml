@@ -12,6 +12,8 @@
               title="msg://com.digitilius.editoriallab.view.prompt/PromptListView.title"/>
         <item view="editlab_LlmTrace.list"
               title="msg://com.digitilius.editoriallab.view.llmtrace/LlmTraceListView.title"/>
+        <item view="editlab_UsageRecord.list"
+              title="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.title"/>
         <item view="editlab_Processes"
               title="msg://com.digitilius.editoriallab.view.process/ProcessesView.title"/>
         <item view="editlab_ModelConnection.list"
