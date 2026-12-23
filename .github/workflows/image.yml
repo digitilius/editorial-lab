@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "frontend/**"
       - "deploy/**"
       - "api/**"
       # The image copies LICENSE into /app/licenses/.
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "frontend/**"
       - "deploy/**"
       - "api/**"
       - "LICENSE"
@@ -75,4 +77,47 @@ jobs:
           stored=$(docker image inspect --format '{{.Size}}' editorial-lab-app:ci)
           mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1000000 }'; }
           echo "Image size (uncompressed): $bytes bytes ($(mb "$bytes") MB)"
+          echo "Size in the local image store (compressed on containerd): $stored bytes ($(mb "$stored") MB)"
+
+  web-image:
+    # Builds the SPA image from deploy/web.Dockerfile to catch Dockerfile breakage. The image is not published.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/web.Dockerfile
+          push: false
+          load: true
+          tags: editorial-lab-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Report web image size
+        run: |
+          tmp=$(mktemp -d)
+          docker save editorial-lab-web:ci -o "$tmp/image.tar"
+          tar -xf "$tmp/image.tar" -C "$tmp"
+          bytes=$(python3 - "$tmp" <<'PY'
+          import gzip, json, os, sys, tarfile
+          root = sys.argv[1]
+          total = 0
+          for layer in json.load(open(os.path.join(root, "manifest.json")))[0]["Layers"]:
+              path = os.path.join(root, layer)
+              with open(path, "rb") as f:
+                  magic = f.read(4)
+              opener = gzip.open if magic[:2] == b"\x1f\x8b" else open
+              if magic == b"\x28\xb5\x2f\xfd":
+                  sys.exit("zstd-compressed layer; add zstd decompression")
+              with opener(path, "rb") as f, tarfile.open(fileobj=f, mode="r:") as t:
+                  total += sum(e.size for e in t if e.isfile())
+          print(total)
+          PY
+          )
+          rm -rf "$tmp"
+          stored=$(docker image inspect --format '{{.Size}}' editorial-lab-web:ci)
+          mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1000000 }'; }
+          echo "Web image size (uncompressed): $bytes bytes ($(mb "$bytes") MB)"
           echo "Size in the local image store (compressed on containerd): $stored bytes ($(mb "$stored") MB)"

@@ -122,3 +122,129 @@ The composed `web` image adds browser security headers only on nginx-served SPA 
 The app's `EDITORIAL_SPA_REDIRECT_URIS` and `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` are set in `compose.yaml` to the web port and to the Vite dev server (`http://localhost:5173`), so both work against the same stack.
 
 Reloading the SPA clears in-memory OAuth tokens; silent re-authentication still needs a valid Authorization Server HTTP session (`JSESSIONID`, default idle timeout **12h** in `application.properties`). Override with `EDITORIAL_SESSION_TIMEOUT` on the **app** service, not `web`.
+
+## Production deployment
+
+The local `compose.yaml` stack is unchanged. On a server use **`compose.prod.yaml`** with pre-built images from GitHub Container Registry — no image build on the VPS.
+
+### Prerequisites
+
+- Docker with Compose v2.
+- A small VPS is enough for a minimal install (for example **1 vCPU**, **1.5 GiB RAM**, **10 GiB** disk). **Swap is advisable** on 1.5 GiB so PostgreSQL and two JVMs do not trigger OOM kills during startup.
+- If the GHCR packages are **private**, log in on the server before `pull`:
+
+```bash
+echo "<PAT with read:packages>" | docker login ghcr.io -u <GitHub user> --password-stdin
+```
+
+### Publishing images
+
+Maintainers publish **`ghcr.io/digitilius/editorial-lab-app`** and **`ghcr.io/digitilius/editorial-lab-web`** via `.github/workflows/publish-images.yml`:
+
+- Push a git tag `vX.Y.Z` (for example `v0.1.0`), or
+- Run **workflow_dispatch** with image tag `X.Y.Z`.
+
+Each release pushes tags **`X.Y.Z`** and **`sha-<7-char-commit>`** on both images. Version tags are **immutable** (the workflow refuses to overwrite an existing `X.Y.Z`). There is no `latest` tag. Images are **`linux/amd64` only**.
+
+### On the server
+
+From this directory (`deploy/`):
+
+```bash
+cp .env.prod.example .env.prod
+# Edit .env.prod: set EDITORIAL_IMAGE_TAG to the published version (or sha-… for a hotfix pin).
+# Generate secrets, for example:
+#   openssl rand -hex 24   # database and engine passwords
+#   openssl rand -hex 32   # EDITORIAL_FILES_SIGNING_SECRET, EDITORIAL_LLM_ENCRYPTION_PASSWORD
+docker compose -f compose.prod.yaml --env-file .env.prod config   # fails fast if a required var is missing
+docker compose -f compose.prod.yaml --env-file .env.prod pull
+docker compose -f compose.prod.yaml --env-file .env.prod up -d
+```
+
+`FLOWSET_CONTROL_DB_PASSWORD` is required in `.env.prod` even when you do **not** start Flowset Control: the PostgreSQL init script creates the `flowsetcontrol` database on first boot. `FLOWSET_CONTROL_UI_PASSWORD` is only needed when you use `--profile control` (see below).
+
+Uploaded and generated files live in the **`app-files`** volume (`EDITORIAL_FILE_STORAGE_DIR=/app/files`). PostgreSQL data is in **`pgdata`**. The init script runs **only once** on an empty `pgdata` volume; changing passwords in `.env.prod` later does not alter existing PostgreSQL roles until you change them manually or recreate the volume (data loss).
+
+### TLS and reverse proxy
+
+Bind the stack to **127.0.0.1** only and terminate TLS on the host (or another front proxy). Proxy **HTTPS** traffic to `127.0.0.1:${EDITORIAL_WEB_PORT}` (default **3000**). Preserve the public **`Host`** header and send **`X-Forwarded-Proto: https`** and **`X-Forwarded-For`**. The bundled `nginx.conf` passes through `X-Forwarded-Proto` from the edge when present, so OAuth redirects and `Secure` cookies work behind TLS.
+
+For **Server-Sent Events** (`/api/v1/.../events`), disable response buffering and use a long read timeout (the in-container nginx already sets `proxy_buffering off` and `proxy_read_timeout 1h` for those paths). Allow request bodies of at least **21 MiB** on `/api/` (the SPA nginx allows up to 50 MiB).
+
+**Caddy** example:
+
+```caddy
+editorial.example.com {
+    reverse_proxy 127.0.0.1:3000 {
+        header_up Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote_host}
+        flush_interval -1
+        transport http {
+            read_timeout 1h
+        }
+    }
+}
+```
+
+**nginx** on the host example:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    client_max_body_size 21m;
+}
+```
+
+Set `EDITORIAL_SPA_REDIRECT_URIS` and `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` in `.env.prod` to your **HTTPS** public URLs. Optionally set `EDITORIAL_FILES_PUBLIC_BASE_URL` to the same public origin.
+
+### Jmix admin and first login
+
+Reach the Jmix admin UI only via **SSH tunnel** or **`127.0.0.1:${EDITORIAL_APP_PORT}`** (default **8090**). Do not publish that port on `0.0.0.0`.
+
+Liquibase creates the **`admin`** user with password **`admin`** on first database initialization (independent of `EDITORIAL_SEED_ENABLED`). `EDITORIAL_SEED_ENABLED=false` (prod default) skips demo office users only. After the first start, sign in as `admin`, **change the password immediately**, then create offices and users in the admin UI.
+
+### Flowset Control (optional)
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod --profile control up -d
+```
+
+Set `FLOWSET_CONTROL_UI_PASSWORD` in `.env.prod` before enabling the profile. Open `http://127.0.0.1:<FLOWSET_CONTROL_PORT>` (default **8081**). Register the engine once in the UI:
+
+- Engine type: **Flowable**
+- Base URL: **`http://engine:8080/process-api`**
+- HTTP Basic with **`ENGINE_ADMIN_USER`** / **`ENGINE_ADMIN_PASSWORD`**
+
+See the [Flowset Control](#flowset-control) section above for the same details on the local stack.
+
+### LLM model connection
+
+Configure at least one active model connection in Jmix admin (platform admin). API keys are encrypted with **`EDITORIAL_LLM_ENCRYPTION_PASSWORD`** from `.env.prod` (set once per environment; rotation breaks decryption of stored keys). See [LLM model connection (check blocks)](#llm-model-connection-check-blocks).
+
+### Upgrade
+
+1. Set a new **`EDITORIAL_IMAGE_TAG`** in `.env.prod` (or pin **`sha-…`**).
+2. `docker compose -f compose.prod.yaml --env-file .env.prod pull`
+3. `docker compose -f compose.prod.yaml --env-file .env.prod up -d`
+
+Application and engine run Liquibase on startup; PostgreSQL data and `app-files` persist across upgrades.
+
+### Backups
+
+Back up the PostgreSQL data and the uploaded files regularly. Prefer a logical dump, which is consistent while the stack runs: `docker compose -f compose.prod.yaml --env-file .env.prod exec -T db pg_dumpall -U postgres | gzip > backup-db.sql.gz`. For the files volume: `docker run --rm -v editorial-lab-prod_app-files:/data:ro -v "$PWD":/backup alpine tar czf /backup/app-files.tgz -C /data .`. Test restores on a non-production machine.
+
+### Verify
+
+```bash
+curl http://127.0.0.1:3000/                              # SPA (via web)
+curl http://127.0.0.1:8090/actuator/health              # core (loopback only)
+```
+
+Sign in through the public HTTPS URL with real users (not seed users unless `EDITORIAL_SEED_ENABLED=true`).
