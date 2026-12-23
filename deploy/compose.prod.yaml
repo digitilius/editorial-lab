@@ -1,0 +1,132 @@
+# Copyright 2026 Stanislav Makarov and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Production stack: pre-built images from GHCR, one PostgreSQL instance, optional Flowset Control profile.
+#
+#   cp .env.prod.example .env.prod     # once; .env.prod is not tracked by git
+#   docker compose -f compose.prod.yaml --env-file .env.prod pull
+#   docker compose -f compose.prod.yaml --env-file .env.prod up -d
+#
+# Run the commands from this directory (deploy/). Host ports are bound to 127.0.0.1 only.
+name: editorial-lab-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=60"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env.prod}
+      POSTGRES_DB: postgres
+      EDITLAB_DB_PASSWORD: ${EDITORIAL_DB_PASSWORD:?Set EDITORIAL_DB_PASSWORD in .env.prod}
+      FLOWABLE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:?Set ENGINE_DB_PASSWORD in .env.prod}
+      FLOWSET_DB_PASSWORD: ${FLOWSET_CONTROL_DB_PASSWORD:?Set FLOWSET_CONTROL_DB_PASSWORD in .env.prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    image: ghcr.io/digitilius/editorial-lab-app:${EDITORIAL_IMAGE_TAG:?Set EDITORIAL_IMAGE_TAG in .env.prod}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      engine:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EDITORIAL_APP_PORT:-8090}:8090"
+    volumes:
+      - app-files:/app/files
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: ${EDITORIAL_APP_JAVA_TOOL_OPTIONS:--Xmx512m -XX:MaxMetaspaceSize=256m}
+      SERVER_PORT: "8090"
+      EDITORIAL_DB_URL: jdbc:postgresql://db:5432/editlab
+      EDITORIAL_DB_USER: editlab
+      EDITORIAL_DB_PASSWORD: ${EDITORIAL_DB_PASSWORD:?}
+      EDITORIAL_FILE_STORAGE_DIR: /app/files
+      EDITORIAL_FILES_SIGNING_SECRET: ${EDITORIAL_FILES_SIGNING_SECRET:?Set EDITORIAL_FILES_SIGNING_SECRET in .env.prod}
+      EDITORIAL_LLM_ENCRYPTION_PASSWORD: ${EDITORIAL_LLM_ENCRYPTION_PASSWORD:?Set EDITORIAL_LLM_ENCRYPTION_PASSWORD in .env.prod}
+      EDITORIAL_SPA_REDIRECT_URIS: ${EDITORIAL_SPA_REDIRECT_URIS:?Set EDITORIAL_SPA_REDIRECT_URIS in .env.prod}
+      EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS: ${EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS:?Set EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS in .env.prod}
+      EDITORIAL_ENGINE_URL: http://engine:8080
+      EDITORIAL_ENGINE_USER: ${ENGINE_APP_USER:-app}
+      EDITORIAL_ENGINE_PASSWORD: ${ENGINE_APP_PASSWORD:?Set ENGINE_APP_PASSWORD in .env.prod}
+      EDITORIAL_ENGINE_WEBHOOK_SECRET: ${EDITORIAL_ENGINE_WEBHOOK_SECRET:?Set EDITORIAL_ENGINE_WEBHOOK_SECRET in .env.prod}
+      EDITORIAL_SEED_ENABLED: ${EDITORIAL_SEED_ENABLED:-false}
+      EDITORIAL_FILES_PUBLIC_BASE_URL: ${EDITORIAL_FILES_PUBLIC_BASE_URL:-}
+      EDITORIAL_SESSION_TIMEOUT: ${EDITORIAL_SESSION_TIMEOUT:-12h}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  web:
+    image: ghcr.io/digitilius/editorial-lab-web:${EDITORIAL_IMAGE_TAG:?}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${EDITORIAL_WEB_PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  engine:
+    image: ghcr.io/digitilius/flowable-engine:0.2.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: ${ENGINE_JAVA_TOOL_OPTIONS:--Xmx256m -XX:MaxMetaspaceSize=160m}
+      ENGINE_DB_URL: jdbc:postgresql://db:5432/flowable
+      ENGINE_DB_USER: flowable
+      ENGINE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:?}
+      ENGINE_APP_USER: ${ENGINE_APP_USER:-app}
+      ENGINE_APP_PASSWORD: ${ENGINE_APP_PASSWORD:?}
+      ENGINE_ADMIN_USER: ${ENGINE_ADMIN_USER:-admin}
+      ENGINE_ADMIN_PASSWORD: ${ENGINE_ADMIN_PASSWORD:?Set ENGINE_ADMIN_PASSWORD in .env.prod}
+      ENGINE_HISTORY_LEVEL: ${ENGINE_HISTORY_LEVEL:-audit}
+      ENGINE_WEBHOOK_URL: http://app:8090/engine/webhooks
+      ENGINE_WEBHOOK_SECRET: ${EDITORIAL_ENGINE_WEBHOOK_SECRET:?}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  flowset-control:
+    profiles: ["control"]
+    image: ghcr.io/digitilius/flowset-control-community:0.1.0-flowable
+    restart: unless-stopped
+    depends_on:
+      engine:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FLOWSET_CONTROL_PORT:-8081}:8081"
+    environment:
+      MAIN_DATASOURCE_URL: jdbc:postgresql://db:5432/flowsetcontrol
+      MAIN_DATASOURCE_USERNAME: flowsetcontrol
+      MAIN_DATASOURCE_PASSWORD: ${FLOWSET_CONTROL_DB_PASSWORD:?}
+      UI_LOGIN_DEFAULTUSERNAME: ${FLOWSET_CONTROL_UI_USERNAME:-flowset}
+      UI_LOGIN_DEFAULTPASSWORD: ${FLOWSET_CONTROL_UI_PASSWORD:-}
+      SERVER_PORT: "8081"
+
+volumes:
+  pgdata:
+  app-files:

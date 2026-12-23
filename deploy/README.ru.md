@@ -122,3 +122,129 @@ Flowset Control — веб-консоль для наблюдения и упр�
 `EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` приложения заданы в `compose.yaml`: порт web и dev-сервер Vite (`http://localhost:5173`), так что оба работают с одним стеком.
 
 Перезагрузка SPA сбрасывает OAuth-токены в памяти; тихий повторный вход всё равно требует живой HTTP-сессии сервера авторизации (`JSESSIONID`, по умолчанию **12h** неактивности в `application.properties`). Переопределение — `EDITORIAL_SESSION_TIMEOUT` на сервисе **app**, не `web`.
+
+## Развёртывание на сервере (prod)
+
+Локальный стек `compose.yaml` не меняется. На сервере используйте **`compose.prod.yaml`** с готовыми образами из GitHub Container Registry — сборка образов на VPS не нужна.
+
+### Требования
+
+- Docker с Compose v2.
+- Для минимальной установки достаточно небольшого VPS (например **1 vCPU**, **1,5 GiB RAM**, **10 GiB** диск). На **1,5 GiB RAM swap желателен**, чтобы PostgreSQL и два JVM не падали от OOM при старте.
+- Если пакеты в GHCR **приватные**, перед `pull` выполните вход на сервере:
+
+```bash
+echo "<PAT с read:packages>" | docker login ghcr.io -u <пользователь GitHub> --password-stdin
+```
+
+### Публикация образов
+
+Образы **`ghcr.io/digitilius/editorial-lab-app`** и **`ghcr.io/digitilius/editorial-lab-web`** публикуются через `.github/workflows/publish-images.yml`:
+
+- push git-тега `vX.Y.Z` (например `v0.1.0`), или
+- **workflow_dispatch** с тегом образа `X.Y.Z`.
+
+На каждый релиз на оба образа ставятся теги **`X.Y.Z`** и **`sha-<7 символов коммита>`**. Теги версий **неизменяемы** (workflow откажется перезаписать существующий `X.Y.Z`). Тега `latest` нет. Только **`linux/amd64`**.
+
+### На сервере
+
+Из этого каталога (`deploy/`):
+
+```bash
+cp .env.prod.example .env.prod
+# Отредактируйте .env.prod: EDITORIAL_IMAGE_TAG = опубликованная версия (или sha-… для hotfix).
+# Секреты, например:
+#   openssl rand -hex 24   # пароли БД и движка
+#   openssl rand -hex 32   # EDITORIAL_FILES_SIGNING_SECRET, EDITORIAL_LLM_ENCRYPTION_PASSWORD
+docker compose -f compose.prod.yaml --env-file .env.prod config   # сразу покажет пропущенные переменные
+docker compose -f compose.prod.yaml --env-file .env.prod pull
+docker compose -f compose.prod.yaml --env-file .env.prod up -d
+```
+
+`FLOWSET_CONTROL_DB_PASSWORD` нужен в `.env.prod` даже **без** Flowset Control: init-скрипт PostgreSQL создаёт БД `flowsetcontrol` при первом запуске. `FLOWSET_CONTROL_UI_PASSWORD` нужен только с `--profile control` (ниже).
+
+Загруженные и сгенерированные файлы — в volume **`app-files`** (`EDITORIAL_FILE_STORAGE_DIR=/app/files`). Данные PostgreSQL — в **`pgdata`**. Init-скрипт выполняется **один раз** на пустом `pgdata`; смена паролей в `.env.prod` позже не меняет роли в уже инициализированной БД без `ALTER ROLE` или пересоздания volume (потеря данных).
+
+### TLS и обратный прокси
+
+Стек слушает только **127.0.0.1**; TLS на хосте (или внешнем прокси). Проксируйте **HTTPS** на `127.0.0.1:${EDITORIAL_WEB_PORT}` (по умолчанию **3000**). Сохраняйте публичный заголовок **`Host`**, передавайте **`X-Forwarded-Proto: https`** и **`X-Forwarded-For`**. В `nginx.conf` образа `web` `X-Forwarded-Proto` с края пробрасывается дальше — OAuth и cookie `Secure` работают за TLS.
+
+Для **SSE** (`/api/v1/.../events`) отключите буферизацию ответа и задайте длинный read timeout (в контейнере nginx уже `proxy_buffering off` и `proxy_read_timeout 1h`). Для `/api/` размер тела запроса не меньше **21 MiB** (в SPA nginx до 50 MiB).
+
+Пример **Caddy**:
+
+```caddy
+editorial.example.com {
+    reverse_proxy 127.0.0.1:3000 {
+        header_up Host {host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote_host}
+        flush_interval -1
+        transport http {
+            read_timeout 1h
+        }
+    }
+}
+```
+
+Пример **nginx** на хосте:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    client_max_body_size 21m;
+}
+```
+
+В `.env.prod` задайте `EDITORIAL_SPA_REDIRECT_URIS` и `EDITORIAL_SPA_POST_LOGOUT_REDIRECT_URIS` на **HTTPS** публичного домена. При необходимости — `EDITORIAL_FILES_PUBLIC_BASE_URL` с тем же origin.
+
+### Jmix admin и первый вход
+
+Админку Jmix открывайте только через **SSH-туннель** или **`127.0.0.1:${EDITORIAL_APP_PORT}`** (по умолчанию **8090**). Не публикуйте этот порт на `0.0.0.0`.
+
+Liquibase создаёт пользователя **`admin`** с паролем **`admin`** при первой инициализации БД (не зависит от `EDITORIAL_SEED_ENABLED`). `EDITORIAL_SEED_ENABLED=false` (prod по умолчанию) отключает только демо-пользователей. После первого старта войдите как `admin`, **сразу смените пароль**, затем создайте офисы и пользователей в админке.
+
+### Flowset Control (опционально)
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod --profile control up -d
+```
+
+Перед профилем задайте `FLOWSET_CONTROL_UI_PASSWORD` в `.env.prod`. UI: `http://127.0.0.1:<FLOWSET_CONTROL_PORT>` (по умолчанию **8081**). Один раз зарегистрируйте движок:
+
+- Тип: **Flowable**
+- Base URL: **`http://engine:8080/process-api`**
+- HTTP Basic: **`ENGINE_ADMIN_USER`** / **`ENGINE_ADMIN_PASSWORD`**
+
+Подробности — в разделе [Flowset Control](#flowset-control) выше для локального стенда.
+
+### Подключение к модели (LLM)
+
+Настройте хотя бы одно активное подключение в админке Jmix. Ключи шифруются паролем **`EDITORIAL_LLM_ENCRYPTION_PASSWORD`** из `.env.prod` (задаётся один раз на окружение; смена ломает расшифровку сохранённых ключей). См. [Подключение к модели (LLM) для check-блоков](#подключение-к-модели-блоки-проверок).
+
+### Обновление
+
+1. Новый **`EDITORIAL_IMAGE_TAG`** в `.env.prod` (или pin **`sha-…`**).
+2. `docker compose -f compose.prod.yaml --env-file .env.prod pull`
+3. `docker compose -f compose.prod.yaml --env-file .env.prod up -d`
+
+Liquibase приложения и движка при старте; `pgdata` и `app-files` сохраняются.
+
+### Резервное копирование
+
+Регулярно сохраняйте данные PostgreSQL и загруженные файлы. Лучше логический дамп — он консистентен на работающем стеке: `docker compose -f compose.prod.yaml --env-file .env.prod exec -T db pg_dumpall -U postgres | gzip > backup-db.sql.gz`. Для volume с файлами: `docker run --rm -v editorial-lab-prod_app-files:/data:ro -v "$PWD":/backup alpine tar czf /backup/app-files.tgz -C /data .`. Проверяйте восстановление вне prod.
+
+### Проверка
+
+```bash
+curl http://127.0.0.1:3000/                              # SPA (web)
+curl http://127.0.0.1:8090/actuator/health              # ядро (только loopback)
+```
+
+Вход через публичный HTTPS с реальными пользователями (не seed, если только вы не включили `EDITORIAL_SEED_ENABLED=true`).

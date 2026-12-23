@@ -26,4 +26,5 @@ webpack.generated.js
 
 # local env
 .env
+.env.prod
 *.log
