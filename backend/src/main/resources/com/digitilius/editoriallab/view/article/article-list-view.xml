@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://ArticleListView.title"
+      focusComponent="articlesDataGrid">
+    <data>
+        <collection id="articlesDc"
+                    class="com.digitilius.editoriallab.entity.Article">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+                <property name="author" fetchPlan="_base"/>
+                <property name="currentAssignee" fetchPlan="_base"/>
+                <property name="currentVersion" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="articlesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select a from editlab_Article a
+                        order by a.createdDate desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="articlesDl">
+            <properties include="office,state,currentAssignee"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="openButton" action="articlesDataGrid.viewAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="articlesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="articlesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="articlesDc">
+            <actions>
+                <action id="viewAction" type="list_read" text="msg://ArticleListView.open">
+                    <properties>
+                        <property name="viewId" value="editlab_Article.detail"/>
+                    </properties>
+                </action>
+            </actions>
+            <columns resizable="true">
+                <column property="office"/>
+                <column property="number"/>
+                <column property="title"/>
+                <column property="state"/>
+                <column property="author"/>
+                <column property="currentAssignee"/>
+                <column property="currentVersion.number"
+                        header="msg://ArticleListView.column.currentVersionNumber"/>
+                <column property="createdDate"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

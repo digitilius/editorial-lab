@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://ArticleDetailView.title"
+      focusComponent="articleForm">
+    <data>
+        <instance id="articleDc"
+                  class="com.digitilius.editoriallab.entity.Article">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+                <property name="author" fetchPlan="_base"/>
+                <property name="currentAssignee" fetchPlan="_base"/>
+                <property name="profile" fetchPlan="_base"/>
+                <property name="rejectedBy" fetchPlan="_base"/>
+                <property name="currentVersion" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="articleDl" readOnly="true"/>
+        </instance>
+        <collection id="versionsDc"
+                    class="com.digitilius.editoriallab.entity.TextVersion">
+            <fetchPlan extends="_base">
+                <property name="committedBy" fetchPlan="_base"/>
+                <property name="promptVersion" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="versionsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select tv from editlab_TextVersion tv
+                        where tv.article = :container_articleDc
+                        order by tv.number desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+        <collection id="checkRunsDc"
+                    class="com.digitilius.editoriallab.entity.CheckRun">
+            <fetchPlan extends="_base">
+                <property name="textVersion" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="checkRunsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select cr from editlab_CheckRun cr
+                        where cr.article = :container_articleDc
+                        order by cr.createdDate desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="articleForm" dataContainer="articleDc">
+            <textField id="numberField" property="number" readOnly="true"/>
+            <textField id="titleField" property="title" readOnly="true"/>
+            <comboBox id="stateField" property="state" readOnly="true"/>
+            <entityPicker id="authorField" property="author" readOnly="true"/>
+            <entityPicker id="currentAssigneeField" property="currentAssignee" readOnly="true"/>
+            <entityPicker id="officeField" property="office" readOnly="true"/>
+            <entityPicker id="profileField" property="profile" readOnly="true"/>
+            <datePicker id="deadlineField" property="deadline" readOnly="true"/>
+            <dateTimePicker id="publishedAtField" property="publishedAt" readOnly="true"/>
+            <textField id="publishedUrlField" property="publishedUrl" readOnly="true"/>
+            <textArea id="rejectReasonField" property="rejectReason" readOnly="true" height="6em"/>
+        </formLayout>
+        <tabSheet id="articleTabs" width="100%">
+            <tab id="versionsTab" label="msg://ArticleDetailView.tab.versions">
+                <vbox width="100%" padding="false" spacing="false">
+                    <hbox id="versionsButtonsPanel" classNames="buttons-panel">
+                        <button id="showPlainTextButton" action="versionsDataGrid.showPlainTextAction"/>
+                    </hbox>
+                    <dataGrid id="versionsDataGrid"
+                              width="100%"
+                              minHeight="16em"
+                              dataContainer="versionsDc">
+                        <actions>
+                            <action id="showPlainTextAction" text="msg://ArticleDetailView.showPlainText"/>
+                        </actions>
+                        <columns resizable="true">
+                            <column property="number"/>
+                            <column property="reason"/>
+                            <column property="authorKind"/>
+                            <column property="committedBy"/>
+                            <column property="createdDate"/>
+                            <column property="promptVersion"/>
+                        </columns>
+                    </dataGrid>
+                </vbox>
+            </tab>
+            <tab id="checkRunsTab" label="msg://ArticleDetailView.tab.checkRuns">
+                <dataGrid id="checkRunsDataGrid"
+                          width="100%"
+                          minHeight="16em"
+                          dataContainer="checkRunsDc">
+                    <columns resizable="true">
+                        <column property="createdDate"/>
+                        <column property="textVersion.number"/>
+                        <column property="checkType"/>
+                        <column property="status"/>
+                        <column property="startedAt"/>
+                        <column property="finishedAt"/>
+                        <column property="error"/>
+                        <column property="wave"/>
+                    </columns>
+                </dataGrid>
+            </tab>
+        </tabSheet>
+        <hbox id="detailActions">
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>
