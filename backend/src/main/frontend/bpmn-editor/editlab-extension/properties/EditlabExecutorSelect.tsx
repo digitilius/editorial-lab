@@ -9,10 +9,11 @@ import { useEffect, useState } from '@bpmn-io/properties-panel/preact/hooks';
 
 import { useService } from 'bpmn-js-properties-panel';
 
+import type { EditlabExecutorOptionsService } from '../assignment/EditlabExecutorOptionsService';
+import { mergeUnknownOption } from '../assignment/executorOptions';
 import {
   buildAssignmentUpdate,
   isKnownExecutor,
-  listExecutorOptions,
   resolveExecutor,
 } from '../assignment/executorMapping';
 
@@ -28,6 +29,10 @@ export function EditlabExecutorSelect(props: {
     on: (event: string, priority: number, fn: () => void) => void;
     off: (event: string, fn: () => void) => void;
   };
+  const translate = useService('translate') as (key: string) => string;
+  const executorOptionsService = useService(
+    'editlabExecutorOptionsService',
+  ) as EditlabExecutorOptionsService;
 
   const [, setRevision] = useState(0);
 
@@ -38,21 +43,19 @@ export function EditlabExecutorSelect(props: {
   }, [eventBus]);
 
   const getOptions = () => {
-    const options = listExecutorOptions();
     const current = resolveExecutor(element.businessObject);
-    if (current !== '' && !isKnownExecutor(current)) {
-      options.push({
-        value: current,
-        label: `Неизвестное значение: ${current}`,
-      });
-    }
-    return options;
+    const unknownPrefix = translate('Unknown executor value');
+    return mergeUnknownOption(
+      executorOptionsService.getOptions(),
+      current,
+      (value) => `${unknownPrefix}: ${value}`,
+    );
   };
 
   return jsx(SelectEntry, {
     id,
     element,
-    label: 'Исполнитель',
+    label: translate('Executor'),
     getOptions,
     getValue: () => resolveExecutor(element.businessObject),
     setValue: (value: string) => {

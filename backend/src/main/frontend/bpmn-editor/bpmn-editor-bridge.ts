@@ -3,7 +3,9 @@
 
 import { FlowableBpmnEditor } from '@digitilius/flowable-bpmn-editor';
 
+import { coerceExecutorOptions, DATA_PROVIDER_KEY } from './editlab-extension/assignment/executorOptions';
 import { createEditlabExtension } from './editlab-extension';
+import { EDITLAB_TRANSLATIONS } from './editlab-extension/locale/editlabTranslations';
 
 const MAX_ZOOM = 4;
 const MIN_ZOOM = 0.2;
@@ -73,6 +75,7 @@ export async function init(
   canvas: HTMLElement,
   properties: HTMLElement,
   xml?: string | null,
+  executorOptionsJson?: string | null,
 ): Promise<void> {
   const state = stateFor(host);
   if (state.unsubscribers) {
@@ -85,11 +88,15 @@ export async function init(
     state.editor.destroy();
     state.editor = undefined;
   }
-  const editlab = createEditlabExtension();
+  const options = coerceExecutorOptions(executorOptionsJson);
+  const editlab = createEditlabExtension({
+    getExecutorOptions: () => options,
+  });
   const editor = new FlowableBpmnEditor({
     container: canvas,
     propertiesPanelContainer: properties,
-    locale: 'ru',
+    locale: { locale: 'ru', translations: EDITLAB_TRANSLATIONS },
+    dataProviders: { [DATA_PROVIDER_KEY]: options },
     additionalModules: editlab.additionalModules,
     moddleExtensions: editlab.moddleExtensions,
   });

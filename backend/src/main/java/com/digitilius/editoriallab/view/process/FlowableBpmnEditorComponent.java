@@ -146,11 +146,12 @@ public class FlowableBpmnEditorComponent extends Div {
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
         getElement().executeJs(
-                "window.EditlabBpmnEditor.init($0, $1, $2, $3)",
+                "window.EditlabBpmnEditor.init($0, $1, $2, $3, $4)",
                 getElement(),
                 canvas.getElement(),
                 properties.getElement(),
-                pendingXml);
+                pendingXml,
+                BpmnExecutorOptions.toJson());
     }
 
     @Override

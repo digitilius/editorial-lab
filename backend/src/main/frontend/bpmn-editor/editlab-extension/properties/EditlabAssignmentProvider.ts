@@ -13,11 +13,14 @@ const EDITLAB_ASSIGNMENT_GROUP_ID = 'editlab-assignment';
 const HIGH_PRIORITY = 1500;
 
 class EditlabAssignmentProvider {
-  static $inject = ['propertiesPanel'];
+  static $inject = ['propertiesPanel', 'translate'];
 
-  constructor(propertiesPanel: {
-    registerProvider: (priority: number, provider: unknown) => void;
-  }) {
+  constructor(
+    propertiesPanel: {
+      registerProvider: (priority: number, provider: unknown) => void;
+    },
+    private readonly translate: (key: string) => string,
+  ) {
     propertiesPanel.registerProvider(HIGH_PRIORITY, this);
   }
 
@@ -29,7 +32,7 @@ class EditlabAssignmentProvider {
 
       const assignmentGroup = {
         id: EDITLAB_ASSIGNMENT_GROUP_ID,
-        label: 'Исполнитель',
+        label: this.translate('Executor'),
         component: Group,
         shouldOpen: true,
         entries: [
