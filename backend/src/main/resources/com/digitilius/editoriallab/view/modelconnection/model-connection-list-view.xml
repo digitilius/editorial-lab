@@ -20,7 +20,6 @@
         </collection>
     </data>
     <facets>
-        <messageBundle id="messageBundle"/>
         <dataLoadCoordinator auto="true"/>
         <urlQueryParameters>
             <genericFilter component="genericFilter"/>
@@ -36,6 +35,7 @@
             <startSlot>
                 <button id="createButton" action="modelConnectionsDataGrid.createAction"/>
                 <button id="editButton" action="modelConnectionsDataGrid.editAction"/>
+                <button id="checkConnectionButton" action="modelConnectionsDataGrid.checkConnectionAction"/>
             </startSlot>
             <endSlot>
                 <simplePagination id="pagination" dataLoader="modelConnectionsDl"/>
@@ -48,6 +48,7 @@
             <actions>
                 <action id="createAction" type="list_create"/>
                 <action id="editAction" type="list_edit"/>
+                <action id="checkConnectionAction" text="msg://checkConnectionAction.text"/>
             </actions>
             <columns resizable="true">
                 <column key="office" header="msg://column.office"/>

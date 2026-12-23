@@ -6,10 +6,13 @@ package com.digitilius.editoriallab.view.modelconnection;
 import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.service.LlmProviderDataResidency;
 import com.digitilius.editoriallab.service.ModelConnectionAdminSaveCommand;
+import com.digitilius.editoriallab.service.ModelConnectionCheckResult;
+import com.digitilius.editoriallab.service.ModelConnectionCheckService;
 import com.digitilius.editoriallab.service.ModelConnectionReadModel;
 import com.digitilius.editoriallab.service.ModelConnectionService;
 import com.digitilius.editoriallab.view.main.MainView;
 import com.vaadin.flow.component.AbstractField;
+import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -17,8 +20,10 @@ import com.vaadin.flow.router.Route;
 import io.jmix.core.DataManager;
 import io.jmix.core.EntityStates;
 import io.jmix.core.FetchPlan;
+import io.jmix.flowui.Notifications;
 import io.jmix.flowui.component.checkbox.JmixCheckbox;
 import io.jmix.flowui.component.textfield.TypedTextField;
+import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.view.EditedEntityContainer;
 import io.jmix.flowui.view.MessageBundle;
 import io.jmix.flowui.view.StandardDetailView;
@@ -40,7 +45,11 @@ import java.util.UUID;
 public class ModelConnectionDetailView extends StandardDetailView<ModelConnection> {
 
     @Autowired
+    private ModelConnectionCheckService modelConnectionCheckService;
+    @Autowired
     private ModelConnectionService modelConnectionService;
+    @Autowired
+    private Notifications notifications;
     @Autowired
     private LlmProviderRegistry providerRegistry;
     @Autowired
@@ -62,6 +71,8 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
     private PasswordField apiKeyField;
     @ViewComponent
     private TextField dataLeavesRussiaField;
+    @ViewComponent
+    private JmixButton checkConnectionButton;
 
     @Subscribe
     public void onInit(final InitEvent event) {
@@ -79,6 +90,7 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
 
     @Subscribe
     public void onBeforeShow(final BeforeShowEvent event) {
+        checkConnectionButton.setVisible(!entityStates.isNew(getEditedEntity()));
         if (!entityStates.isNew(getEditedEntity())) {
             ModelConnectionReadModel read = modelConnectionService.getForAdmin(getEditedEntity().getId());
             providerField.setValue(read.provider());
@@ -90,6 +102,11 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
             apiKeyField.setPlaceholder(read.apiKeyMasked());
             refreshDataResidencyHint(read.provider());
         }
+    }
+
+    @Subscribe("checkConnectionButton")
+    public void onCheckConnectionButtonClick(final ClickEvent<JmixButton> event) {
+        showCheckResult(modelConnectionCheckService.check(getEditedEntity().getId()));
     }
 
     @Subscribe("providerField")
@@ -144,5 +161,25 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
 
     private static String emptyToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private void showCheckResult(ModelConnectionCheckResult result) {
+        if (result.success()) {
+            notifications.create(messageBundle.formatMessage(
+                            "checkConnection.success",
+                            result.modelName() != null ? result.modelName() : "—", result.latencyMs()))
+                    .withType(Notifications.Type.SUCCESS)
+                    .show();
+            if (result.markedInactive()) {
+                notifications.create(messageBundle.getMessage("checkConnection.inactiveWarning"))
+                        .withType(Notifications.Type.WARNING)
+                        .show();
+            }
+        } else {
+            notifications.create(messageBundle.formatMessage(
+                            "checkConnection.failure", result.errorMessage()))
+                    .withType(Notifications.Type.ERROR)
+                    .show();
+        }
     }
 }
