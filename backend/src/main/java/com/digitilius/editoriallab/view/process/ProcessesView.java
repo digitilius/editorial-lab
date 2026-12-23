@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.view.process;
 
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
 import com.digitilius.editoriallab.view.main.MainView;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
@@ -28,6 +29,9 @@ public class ProcessesView extends StandardView {
     @Autowired
     private Messages messages;
 
+    @Autowired
+    private ArticleCycleBpmnValidator articleCycleBpmnValidator;
+
     @ViewComponent
     private VerticalLayout editorBox;
 
@@ -41,7 +45,8 @@ public class ProcessesView extends StandardView {
             throw new UncheckedIOException(e);
         }
 
-        FlowableBpmnEditorComponent editor = new FlowableBpmnEditorComponent(messages);
+        FlowableBpmnEditorComponent editor =
+                new FlowableBpmnEditorComponent(messages, articleCycleBpmnValidator);
         editor.setSizeFull();
         editor.setXml(bpmnXml);
         editorBox.add(editor);
