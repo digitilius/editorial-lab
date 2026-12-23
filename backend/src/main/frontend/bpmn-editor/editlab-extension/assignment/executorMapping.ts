@@ -25,6 +25,7 @@ const KNOWN_EXECUTORS = new Set<string>([
 export type BusinessObjectLike = {
   get?: (key: string) => unknown;
   executor?: string;
+  pool?: string;
 };
 
 function readAttr(businessObject: BusinessObjectLike, key: string): string {
@@ -80,7 +81,7 @@ export function isKnownExecutor(value: string): boolean {
   return KNOWN_EXECUTORS.has(value);
 }
 
-/** Static picker options (7.5); 7.6 may replace via dataProviders. */
+/** Static picker options; keep labels in sync with BpmnExecutorOptions (Java). */
 export function listExecutorOptions(): Array<{ value: string; label: string }> {
   return [
     { value: '', label: '— не задано —' },
