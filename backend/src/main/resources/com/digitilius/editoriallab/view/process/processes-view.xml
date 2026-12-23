@@ -37,6 +37,7 @@
         <action id="saveNewVersionAction" text="msg://saveNewVersionAction.text"/>
         <action id="diffPreviousAction" text="msg://diffPreviousAction.text"/>
         <action id="diffClasspathAction" text="msg://diffClasspathAction.text"/>
+        <action id="deployVersionAction" text="msg://deployVersionAction.text"/>
     </actions>
     <layout padding="false">
         <hbox id="rootBox" width="100%" height="100%" padding="false" spacing="false"
@@ -57,6 +58,7 @@
                     <button id="saveNewVersionButton" action="saveNewVersionAction"/>
                     <button id="diffPreviousButton" action="diffPreviousAction"/>
                     <button id="diffClasspathButton" action="diffClasspathAction"/>
+                    <button id="deployVersionButton" action="deployVersionAction"/>
                 </hbox>
                 <dataGrid id="versionsDataGrid"
                           width="100%"

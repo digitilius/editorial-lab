@@ -20,6 +20,14 @@ public final class ArticleCycleProcess {
     public static final String RESOURCE_NAME = "article-cycle.bpmn";
     public static final String DEPLOYMENT_PREFIX = "article-cycle-";
 
+    /** Engine deployment name for a stored process version SHA-256 digest (hex). */
+    public static String deploymentNameForSha256(String sha256Hex) {
+        if (sha256Hex == null || sha256Hex.length() < 12) {
+            throw new IllegalArgumentException("sha256 hex must be at least 12 characters");
+        }
+        return DEPLOYMENT_PREFIX + sha256Hex.substring(0, 12);
+    }
+
     public static final String TASK_WRITER = "tWriter";
     public static final String TASK_DRAFT = "tDraft";
     public static final String TASK_REVIEW = "tReview";
