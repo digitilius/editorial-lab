@@ -10,6 +10,8 @@ import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.LlmTrace;
 import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.ModelConnection;
+import com.digitilius.editoriallab.entity.ProcessDefinition;
+import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.Prompt;
 import com.digitilius.editoriallab.entity.PromptVersion;
 import com.digitilius.editoriallab.entity.UsageRecord;
@@ -54,6 +56,8 @@ public interface AdminRole {
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = ModelConnection.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = ProcessDefinition.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = ProcessVersion.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Prompt.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = PromptVersion.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = LlmTrace.class, actions = {EntityPolicyAction.READ})
@@ -72,6 +76,10 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = UsageRecord.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = ProcessDefinition.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = ProcessVersion.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Prompt.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = PromptVersion.class, attributes = "*",
