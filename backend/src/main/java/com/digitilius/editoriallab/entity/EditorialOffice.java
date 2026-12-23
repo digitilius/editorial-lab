@@ -9,6 +9,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -34,6 +35,7 @@ public class EditorialOffice extends BasicEntity {
     @Column(name = "STATUS", nullable = false)
     private Integer status = EditorialOfficeStatus.ACTIVE.getId();
 
+    @DecimalMin("0")
     @Column(name = "MONTHLY_LIMIT_RUB", precision = 19, scale = 2)
     private BigDecimal monthlyLimitRub;
 
