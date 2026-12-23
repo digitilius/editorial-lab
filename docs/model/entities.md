@@ -192,6 +192,45 @@ office, fingerprint, checkType, scope (office / article), decision (doNotShow), 
 
 ## 6. Процесс и работа
 
+### Процессы BPMN (админка, Трек 7)
+
+UI и валидация — [`../architecture/admin-ui.md`](../architecture/admin-ui.md) §«Трек 7». OpenAPI для админ-only сущностей не расширяем.
+
+#### Определение процесса (ProcessDefinition) [Track 7]
+Платформенное хранение исполняемого BPMN для админки (не row-level по редакции в MVP). Таблица `EDITLAB_PROCESS_DEFINITION`.
+
+| Атрибут | Тип | Заметка |
+|---|---|---|
+| key | string, unique | `mvpArticleCycle` — совпадает с `ArticleCycleProcess.PROCESS_KEY` |
+| name | string(255) | например «Цикл материала MVP» |
+| deployedVersion | → ProcessVersion, опц. | указатель на версию, развёрнутую на все редакции |
+
+В MVP одна строка на весь продукт; отдельное определение на редакцию — отложено (D1).
+
+#### Версия процесса (ProcessVersion) [Track 7]
+Таблица `EDITLAB_PROCESS_VERSION`; уникальность `(definition_id, version_no)`.
+
+| Атрибут | Тип | Заметка |
+|---|---|---|
+| definition | → ProcessDefinition | |
+| versionNo | int | 1, 2, 3… |
+| bpmnXml | text (`@Lob`) | полный XML definitions; после сохранения не меняется |
+| sha256 | string(64) | hex SHA-256 от `bpmnXml` (аналогично идее `TextVersion.hash` и имени деплоя) |
+| status | ProcessVersionStatus | см. §9 |
+| comment | text, опц. | заметка админа |
+| validatedAt | datetime, опц. | успешная серверная проверка без ошибок |
+| validationResult | text (`@Lob`), опц. | JSON: `{ "errors": [], "warnings": [] }` |
+| deployedAt / deployedBy | datetime / → Пользователь | последний успешный платформенный деплой этой версии |
+
+Имя деплоя во внешнем движке **не храним** в сущности: оно детерминировано — `article-cycle-` + первые 12 hex от `sha256` (как `ProcessDeployer` сегодня). Деплой в админке идёт по всем `EditorialOffice` через существующий `EngineClient`.
+
+**Правила:**
+
+- Новый XML → новая строка `ProcessVersion`; правка = новая версия, не update `bpmnXml`.
+- **Сид (7.4):** при пустой БД импорт classpath `processes/article-cycle.bpmn` как `versionNo = 1`, `status = deployed` (это уже то, что крутит движок), `sha256` согласован с деплоером; идемпотентно.
+- Деплой разрешён только для версии в статусе `validated` или `deployed`; после деплоя — `deployed`, обновляется `ProcessDefinition.deployedVersion`.
+- Отдельного шага «утверждение» нет: прошла валидацию без ошибок → можно деплоить (D1).
+
 ### Действие в списке (WorkAction) [MVP]
 article, membership, actionType (selfCheck / write / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task (`tWriter`, тип `write`).
 
@@ -302,6 +341,7 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 ### String (порядок не важен)
 | Enum | Значения (id) | MVP |
 |---|---|---|
+| ProcessVersionStatus | DRAFT "draft", VALIDATED "validated", DEPLOYED "deployed", RETIRED "retired" | трек 7: `validated` — проверка без ошибок; отдельного approved нет |
 | UserKind | HUMAN "human", AGENT "agent" (читаемые id, как в коде; решено Станиславом, 2026-12-12) | признак `User.kind` |
 | MembershipRole | EDITOR "editor", AUTHOR "author" (читаемые id, как в коде; решено Станиславом, 2026-12-12–13); admin — позже | да: editor, author |
 | ArticleRole | factchecker, lawyer, releaser, speaker | позже (2026-11-03) |
