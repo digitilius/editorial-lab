@@ -20,6 +20,7 @@
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
+  width: 100%;
 }
 
 .editlab-bpmn-editor__canvas {
@@ -46,4 +47,72 @@
 
 .editlab-bpmn-editor__dirty--active {
   color: var(--lumo-error-text-color, #c00);
+}
+
+.editlab-bpmn-editor__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.editlab-bpmn-editor__issues {
+  flex: 0 0 auto;
+  max-height: 12rem;
+  overflow: auto;
+  padding: var(--lumo-space-s, 0.5rem);
+  border-top: 1px solid var(--lumo-contrast-10pct, rgba(0, 0, 0, 0.1));
+  font-size: var(--lumo-font-size-s);
+}
+
+.editlab-bpmn-editor__issues-placeholder {
+  margin: 0;
+  color: var(--lumo-secondary-text-color, #666);
+}
+
+.editlab-bpmn-editor__issues-section {
+  margin-bottom: var(--lumo-space-s, 0.5rem);
+}
+
+.editlab-bpmn-editor__issues-heading {
+  margin: 0 0 var(--lumo-space-xs, 0.25rem);
+  font-size: var(--lumo-font-size-s);
+  font-weight: 600;
+}
+
+.editlab-bpmn-editor__issues-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editlab-bpmn-editor__issues-item {
+  margin: 0;
+  padding: var(--lumo-space-xs, 0.25rem) 0;
+}
+
+.editlab-bpmn-editor__issues-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--lumo-space-xs, 0.25rem);
+  border: none;
+  border-radius: var(--lumo-border-radius-s, 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.editlab-bpmn-editor__issues-button:hover {
+  background: var(--lumo-contrast-5pct, rgba(0, 0, 0, 0.05));
+}
+
+.editlab-bpmn-editor__issues-item--error .editlab-bpmn-editor__issues-button,
+.editlab-bpmn-editor__issues-item--error .editlab-bpmn-editor__issues-text {
+  color: var(--lumo-error-text-color, #c00);
+}
+
+.editlab-bpmn-editor__issues-item--warning .editlab-bpmn-editor__issues-button,
+.editlab-bpmn-editor__issues-item--warning .editlab-bpmn-editor__issues-text {
+  color: var(--lumo-warning-text-color, #a65b00);
 }

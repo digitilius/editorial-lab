@@ -4,12 +4,16 @@
 package com.digitilius.editoriallab.view.process;
 
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
+import com.digitilius.editoriallab.process.validation.BpmnValidationCodes;
+import com.digitilius.editoriallab.process.validation.BpmnValidationResult;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import io.jmix.core.Messages;
 import io.jmix.flowui.kit.component.button.JmixButton;
 
@@ -27,6 +31,8 @@ public class FlowableBpmnEditorComponent extends Div {
 
     private final Div canvas;
     private final Div properties;
+    private final Div issuesPanel;
+    private final ArticleCycleBpmnValidator bpmnValidator;
     private final JmixButton undoButton;
     private final JmixButton redoButton;
     private final Span dirtySpan;
@@ -34,7 +40,8 @@ public class FlowableBpmnEditorComponent extends Div {
     private final String dirtyMessage;
     private String pendingXml;
 
-    public FlowableBpmnEditorComponent(Messages messages) {
+    public FlowableBpmnEditorComponent(Messages messages, ArticleCycleBpmnValidator bpmnValidator) {
+        this.bpmnValidator = bpmnValidator;
         addClassName("editlab-bpmn-editor");
         setSizeFull();
 
@@ -64,6 +71,10 @@ public class FlowableBpmnEditorComponent extends Div {
         JmixButton fitButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.fitToView"));
         fitButton.addClickListener(event -> runBridgeCommand("fitToView"));
 
+        JmixButton validateButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.validate"));
+        validateButton.addClickListener(
+                event -> getElement().executeJs("window.EditlabBpmnEditor.validate($0)", getElement()));
+
         JmixButton exportXmlButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.exportXml"));
         exportXmlButton.addClickListener(event -> getElement().executeJs(
                 "window.EditlabBpmnEditor.downloadXml($0, $1)",
@@ -85,14 +96,11 @@ public class FlowableBpmnEditorComponent extends Div {
                 zoomInButton,
                 zoomOutButton,
                 fitButton,
+                validateButton,
                 exportXmlButton,
                 exportSvgButton);
         toolbar.add(dirtySpan);
         toolbar.expand(dirtySpan);
-
-        Div editorHost = new Div();
-        editorHost.addClassName("editlab-bpmn-editor-host");
-        editorHost.setWidthFull();
 
         canvas = new Div();
         canvas.addClassName("editlab-bpmn-editor__canvas");
@@ -101,8 +109,23 @@ public class FlowableBpmnEditorComponent extends Div {
         properties = new Div();
         properties.addClassName("editlab-bpmn-editor__properties");
 
+        Div editorHost = new Div();
+        editorHost.addClassName("editlab-bpmn-editor-host");
+        editorHost.setWidthFull();
         editorHost.add(canvas, properties);
-        add(toolbar, editorHost);
+
+        issuesPanel = new Div();
+        issuesPanel.addClassName("editlab-bpmn-editor__issues");
+
+        VerticalLayout body = new VerticalLayout(editorHost, issuesPanel);
+        body.addClassName("editlab-bpmn-editor__body");
+        body.setPadding(false);
+        body.setSpacing(false);
+        body.setSizeFull();
+        body.setFlexGrow(1, editorHost);
+        editorHost.setSizeFull();
+
+        add(toolbar, body);
     }
 
     private static JmixButton toolbarButton(String label) {
@@ -135,6 +158,16 @@ public class FlowableBpmnEditorComponent extends Div {
     }
 
     @ClientCallable
+    public String validateBpmn(String xml) {
+        if (xml == null || xml.isBlank()) {
+            return BpmnValidationResult.singleError(
+                            BpmnValidationCodes.V1, "Некорректный XML: пустое содержимое")
+                    .toJson();
+        }
+        return bpmnValidator.validate(xml).toJson();
+    }
+
+    @ClientCallable
     public void onEditorStateChanged(boolean canUndo, boolean canRedo, boolean dirty) {
         undoButton.setEnabled(canUndo);
         redoButton.setEnabled(canRedo);
@@ -146,12 +179,13 @@ public class FlowableBpmnEditorComponent extends Div {
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
         getElement().executeJs(
-                "window.EditlabBpmnEditor.init($0, $1, $2, $3, $4)",
+                "window.EditlabBpmnEditor.init($0, $1, $2, $3, $4, $5)",
                 getElement(),
                 canvas.getElement(),
                 properties.getElement(),
                 pendingXml,
-                BpmnExecutorOptions.toJson());
+                BpmnExecutorOptions.toJson(),
+                issuesPanel.getElement());
     }
 
     @Override
