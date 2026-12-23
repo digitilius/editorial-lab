@@ -39,6 +39,7 @@ class AdminScreensAccessTest {
             "editlab_PromptVersion.detail",
             "editlab_LlmTrace.list",
             "editlab_LlmTrace.detail",
+            "editlab_UsageRecord.list",
             "editlab_Processes",
             "editlab_ModelConnection.list",
             "editlab_ModelConnection.detail"
