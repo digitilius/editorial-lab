@@ -7,11 +7,13 @@ import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.digitilius.editoriallab.view.main.MainView;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
+import io.jmix.core.Messages;
 import io.jmix.flowui.view.StandardView;
 import io.jmix.flowui.view.Subscribe;
 import io.jmix.flowui.view.ViewComponent;
 import io.jmix.flowui.view.ViewController;
 import io.jmix.flowui.view.ViewDescriptor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
@@ -22,6 +24,9 @@ import java.nio.charset.StandardCharsets;
 @ViewController(id = "editlab_Processes")
 @ViewDescriptor(path = "processes-view.xml")
 public class ProcessesView extends StandardView {
+
+    @Autowired
+    private Messages messages;
 
     @ViewComponent
     private VerticalLayout editorBox;
@@ -36,7 +41,7 @@ public class ProcessesView extends StandardView {
             throw new UncheckedIOException(e);
         }
 
-        FlowableBpmnEditorComponent editor = new FlowableBpmnEditorComponent();
+        FlowableBpmnEditorComponent editor = new FlowableBpmnEditorComponent(messages);
         editor.setSizeFull();
         editor.setXml(bpmnXml);
         editorBox.add(editor);

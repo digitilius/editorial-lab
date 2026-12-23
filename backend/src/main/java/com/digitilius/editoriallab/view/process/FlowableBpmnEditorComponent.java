@@ -3,9 +3,15 @@
 
 package com.digitilius.editoriallab.view.process;
 
+import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import io.jmix.core.Messages;
+import io.jmix.flowui.kit.component.button.JmixButton;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -15,13 +21,78 @@ import java.util.concurrent.CompletableFuture;
  */
 public class FlowableBpmnEditorComponent extends Div {
 
+    private static final String MSG_GROUP = "com.digitilius.editoriallab.view.process";
+
+    private static final String SVG_DOWNLOAD_NAME = "article-cycle.svg";
+
     private final Div canvas;
     private final Div properties;
+    private final JmixButton undoButton;
+    private final JmixButton redoButton;
+    private final Span dirtySpan;
+    private final String cleanMessage;
+    private final String dirtyMessage;
     private String pendingXml;
 
-    public FlowableBpmnEditorComponent() {
-        addClassName("editlab-bpmn-editor-host");
+    public FlowableBpmnEditorComponent(Messages messages) {
+        addClassName("editlab-bpmn-editor");
         setSizeFull();
+
+        cleanMessage = messages.getMessage(MSG_GROUP, "bpmnEditor.clean");
+        dirtyMessage = messages.getMessage(MSG_GROUP, "bpmnEditor.dirty");
+
+        HorizontalLayout toolbar = new HorizontalLayout();
+        toolbar.addClassName("editlab-bpmn-editor__toolbar");
+        toolbar.setWidthFull();
+        toolbar.setPadding(false);
+        toolbar.setSpacing(true);
+
+        undoButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.undo"));
+        undoButton.setEnabled(false);
+        undoButton.addClickListener(event -> runBridgeCommand("undo"));
+
+        redoButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.redo"));
+        redoButton.setEnabled(false);
+        redoButton.addClickListener(event -> runBridgeCommand("redo"));
+
+        JmixButton zoomInButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.zoomIn"));
+        zoomInButton.addClickListener(event -> runBridgeCommand("zoomIn"));
+
+        JmixButton zoomOutButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.zoomOut"));
+        zoomOutButton.addClickListener(event -> runBridgeCommand("zoomOut"));
+
+        JmixButton fitButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.fitToView"));
+        fitButton.addClickListener(event -> runBridgeCommand("fitToView"));
+
+        JmixButton exportXmlButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.exportXml"));
+        exportXmlButton.addClickListener(event -> getElement().executeJs(
+                "window.EditlabBpmnEditor.downloadXml($0, $1)",
+                getElement(),
+                ArticleCycleProcess.RESOURCE_NAME));
+
+        JmixButton exportSvgButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.exportSvg"));
+        exportSvgButton.addClickListener(event -> getElement().executeJs(
+                "window.EditlabBpmnEditor.downloadSvg($0, $1)",
+                getElement(),
+                SVG_DOWNLOAD_NAME));
+
+        dirtySpan = new Span(cleanMessage);
+        dirtySpan.addClassName("editlab-bpmn-editor__dirty");
+
+        toolbar.add(
+                undoButton,
+                redoButton,
+                zoomInButton,
+                zoomOutButton,
+                fitButton,
+                exportXmlButton,
+                exportSvgButton);
+        toolbar.add(dirtySpan);
+        toolbar.expand(dirtySpan);
+
+        Div editorHost = new Div();
+        editorHost.addClassName("editlab-bpmn-editor-host");
+        editorHost.setWidthFull();
 
         canvas = new Div();
         canvas.addClassName("editlab-bpmn-editor__canvas");
@@ -30,7 +101,18 @@ public class FlowableBpmnEditorComponent extends Div {
         properties = new Div();
         properties.addClassName("editlab-bpmn-editor__properties");
 
-        add(canvas, properties);
+        editorHost.add(canvas, properties);
+        add(toolbar, editorHost);
+    }
+
+    private static JmixButton toolbarButton(String label) {
+        JmixButton button = new JmixButton();
+        button.setText(label);
+        return button;
+    }
+
+    private void runBridgeCommand(String command) {
+        getElement().executeJs("window.EditlabBpmnEditor." + command + "($0)", getElement());
     }
 
     /**
@@ -50,6 +132,14 @@ public class FlowableBpmnEditorComponent extends Div {
         return getElement()
                 .executeJs("return window.EditlabBpmnEditor.exportXml($0)", getElement())
                 .toCompletableFuture(String.class);
+    }
+
+    @ClientCallable
+    public void onEditorStateChanged(boolean canUndo, boolean canRedo, boolean dirty) {
+        undoButton.setEnabled(canUndo);
+        redoButton.setEnabled(canRedo);
+        dirtySpan.setText(dirty ? dirtyMessage : cleanMessage);
+        dirtySpan.getElement().getClassList().set("editlab-bpmn-editor__dirty--active", dirty);
     }
 
     @Override

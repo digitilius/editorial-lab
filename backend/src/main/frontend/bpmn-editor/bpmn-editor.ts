@@ -5,9 +5,16 @@ import { FlowableBpmnEditor } from '@digitilius/flowable-bpmn-editor';
 import '@digitilius/flowable-bpmn-editor/styles.css';
 import {
   destroy,
+  downloadSvg,
+  downloadXml,
   exportXml,
+  fitToView,
   init,
+  redo,
   setXml,
+  undo,
+  zoomIn,
+  zoomOut,
   type EditlabBpmnEditorGlobal,
 } from './bpmn-editor-bridge';
 
@@ -18,6 +25,13 @@ const globalBridge: EditlabBpmnEditorGlobal = {
   init,
   setXml,
   exportXml,
+  undo,
+  redo,
+  zoomIn,
+  zoomOut,
+  fitToView,
+  downloadXml,
+  downloadSvg,
   destroy,
 };
 
