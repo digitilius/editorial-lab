@@ -3,7 +3,6 @@
       title="msg://UserMembershipInviteDetailView.title"
       focusComponent="form">
     <facets>
-        <messageBundle id="messageBundle"/>
     </facets>
     <data>
         <instance id="inviteDc"

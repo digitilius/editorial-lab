@@ -35,6 +35,7 @@ import io.jmix.flowui.view.Install;
 import io.jmix.flowui.view.MessageBundle;
 import io.jmix.flowui.view.StandardView;
 import io.jmix.flowui.view.Subscribe;
+import io.jmix.flowui.view.Target;
 import io.jmix.flowui.view.Supply;
 import io.jmix.flowui.view.ViewComponent;
 import io.jmix.flowui.view.ViewController;
@@ -124,7 +125,7 @@ public class ProcessesView extends StandardView {
         versionsDataGrid.addSelectionListener(selectionEvent -> refreshVersionActions());
     }
 
-    @Subscribe("definitionsDl")
+    @Subscribe(id = "definitionsDl", target = Target.DATA_LOADER)
     public void onDefinitionsDlPostLoad(final CollectionLoader.PostLoadEvent<ProcessDefinition> event) {
         if (selectedDefinitionId != null) {
             return;
@@ -132,7 +133,7 @@ public class ProcessesView extends StandardView {
         definitionsDc.getItems().stream().findFirst().ifPresent(this::activateDefinition);
     }
 
-    @Subscribe("versionsDl")
+    @Subscribe(id = "versionsDl", target = Target.DATA_LOADER)
     public void onVersionsDlPostLoad(final CollectionLoader.PostLoadEvent<ProcessVersion> event) {
         if (pendingSelectVersionId != null) {
             UUID targetId = pendingSelectVersionId;

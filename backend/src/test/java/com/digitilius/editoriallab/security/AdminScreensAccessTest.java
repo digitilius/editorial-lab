@@ -34,6 +34,8 @@ class AdminScreensAccessTest {
             "editlab_Membership.list",
             "editlab_Membership.detail",
             "editlab_UserMembershipInvite.detail",
+            "editlab_User.list",
+            "editlab_User.detail",
             "editlab_Prompt.list",
             "editlab_Prompt.detail",
             "editlab_PromptVersion.detail",

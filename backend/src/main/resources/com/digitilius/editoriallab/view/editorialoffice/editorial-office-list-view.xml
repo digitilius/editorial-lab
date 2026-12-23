@@ -14,7 +14,6 @@
         </collection>
     </data>
     <facets>
-        <messageBundle id="messageBundle"/>
         <dataLoadCoordinator auto="true"/>
         <urlQueryParameters>
             <genericFilter component="genericFilter"/>
