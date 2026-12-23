@@ -39,6 +39,7 @@ public class FlowableBpmnEditorComponent extends Div {
     private final String cleanMessage;
     private final String dirtyMessage;
     private String pendingXml;
+    private boolean dirty;
 
     public FlowableBpmnEditorComponent(Messages messages, ArticleCycleBpmnValidator bpmnValidator) {
         this.bpmnValidator = bpmnValidator;
@@ -143,9 +144,20 @@ public class FlowableBpmnEditorComponent extends Div {
      */
     public void setXml(String xml) {
         this.pendingXml = xml;
+        dirty = false;
+        dirtySpan.setText(cleanMessage);
+        dirtySpan.getElement().getClassList().remove("editlab-bpmn-editor__dirty--active");
         if (xml != null) {
             getElement().executeJs("window.EditlabBpmnEditor.setXml($0, $1)", getElement(), xml);
         }
+    }
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public void runValidation() {
+        getElement().executeJs("window.EditlabBpmnEditor.validate($0)", getElement());
     }
 
     /**
@@ -169,6 +181,7 @@ public class FlowableBpmnEditorComponent extends Div {
 
     @ClientCallable
     public void onEditorStateChanged(boolean canUndo, boolean canRedo, boolean dirty) {
+        this.dirty = dirty;
         undoButton.setEnabled(canUndo);
         redoButton.setEnabled(canRedo);
         dirtySpan.setText(dirty ? dirtyMessage : cleanMessage);

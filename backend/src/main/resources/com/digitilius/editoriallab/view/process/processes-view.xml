@@ -1,6 +1,78 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <view xmlns="http://jmix.io/schema/flowui/view" title="msg://ProcessesView.title">
+    <data>
+        <collection id="definitionsDc"
+                    class="com.digitilius.editoriallab.entity.ProcessDefinition">
+            <fetchPlan extends="_base">
+                <property name="deployedVersion" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="definitionsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select d from editlab_ProcessDefinition d
+                        order by d.key
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+        <collection id="versionsDc"
+                    class="com.digitilius.editoriallab.entity.ProcessVersion">
+            <fetchPlan extends="_base"/>
+            <loader id="versionsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select pv from editlab_ProcessVersion pv
+                        where pv.definition.id = :definitionId
+                        order by pv.versionNo desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <messageBundle id="messageBundle"/>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveNewVersionAction" text="msg://saveNewVersionAction.text"/>
+        <action id="diffPreviousAction" text="msg://diffPreviousAction.text"/>
+        <action id="diffClasspathAction" text="msg://diffClasspathAction.text"/>
+    </actions>
     <layout padding="false">
-        <vbox id="editorBox" width="100%" height="100%" padding="false"/>
+        <hbox id="rootBox" width="100%" height="100%" padding="false" spacing="false"
+              classNames="editlab-processes-view">
+            <vbox id="sidebarBox" width="30em" minHeight="100%" padding="true" spacing="true"
+                  classNames="editlab-processes-view__sidebar">
+                <dataGrid id="definitionsDataGrid"
+                          width="100%"
+                          minHeight="8em"
+                          dataContainer="definitionsDc">
+                    <columns>
+                        <column property="key"/>
+                        <column property="name"/>
+                        <column key="deployedVersionNo" header="msg://deployedVersionNo.header"/>
+                    </columns>
+                </dataGrid>
+                <hbox id="buttonsPanel" classNames="buttons-panel" spacing="true">
+                    <button id="saveNewVersionButton" action="saveNewVersionAction"/>
+                    <button id="diffPreviousButton" action="diffPreviousAction"/>
+                    <button id="diffClasspathButton" action="diffClasspathAction"/>
+                </hbox>
+                <dataGrid id="versionsDataGrid"
+                          width="100%"
+                          minHeight="12em"
+                          dataContainer="versionsDc">
+                    <columns>
+                        <column property="versionNo" header="msg://versionNo.header"/>
+                        <column property="status" header="msg://status.header"/>
+                        <column property="createdBy" header="msg://createdBy.header"/>
+                        <column property="createdDate" header="msg://createdDate.header"/>
+                        <column key="deployedMarker" header="msg://deployedMarker.header"/>
+                    </columns>
+                </dataGrid>
+            </vbox>
+            <vbox id="editorBox" width="100%" height="100%" padding="false"
+                  classNames="editlab-processes-view__editor"/>
+        </hbox>
     </layout>
 </view>
