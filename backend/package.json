@@ -3,6 +3,11 @@
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
+    "@digitilius/flowable-bpmn-editor": "file:vendor/digitilius-flowable-bpmn-editor-0.1.0.tgz",
+    "@jylups/bpmn-js-properties-panel-flowable": "0.1.0",
+    "@jylups/flowable-bpmn-js": "0.1.3",
+    "@jylups/flowable-bpmn-js-behaviors": "0.1.0",
+    "@jylups/flowable-bpmn-moddle": "0.1.1",
     "@vaadin/aura": "25.3.5",
     "@vaadin/common-frontend": "0.0.25",
     "@vaadin/react-components": "25.3.5",
@@ -81,9 +86,13 @@
       "vite": "8.3.5",
       "vite-plugin-checker": "0.14.5"
     },
-    "hash": "5ccbd2eb5599d40a8e76e7755020c4a79e25b0cffc5140ffa1fd974d1795eabf"
+    "hash": "d776fd54e4427f5cb73867811a9b19525ad392d788a8d280e3dbfb88999688d9"
   },
   "overrides": {
+    "@jylups/bpmn-js-properties-panel-flowable": "$@jylups/bpmn-js-properties-panel-flowable",
+    "@jylups/flowable-bpmn-js": "$@jylups/flowable-bpmn-js",
+    "@jylups/flowable-bpmn-js-behaviors": "$@jylups/flowable-bpmn-js-behaviors",
+    "@jylups/flowable-bpmn-moddle": "$@jylups/flowable-bpmn-moddle",
     "@vaadin/a11y-base": "25.3.5",
     "@vaadin/accordion": "25.3.5",
     "@vaadin/app-layout": "25.3.5",
