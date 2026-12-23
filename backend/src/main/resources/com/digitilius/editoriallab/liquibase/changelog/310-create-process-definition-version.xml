@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/310-create-process-definition-version.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_PROCESS_DEFINITION">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PROCESS_KEY" type="varchar(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="NAME" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_PROCESS_DEFINITION_KEY"
+                     tableName="EDITLAB_PROCESS_DEFINITION" unique="true">
+            <column name="PROCESS_KEY"/>
+        </createIndex>
+
+        <createTable tableName="EDITLAB_PROCESS_VERSION">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DEFINITION_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="VERSION_NO" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="BPMN_XML" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="SHA256" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STATUS" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="COMMENT_" type="clob"/>
+            <column name="VALIDATED_AT" type="timestamp with time zone"/>
+            <column name="VALIDATION_RESULT" type="clob"/>
+            <column name="DEPLOYED_AT" type="timestamp with time zone"/>
+            <column name="DEPLOYED_BY_ID" type="${uuid.type}"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROCESS_VERSION" baseColumnNames="DEFINITION_ID"
+                                 referencedTableName="EDITLAB_PROCESS_DEFINITION" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROCESS_VERSION_DEFINITION"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROCESS_VERSION" baseColumnNames="DEPLOYED_BY_ID"
+                                 referencedTableName="EDITLAB_USER" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROCESS_VERSION_DEPLOYED_BY"/>
+
+        <createIndex indexName="IDX_EDITLAB_PROCESS_VERSION_DEFINITION" tableName="EDITLAB_PROCESS_VERSION">
+            <column name="DEFINITION_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_UNQ_EDITLAB_PROCESS_VERSION_DEFINITION_NUMBER"
+                     tableName="EDITLAB_PROCESS_VERSION" unique="true">
+            <column name="DEFINITION_ID"/>
+            <column name="VERSION_NO"/>
+        </createIndex>
+
+        <addColumn tableName="EDITLAB_PROCESS_DEFINITION">
+            <column name="DEPLOYED_VERSION_ID" type="${uuid.type}"/>
+        </addColumn>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_PROCESS_DEFINITION" baseColumnNames="DEPLOYED_VERSION_ID"
+                                 referencedTableName="EDITLAB_PROCESS_VERSION" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_PROCESS_DEFINITION_DEPLOYED_VERSION"/>
+
+        <createIndex indexName="IDX_EDITLAB_PROCESS_DEFINITION_DEPLOYED_VERSION"
+                     tableName="EDITLAB_PROCESS_DEFINITION">
+            <column name="DEPLOYED_VERSION_ID"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
