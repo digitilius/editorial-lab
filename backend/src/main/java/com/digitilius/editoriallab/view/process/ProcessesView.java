@@ -7,6 +7,9 @@ import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
 import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
+import com.digitilius.editoriallab.service.ProcessVersionDeployException;
+import com.digitilius.editoriallab.service.ProcessVersionDeployResult;
+import com.digitilius.editoriallab.service.ProcessVersionDeployService;
 import com.digitilius.editoriallab.service.ProcessVersionException;
 import com.digitilius.editoriallab.service.ProcessVersionService;
 import com.digitilius.editoriallab.view.main.MainView;
@@ -60,6 +63,9 @@ public class ProcessesView extends StandardView {
     private ProcessVersionService processVersionService;
 
     @Autowired
+    private ProcessVersionDeployService processVersionDeployService;
+
+    @Autowired
     private Dialogs dialogs;
 
     @Autowired
@@ -70,6 +76,18 @@ public class ProcessesView extends StandardView {
 
     @ViewComponent
     private VerticalLayout editorBox;
+
+    @ViewComponent
+    private io.jmix.flowui.kit.action.Action saveNewVersionAction;
+
+    @ViewComponent
+    private io.jmix.flowui.kit.action.Action diffPreviousAction;
+
+    @ViewComponent
+    private io.jmix.flowui.kit.action.Action diffClasspathAction;
+
+    @ViewComponent
+    private io.jmix.flowui.kit.action.Action deployVersionAction;
 
     @ViewComponent
     private DataGrid<ProcessDefinition> definitionsDataGrid;
@@ -86,6 +104,9 @@ public class ProcessesView extends StandardView {
     @ViewComponent
     private CollectionLoader<ProcessVersion> versionsDl;
 
+    @ViewComponent
+    private CollectionLoader<ProcessDefinition> definitionsDl;
+
     private FlowableBpmnEditorComponent editor;
     private UUID loadedVersionId;
     private UUID selectedDefinitionId;
@@ -100,6 +121,7 @@ public class ProcessesView extends StandardView {
         editor = new FlowableBpmnEditorComponent(messages, articleCycleBpmnValidator);
         editor.setSizeFull();
         editorBox.add(editor);
+        versionsDataGrid.addSelectionListener(selectionEvent -> refreshVersionActions());
     }
 
     @Subscribe("definitionsDl")
@@ -214,6 +236,25 @@ public class ProcessesView extends StandardView {
         showDiffDialog(messageBundle.getMessage("diffDialog.title.previous"), diffText);
     }
 
+    @Subscribe("deployVersionAction")
+    public void onDeployVersionAction(final ActionPerformedEvent event) {
+        ProcessVersion selected = versionsDataGrid.getSingleSelectedItem();
+        if (selected == null) {
+            return;
+        }
+        int versionNo = selected.getVersionNo();
+        dialogs.createOptionDialog()
+                .withHeader(messageBundle.getMessage("deployConfirm.header"))
+                .withText(messageBundle.formatMessage("deployConfirm.body", versionNo))
+                .withActions(
+                        new DialogAction(DialogAction.Type.OK)
+                                .withText(messageBundle.getMessage("deployVersionAction.text"))
+                                .withHandler(ignored -> runDeploy(selected.getId(), versionNo)),
+                        new DialogAction(DialogAction.Type.CANCEL)
+                                .withText(messageBundle.getMessage("unsavedChangesConfirm.cancel")))
+                .open();
+    }
+
     @Subscribe("diffClasspathAction")
     public void onDiffClasspathAction(final ActionPerformedEvent event) {
         ProcessVersion selected = versionsDataGrid.getSingleSelectedItem();
@@ -241,6 +282,16 @@ public class ProcessesView extends StandardView {
         return definitionsDataGrid.getSingleSelectedItem() != null;
     }
 
+    @Install(to = "deployVersionAction", subject = "enabledRule")
+    private boolean deployVersionEnabled() {
+        ProcessVersion selected = versionsDataGrid.getSingleSelectedItem();
+        if (selected == null) {
+            return false;
+        }
+        ProcessVersionStatus status = selected.getStatus();
+        return status == ProcessVersionStatus.VALIDATED || status == ProcessVersionStatus.DEPLOYED;
+    }
+
     @Supply(to = "definitionsDataGrid.deployedVersionNo", subject = "renderer")
     private Renderer<ProcessDefinition> deployedVersionNoRenderer() {
         return new ComponentRenderer<>(definition -> {
@@ -264,6 +315,13 @@ public class ProcessesView extends StandardView {
             }
             return new Span("");
         });
+    }
+
+    private void refreshVersionActions() {
+        saveNewVersionAction.refreshState();
+        diffPreviousAction.refreshState();
+        diffClasspathAction.refreshState();
+        deployVersionAction.refreshState();
     }
 
     private void activateDefinition(ProcessDefinition definition) {
@@ -341,6 +399,87 @@ public class ProcessesView extends StandardView {
             case CONCURRENT_VERSION -> messageBundle.getMessage("saveFailed.concurrentVersion");
             case DEFINITION_NOT_FOUND -> messageBundle.getMessage("saveFailed.definitionNotFound");
             case VERSION_NOT_FOUND -> messageBundle.getMessage("saveFailed.versionNotFound");
+        };
+    }
+
+    private void runDeploy(UUID versionId, int versionNo) {
+        try {
+            ProcessVersionDeployResult result = processVersionDeployService.deployVersion(versionId);
+            showDeployResultDialog(result, versionNo);
+            if (result.dbUpdated()) {
+                notifications.create(messageBundle.formatMessage("deploySuccess", versionNo)).show();
+                pendingSelectVersionId = versionId;
+                definitionsDl.load();
+                // Reloading definitions clears the grid selection; restore it without reopening a version.
+                suppressDefinitionSelection = true;
+                findDefinitionInGrid(selectedDefinitionId).ifPresent(definitionsDataGrid::select);
+                suppressDefinitionSelection = false;
+                versionsDl.load();
+            }
+        } catch (ProcessVersionDeployException exception) {
+            notifications.create(resolveDeployErrorMessage(exception))
+                    .withType(Notifications.Type.ERROR)
+                    .show();
+        }
+    }
+
+    private String resolveDeployErrorMessage(ProcessVersionDeployException exception) {
+        return switch (exception.getCode()) {
+            case ENGINE_DISABLED -> messageBundle.getMessage("deployFailed.engineDisabled");
+            case ILLEGAL_STATUS -> messageBundle.getMessage("deployFailed.illegalStatus");
+            case VALIDATION_ERRORS -> messageBundle.getMessage("deployFailed.validationErrors");
+            case VERSION_NOT_FOUND -> messageBundle.getMessage("deployFailed.versionNotFound");
+        };
+    }
+
+    private void showDeployResultDialog(ProcessVersionDeployResult result, int versionNo) {
+        StringBuilder body = new StringBuilder();
+        if (result.noActiveOffices()) {
+            body.append(messageBundle.getMessage("deployResult.noActiveOffices"));
+        } else {
+            for (ProcessVersionDeployResult.OfficeDeployOutcome office : result.offices()) {
+                if (!body.isEmpty()) {
+                    body.append('\n');
+                }
+                body.append(formatOfficeOutcomeLine(office));
+            }
+        }
+        if (!body.isEmpty()) {
+            body.append("\n\n");
+        }
+        if (result.dbUpdated()) {
+            body.append(messageBundle.formatMessage("deployResult.summarySuccess", versionNo));
+        } else if (result.offices().stream()
+                .anyMatch(o -> o.outcome() == ProcessVersionDeployResult.OfficeDeployStatus.FAILED)) {
+            body.append(messageBundle.formatMessage("deployResult.summaryPartial", versionNo));
+        } else {
+            body.append(messageBundle.formatMessage("deployResult.summaryFailed", versionNo));
+        }
+
+        TextArea resultArea = new TextArea();
+        resultArea.setReadOnly(true);
+        resultArea.setWidthFull();
+        resultArea.setHeight("20em");
+        resultArea.setValue(body.toString());
+        resultArea.addClassName("editlab-processes-view__deploy-result");
+
+        Div content = new Div(resultArea);
+        content.setWidthFull();
+
+        dialogs.createMessageDialog()
+                .withHeader(messageBundle.getMessage("deployResult.title"))
+                .withContent(content)
+                .withWidth("48em")
+                .open();
+    }
+
+    private String formatOfficeOutcomeLine(ProcessVersionDeployResult.OfficeDeployOutcome office) {
+        String name = office.officeName() != null ? office.officeName() : office.officeId().toString();
+        return switch (office.outcome()) {
+            case DEPLOYED -> messageBundle.formatMessage("deployResult.officeLine.deployed", name);
+            case ALREADY_PRESENT -> messageBundle.formatMessage("deployResult.officeLine.alreadyPresent", name);
+            case FAILED -> messageBundle.formatMessage(
+                    "deployResult.officeLine.failed", name, office.message() != null ? office.message() : "");
         };
     }
 
