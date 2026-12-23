@@ -110,7 +110,8 @@ public interface AdminRole {
             "editlab_UsageRecord.list",
             "editlab_Processes",
             "editlab_ModelConnection.list",
-            "editlab_ModelConnection.detail"
+            "editlab_ModelConnection.detail",
+            "editlab_CheckRun.list"
     })
     @MenuPolicy(menuIds = {
             "application",
@@ -121,7 +122,8 @@ public interface AdminRole {
             "editlab_LlmTrace.list",
             "editlab_UsageRecord.list",
             "editlab_Processes",
-            "editlab_ModelConnection.list"
+            "editlab_ModelConnection.list",
+            "editlab_CheckRun.list"
     })
     void admin();
 }

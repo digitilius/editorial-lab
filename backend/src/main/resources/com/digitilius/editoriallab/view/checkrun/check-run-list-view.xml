@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://CheckRunListView.title"
+      focusComponent="runsDataGrid">
+    <data>
+        <collection id="runsDc"
+                    class="com.digitilius.editoriallab.entity.CheckRun">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+                <property name="article" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="runsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select r from editlab_CheckRun r
+                        order by r.createdDate desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+        <keyValueCollection id="queueJobsDc">
+            <properties>
+                <property name="taskName" datatype="string"/>
+                <property name="taskInstance" datatype="string"/>
+                <property name="executionTime" datatype="offsetDateTime"/>
+                <property name="picked" datatype="boolean"/>
+                <property name="pickedBy" datatype="string"/>
+                <property name="consecutiveFailures" datatype="int"/>
+                <property name="lastFailure" datatype="offsetDateTime"/>
+                <property name="lastHeartbeat" datatype="offsetDateTime"/>
+            </properties>
+        </keyValueCollection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="runsPagination"/>
+        </urlQueryParameters>
+    </facets>
+    <actions>
+        <action id="refreshRunsAction" text="msg://CheckRunListView.refresh"/>
+        <action id="refreshQueueAction" text="msg://CheckRunListView.refresh"/>
+    </actions>
+    <layout>
+        <genericFilter id="genericFilter"
+                       dataLoader="runsDl">
+            <properties include="office,status,checkType,startedAt,wave"/>
+        </genericFilter>
+        <tabSheet id="tabs" width="100%">
+            <tab id="runsTab" label="msg://CheckRunListView.tab.runs">
+                <vbox width="100%" padding="false" spacing="false">
+                    <hbox id="runsButtonsPanel" wrap="true" width="100%">
+                        <startSlot>
+                            <button id="retryRunButton" action="runsDataGrid.retryRunAction"/>
+                            <button id="refreshRunsButton" action="refreshRunsAction"/>
+                        </startSlot>
+                        <endSlot>
+                            <simplePagination id="runsPagination" dataLoader="runsDl"/>
+                        </endSlot>
+                    </hbox>
+                    <dataGrid id="runsDataGrid"
+                              width="100%"
+                              minHeight="20em"
+                              dataContainer="runsDc">
+                        <actions>
+                            <action id="retryRunAction" text="msg://retryRunAction.text"/>
+                        </actions>
+                        <columns resizable="true">
+                            <column property="createdDate"/>
+                            <column property="startedAt"/>
+                            <column property="finishedAt"/>
+                            <column property="office"/>
+                            <column property="article"/>
+                            <column property="checkType"/>
+                            <column property="status"/>
+                            <column property="error"/>
+                            <column property="wave"/>
+                        </columns>
+                    </dataGrid>
+                </vbox>
+            </tab>
+            <tab id="queueTab" label="msg://CheckRunListView.tab.queue">
+                <vbox width="100%" padding="false" spacing="false">
+                    <hbox id="queueButtonsPanel" wrap="true" width="100%">
+                        <startSlot>
+                            <button id="retryQueueJobButton" action="queueJobsDataGrid.retryQueueJobAction"/>
+                            <button id="refreshQueueButton" action="refreshQueueAction"/>
+                        </startSlot>
+                    </hbox>
+                    <dataGrid id="queueJobsDataGrid"
+                              width="100%"
+                              minHeight="20em"
+                              dataContainer="queueJobsDc">
+                        <actions>
+                            <action id="retryQueueJobAction" text="msg://retryRunAction.text"/>
+                        </actions>
+                        <columns resizable="true">
+                            <column key="taskName" header="msg://CheckRunListView.column.taskName"/>
+                            <column key="taskInstance" header="msg://CheckRunListView.column.taskInstance"/>
+                            <column key="executionTime" header="msg://CheckRunListView.column.executionTime"/>
+                            <column key="picked" header="msg://CheckRunListView.column.picked"/>
+                            <column key="pickedBy" header="msg://CheckRunListView.column.pickedBy"/>
+                            <column key="consecutiveFailures" header="msg://CheckRunListView.column.consecutiveFailures"/>
+                            <column key="lastFailure" header="msg://CheckRunListView.column.lastFailure"/>
+                            <column key="lastHeartbeat" header="msg://CheckRunListView.column.lastHeartbeat"/>
+                        </columns>
+                    </dataGrid>
+                </vbox>
+            </tab>
+        </tabSheet>
+    </layout>
+</view>

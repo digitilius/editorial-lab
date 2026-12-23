@@ -142,6 +142,19 @@ public class CheckRunReportService {
         return write(reportRoot);
     }
 
+    public void resetBlockToPending(ObjectNode reportRoot, String blockDescriptorId) {
+        ObjectNode block = blockNode(reportRoot, blockDescriptorId);
+        if (block == null) {
+            return;
+        }
+        block.put("status", "pending");
+        block.remove("error");
+    }
+
+    public String writeReport(ObjectNode reportRoot) {
+        return write(reportRoot);
+    }
+
     public String mergeBlockSkipped(ObjectNode reportRoot, String blockDescriptorId, String status) {
         if (!SKIPPED_NO_PROMPT.equals(status) && !SKIPPED_NO_INPUT.equals(status)) {
             throw new IllegalArgumentException("Invalid skipped block status: " + status);
