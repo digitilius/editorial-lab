@@ -27,13 +27,14 @@
         </collection>
     </data>
     <facets>
-        <messageBundle id="messageBundle"/>
         <dataLoadCoordinator auto="true"/>
     </facets>
     <actions>
         <action id="saveCloseAction" type="detail_saveClose"/>
         <action id="closeAction" type="detail_close"/>
         <action id="createDraftAction" text="msg://createDraftAction.text"/>
+        <action id="compareVersionsAction" text="msg://compareVersionsAction.text"/>
+        <action id="usageAction" text="msg://usageAction.text"/>
     </actions>
     <layout>
         <formLayout id="promptForm" dataContainer="promptDc">
@@ -57,6 +58,8 @@
         </formLayout>
         <hbox id="versionsButtonsPanel" classNames="buttons-panel">
             <button id="createDraftButton" action="createDraftAction"/>
+            <button id="compareVersionsButton" action="compareVersionsAction"/>
+            <button id="usageButton" action="usageAction"/>
             <button id="openVersionButton" action="versionsDataGrid.openAction"/>
         </hbox>
         <dataGrid id="versionsDataGrid"
