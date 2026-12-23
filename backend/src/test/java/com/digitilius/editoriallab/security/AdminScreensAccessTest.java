@@ -42,7 +42,8 @@ class AdminScreensAccessTest {
             "editlab_UsageRecord.list",
             "editlab_Processes",
             "editlab_ModelConnection.list",
-            "editlab_ModelConnection.detail"
+            "editlab_ModelConnection.detail",
+            "editlab_CheckRun.list"
     );
 
     @Autowired
