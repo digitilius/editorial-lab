@@ -4,6 +4,8 @@
 package com.digitilius.editoriallab.security;
 
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ChatMessage;
+import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Import;
@@ -60,6 +62,8 @@ public interface AdminRole {
     @EntityPolicy(entityClass = ProcessVersion.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Prompt.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = PromptVersion.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = CheckRun.class, actions = {EntityPolicyAction.READ})
+    @EntityPolicy(entityClass = ChatMessage.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = LlmTrace.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = EditorialOffice.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Membership.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
@@ -84,6 +88,10 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = Prompt.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = PromptVersion.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = CheckRun.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityAttributePolicy(entityClass = ChatMessage.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = LlmTrace.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)
     @ViewPolicy(viewIds = {
