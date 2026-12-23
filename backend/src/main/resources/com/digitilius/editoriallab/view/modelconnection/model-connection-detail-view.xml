@@ -13,7 +13,6 @@
         </instance>
     </data>
     <facets>
-        <messageBundle id="messageBundle"/>
         <dataLoadCoordinator auto="true"/>
     </facets>
     <actions>
@@ -50,6 +49,8 @@
                        readOnly="true"/>
         </formLayout>
         <hbox id="detailActions">
+            <button id="checkConnectionButton" text="msg://checkConnectionAction.text"
+                    description="msg://checkConnection.detail.hint"/>
             <button id="saveAndCloseButton" action="saveCloseAction"/>
             <button id="closeButton" action="closeAction"/>
         </hbox>
