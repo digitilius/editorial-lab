@@ -3,6 +3,8 @@
 
 import { FlowableBpmnEditor } from '@digitilius/flowable-bpmn-editor';
 
+import { createEditlabExtension } from './editlab-extension';
+
 const MAX_ZOOM = 4;
 const MIN_ZOOM = 0.2;
 const ZOOM_FACTOR = 1.2;
@@ -83,10 +85,13 @@ export async function init(
     state.editor.destroy();
     state.editor = undefined;
   }
+  const editlab = createEditlabExtension();
   const editor = new FlowableBpmnEditor({
     container: canvas,
     propertiesPanelContainer: properties,
     locale: 'ru',
+    additionalModules: editlab.additionalModules,
+    moddleExtensions: editlab.moddleExtensions,
   });
   state.editor = editor;
   const unsubscribers: Array<() => void> = [];
