@@ -114,6 +114,11 @@
 - **Статус (2026-12-21):** подзадачи **5.0–5.10** влиты; приёмка — `Step5AcceptanceIntegrationTest` в `backend` (CI с Docker); Flowset Control в `deploy/compose.yaml`. Подробности, таблица PR и ограничения — [`track-5-status.md`](track-5-status.md) / [`.ru.md`](track-5-status.ru.md).
 - Контракт `api/openapi.yaml` на треке 5 не расширялся (решение в журнале «Решения»).
 
+### Трек 6. Писатель
+
+- **Статус (2026-12-22):** подзадачи **6.0–6.22** влиты; приёмка — `Step6AcceptanceIntegrationTest` (CI с Docker). Подробности, таблица PR, решения D1–D5 и ограничения — [`track-6-status.md`](track-6-status.md) / [`.ru.md`](track-6-status.ru.md).
+- Контракт: additive changes в **6.0** только (`chat/cancel`, `write`, `take-over`); далее по согласованным шагам.
+
 ## 5. Следующие треки (кратко)
 | Трек | Модули | Зависит от | Содержание | Старт |
 |---|---|---|---|---|
@@ -121,7 +126,7 @@
 | 3. Движок проверок | 4 + 5 | 1.3, 1.5 | очередь `CheckJob` в PostgreSQL (db-scheduler), воркеры, SPI `CheckBlock` (`check-block.md`), якоря и перепривязка (`anchor.md`), паспорт, решения, память; блоки волны 1 детерминированные: `typography.rules`, `glossary.dictionary`, `style.repeats`, `style.long-sentences` | после 1.3 |
 | 4. LLM-шлюз | 6 | 1.2 | аддон и `LlmGateway` (4.0–4.8, готово); блоки `style.stamps`, `requirements.coverage`, `facts.sources` (**4.9–4.16, готово 2026-12-21**). Статус — [`track-4-status.md`](track-4-status.md). | готово (шлюз и LLM-блоки) |
 | 5. Процесс (полный цикл) | 8 | 1.7, 3 | На том же внешнем движке Flowable: полный `article-cycle.bpmn` (BPMN v2, 5.0 — артефакт и docs; волны, выверка, выпуск, override в ядре). Обвязка в ядре — тонкий клиент, вебхуки, панель, `WorkAction` (`architecture/processes.md`). Исполнители — `authorId`, `officeId`; служебные шаги — external worker (`checks.enqueue`, `checks.expire`); состояние и guards в ядре; переключение деплоя с `first-slice.bpmn` — **5.3**. **Статус:** 5.0–5.10 сделаны — [`track-5-status.md`](track-5-status.md) / [`.ru.md`](track-5-status.ru.md); родитель [#270](https://github.com/digitilius/editorial-lab/issues/270) закрывается после 5.10 | готово |
-| 6. Писатель | 7 | 4, 5, 2 | `SourceDocument`, `ChatMessage`, `outline`, чат со стримингом `chat.delta`, предложенные правки, черновик агента → версия 1. BPMN v3 (**6.0**): `gwWriter`, `tWriter` (`assignee="${writerId}"`). Агент — системный `User` с `kind=agent` и членством `author` в редакции (D2, 2026-12-21); отдельный user task, взаимозаменяемость с человеком — переназначением и `take-over` (**6.8**). `WorkAction.membership` без изменений | последним |
+| 6. Писатель | 7 | 4, 5, 2 | `SourceDocument`, `ChatMessage`, `outline`, чат со стримингом `chat.delta`, предложенные правки, черновик агента → версия 1. BPMN v3 (**6.0**): `gwWriter`, `tWriter` (`assignee="${writerId}"`). Агент — системный `User` с `kind=agent` и членством `author` в редакции (D2, 2026-12-21); отдельный user task, взаимозаменяемость с человеком — переназначением и `take-over` (**6.8**). `WorkAction.membership` без изменений. **Статус:** 6.0–6.22 сделаны — [`track-6-status.md`](track-6-status.md) / [`.ru.md`](track-6-status.ru.md); родитель [#310](https://github.com/digitilius/editorial-lab/issues/310) закрывается после 6.22 | готово |
 | 7. Админка | 10 | по мере треков | штатный Jmix Flow UI, экраны из `admin-ui.md` вместе со своими модулями | параллельно |
 | 8. Уведомления | — | 1.5, 1.7 | аддон `jmix-notify` (`digitilius/jmix-notify`, бриф `architecture/addons/jmix-notify.md`): событие → шаблон → каналы; первый канал Max. Штатный аддон Jmix Notifications не используем (архитектурный выбор). В первый срез не входит | после первого среза |
 
