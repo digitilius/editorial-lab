@@ -31,9 +31,37 @@
             </fetchPlan>
             <loader id="settingsDl"/>
         </instance>
+        <collection id="usageRecordsDc"
+                    class="com.digitilius.editoriallab.entity.UsageRecord">
+            <fetchPlan extends="_base">
+                <property name="connection" fetchPlan="_base">
+                    <property name="llmConnection" fetchPlan="_base"/>
+                </property>
+            </fetchPlan>
+            <loader id="usageRecordsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select r from editlab_UsageRecord r
+                        where r.office = :container_officeDc
+                        order by r.at desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+        <keyValueCollection id="monthlyTotalsDc">
+            <properties>
+                <property name="officeName" datatype="string"/>
+                <property name="month" datatype="string"/>
+                <property name="recordCount" datatype="long"/>
+                <property name="inputTokens" datatype="long"/>
+                <property name="outputTokens" datatype="long"/>
+                <property name="searchCalls" datatype="long"/>
+                <property name="costRub" datatype="decimal"/>
+                <property name="costRubOwnKey" datatype="decimal"/>
+            </properties>
+        </keyValueCollection>
     </data>
     <facets>
-        <messageBundle id="messageBundle"/>
         <dataLoadCoordinator auto="true"/>
     </facets>
     <actions>
@@ -46,6 +74,7 @@
             <textField id="nameField" property="name"/>
             <textField id="slugField" property="slug"/>
             <comboBox id="statusField" property="status"/>
+            <textField id="monthlyLimitRubField" property="monthlyLimitRub"/>
         </formLayout>
         <tabSheet id="tabs" width="100%">
             <tab id="membershipsTab" label="msg://membershipsTab.label">
@@ -116,6 +145,48 @@
                     </entityComboBox>
                     <checkbox id="llmTraceEnabledField" property="llmTraceEnabled"/>
                 </formLayout>
+            </tab>
+            <tab id="usageTab" label="msg://usageTab.label">
+                <vbox width="100%" padding="false" spacing="true">
+                    <nativeLabel id="currentMonthUsageLabel"/>
+                    <nativeLabel text="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.monthlyTotals.zoneHint"/>
+                    <hbox width="100%">
+                        <endSlot>
+                            <simplePagination id="usageRecordsPagination" dataLoader="usageRecordsDl"/>
+                        </endSlot>
+                    </hbox>
+                    <dataGrid id="usageRecordsDataGrid"
+                              width="100%"
+                              minHeight="16em"
+                              dataContainer="usageRecordsDc">
+                        <columns resizable="true">
+                            <column property="at"/>
+                            <column property="purpose"/>
+                            <column property="kind"/>
+                            <column property="ownKey"/>
+                            <column property="inputTokens"/>
+                            <column property="outputTokens"/>
+                            <column property="searchCalls"/>
+                            <column property="costRub"/>
+                            <column property="estimated"/>
+                            <column property="connection"/>
+                        </columns>
+                    </dataGrid>
+                    <dataGrid id="monthlyTotalsDataGrid"
+                              width="100%"
+                              minHeight="12em"
+                              dataContainer="monthlyTotalsDc">
+                        <columns resizable="true">
+                            <column key="month" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.month"/>
+                            <column key="recordCount" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.recordCount"/>
+                            <column key="inputTokens" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.inputTokens"/>
+                            <column key="outputTokens" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.outputTokens"/>
+                            <column key="searchCalls" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.searchCalls"/>
+                            <column key="costRub" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.costRub"/>
+                            <column key="costRubOwnKey" header="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.column.costRubOwnKey"/>
+                        </columns>
+                    </dataGrid>
+                </vbox>
             </tab>
         </tabSheet>
         <hbox id="detailActions">
