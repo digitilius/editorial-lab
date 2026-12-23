@@ -3,7 +3,22 @@
 
 import { FlowableBpmnEditor } from '@digitilius/flowable-bpmn-editor';
 import '@digitilius/flowable-bpmn-editor/styles.css';
+import {
+  destroy,
+  exportXml,
+  init,
+  setXml,
+  type EditlabBpmnEditorGlobal,
+} from './bpmn-editor-bridge';
 
 export { FlowableBpmnEditor };
 
-(window as unknown as Record<string, unknown>).EditlabBpmnEditor = { FlowableBpmnEditor };
+const globalBridge: EditlabBpmnEditorGlobal = {
+  FlowableBpmnEditor,
+  init,
+  setXml,
+  exportXml,
+  destroy,
+};
+
+(window as unknown as Record<string, unknown>).EditlabBpmnEditor = globalBridge;
