@@ -8,6 +8,9 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src/backend
 COPY backend/gradlew backend/settings.gradle backend/build.gradle backend/gradle.properties ./
 COPY backend/gradle gradle
+# Frontend npm dependencies, including the vendored BPMN editor tarball (7.1).
+COPY backend/package.json backend/package-lock.json ./
+COPY backend/vendor vendor/
 RUN --mount=type=secret,id=gpr_user,env=GITHUB_ACTOR \
     --mount=type=secret,id=gpr_key,env=GITHUB_TOKEN \
     ./gradlew --no-daemon --version

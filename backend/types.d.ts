@@ -15,3 +15,6 @@ declare module 'csstype' {
     [index: `--${string}`]: any;
   }
 }
+
+// Side-effect CSS imports (e.g. the vendored BPMN editor stylesheet, Track 7).
+declare module '*.css' {}
