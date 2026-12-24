@@ -5,18 +5,60 @@
   min-width: 0;
 }
 
-.editlab-processes-view__sidebar {
-  flex: 0 0 30em;
-  max-width: 30em;
-  min-width: 0;
-  border-inline-end: 1px solid var(--lumo-contrast-10pct, rgba(0, 0, 0, 0.1));
+.editlab-processes-view--list {
+  min-height: 0;
   overflow: auto;
 }
 
-.editlab-processes-view__editor {
+.editlab-bpmn-editor__properties--hidden {
+  display: none;
+}
+
+.editlab-process-bpmn-editor-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.editlab-process-bpmn-editor-view__toolbar {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lumo-space-xs, 0.25rem);
+  border-bottom: 1px solid var(--lumo-contrast-10pct, rgba(0, 0, 0, 0.1));
+}
+
+.editlab-process-bpmn-editor-view__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.editlab-process-bpmn-editor-view__diagram-toolbar {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 32rem;
+  margin-inline-start: auto;
+}
+
+.editlab-process-bpmn-editor-view__diagram-toolbar .editlab-bpmn-editor__toolbar {
+  border-bottom: none;
+  padding: 0;
+  width: auto;
+  flex-wrap: wrap;
+}
+
+.editlab-process-bpmn-editor-view__editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.editlab-bpmn-editor--dedicated-screen {
+  min-height: 0;
 }
 
 .editlab-processes-view__diff {
@@ -38,6 +80,24 @@
   gap: var(--lumo-space-s, 0.5rem);
   padding: var(--lumo-space-xs) var(--lumo-space-s, 0.5rem);
   border-bottom: 1px solid var(--lumo-contrast-10pct, rgba(0, 0, 0, 0.1));
+}
+
+.editlab-bpmn-editor__toolbar--wrap {
+  flex-wrap: wrap;
+}
+
+.editlab-process-bpmn-editor-view__status-badge {
+  display: inline-block;
+  padding: 0.15em 0.55em;
+  border-radius: 1em;
+  font-size: var(--lumo-font-size-xs, 0.75rem);
+  background: var(--lumo-contrast-10pct, rgba(0, 0, 0, 0.1));
+  color: var(--lumo-secondary-text-color, #666);
+}
+
+.editlab-process-bpmn-editor-view__status-badge--deployed {
+  background: var(--lumo-success-color-10pct, rgba(45, 157, 120, 0.15));
+  color: var(--lumo-success-text-color, #2d9d78);
 }
 
 .editlab-bpmn-editor-host {

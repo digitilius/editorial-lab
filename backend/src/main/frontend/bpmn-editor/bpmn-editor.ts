@@ -11,6 +11,7 @@ import {
   fitToView,
   focusElement,
   init,
+  notifyCanvasResized,
   redo,
   setXml,
   undo,
@@ -37,6 +38,7 @@ const globalBridge: EditlabBpmnEditorGlobal = {
   downloadXml,
   downloadSvg,
   destroy,
+  resize: notifyCanvasResized,
 };
 
 (window as unknown as Record<string, unknown>).EditlabBpmnEditor = globalBridge;

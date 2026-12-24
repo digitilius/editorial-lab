@@ -429,6 +429,11 @@ export function fitToView(host: HTMLElement): void {
   hostState.get(host)?.editor?.fitToView();
 }
 
+export function notifyCanvasResized(host: HTMLElement): void {
+  const editor = hostState.get(host)?.editor;
+  editor?.get<{ resized(): void }>('canvas')?.resized();
+}
+
 export async function downloadXml(host: HTMLElement, filename: string): Promise<void> {
   const editor = hostState.get(host)?.editor;
   if (!editor) {
@@ -476,4 +481,5 @@ export type EditlabBpmnEditorGlobal = {
   downloadXml: typeof downloadXml;
   downloadSvg: typeof downloadSvg;
   destroy: typeof destroy;
+  resize: typeof notifyCanvasResized;
 };
