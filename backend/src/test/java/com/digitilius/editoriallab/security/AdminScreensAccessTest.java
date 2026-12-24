@@ -46,6 +46,8 @@ class AdminScreensAccessTest {
             "editlab_ProcessBpmnEditor",
             "editlab_ModelConnection.list",
             "editlab_ModelConnection.detail",
+            "editlab_Styleguide.list",
+            "editlab_Styleguide.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
             "editlab_Article.detail"

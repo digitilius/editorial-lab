@@ -14,6 +14,7 @@ import com.digitilius.editoriallab.llm.LlmException;
 import com.digitilius.editoriallab.llm.LlmGateway;
 import com.digitilius.editoriallab.llm.LlmRequest;
 import com.digitilius.editoriallab.llm.LlmResult;
+import com.digitilius.editoriallab.service.OfficeStyleguideService;
 import com.digitilius.editoriallab.service.OutlineService;
 import com.digitilius.editoriallab.service.OutlineState;
 import io.jmix.core.security.SystemAuthenticator;
@@ -42,6 +43,7 @@ public class OutlineChatPostStep implements ChatPostStep {
     private final SourceDocTextProvider sourceDocTextProvider;
     private final ObjectMapper objectMapper;
     private final SystemAuthenticator systemAuthenticator;
+    private final OfficeStyleguideService officeStyleguideService;
 
     public OutlineChatPostStep(
             LlmGateway llmGateway,
@@ -49,13 +51,15 @@ public class OutlineChatPostStep implements ChatPostStep {
             PlatformWriterSchemaLoader schemaLoader,
             SourceDocTextProvider sourceDocTextProvider,
             ObjectMapper objectMapper,
-            SystemAuthenticator systemAuthenticator) {
+            SystemAuthenticator systemAuthenticator,
+            OfficeStyleguideService officeStyleguideService) {
         this.llmGateway = llmGateway;
         this.outlineService = outlineService;
         this.schemaLoader = schemaLoader;
         this.sourceDocTextProvider = sourceDocTextProvider;
         this.objectMapper = objectMapper;
         this.systemAuthenticator = systemAuthenticator;
+        this.officeStyleguideService = officeStyleguideService;
     }
 
     @Override
@@ -91,7 +95,8 @@ public class OutlineChatPostStep implements ChatPostStep {
         Map<String, Object> vars = new HashMap<>();
         vars.put("assignment", assignment);
         vars.put("sources", buildSourcesVar(ctx.article().getId()));
-        vars.put("style", "");
+        UUID officeId = ctx.office().getId();
+        vars.put("style", officeStyleguideService.renderPromptBlock(officeId));
 
         JsonSchema schema = schemaLoader.load("writer-outline");
         LlmRequest<JsonNode> req = new LlmRequest<>(
@@ -102,8 +107,6 @@ public class OutlineChatPostStep implements ChatPostStep {
                 schema,
                 null,
                 null);
-
-        UUID officeId = ctx.office().getId();
         UUID articleId = ctx.article().getId();
         CallContext callContext = new CallContext(
                 officeId,

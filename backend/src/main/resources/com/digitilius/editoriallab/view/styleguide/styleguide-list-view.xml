@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://StyleguideListView.title"
+      focusComponent="styleguidesDataGrid">
+    <data>
+        <collection id="styleguidesDc"
+                    class="com.digitilius.editoriallab.entity.Styleguide">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="styleguidesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select sg from editlab_Styleguide sg
+                        order by sg.name, sg.id
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter" opened="false"
+                       dataLoader="styleguidesDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="styleguidesDataGrid.createAction"/>
+                <button id="editButton" action="styleguidesDataGrid.editAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="styleguidesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="styleguidesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="styleguidesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+            </actions>
+            <columns resizable="true">
+                <column property="name"/>
+                <column key="office" header="msg://column.office"/>
+                <column property="active"/>
+                <column property="lastModifiedDate"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

@@ -12,10 +12,14 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
+import java.util.ArrayList;
+import java.util.List;
 
 @JmixEntity
 @Table(name = "EDITLAB_OFFICE_SETTINGS", indexes = {
@@ -57,6 +61,13 @@ public class OfficeSettings extends BasicEntity {
     @JoinColumn(name = "DEFAULT_MODEL_CONNECTION_ID")
     @ManyToOne(fetch = FetchType.LAZY)
     private ModelConnection defaultModelConnection;
+
+    @JoinTable(
+            name = "EDITLAB_OFFICE_STYLEGUIDE",
+            joinColumns = @JoinColumn(name = "OFFICE_SETTINGS_ID"),
+            inverseJoinColumns = @JoinColumn(name = "STYLEGUIDE_ID"))
+    @ManyToMany(fetch = FetchType.LAZY)
+    private List<Styleguide> styleguides = new ArrayList<>();
 
     @InstanceName
     @DependsOnProperties({"office"})
@@ -118,5 +129,13 @@ public class OfficeSettings extends BasicEntity {
 
     public void setDefaultModelConnection(ModelConnection defaultModelConnection) {
         this.defaultModelConnection = defaultModelConnection;
+    }
+
+    public List<Styleguide> getStyleguides() {
+        return styleguides;
+    }
+
+    public void setStyleguides(List<Styleguide> styleguides) {
+        this.styleguides = styleguides == null ? new ArrayList<>() : styleguides;
     }
 }

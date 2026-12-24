@@ -27,6 +27,7 @@
                   class="com.digitilius.editoriallab.entity.OfficeSettings">
             <fetchPlan extends="_base">
                 <property name="styleguide" fetchPlan="_base"/>
+                <property name="styleguides" fetchPlan="_base"/>
                 <property name="glossary" fetchPlan="_base"/>
             </fetchPlan>
             <loader id="settingsDl"/>
@@ -120,8 +121,12 @@
                               helperText="msg://typography.nbsp.helper"/>
                     <checkboxGroup id="enabledChecksGroup" label="msg://com.digitilius.editoriallab.entity/OfficeSettings.enabledChecks"
                                  helperText="msg://enabledChecks.helper"/>
-                    <entityComboBox id="styleguideField" property="styleguide"
-                                    helperText="msg://styleguide.helper"/>
+                    <multiSelectComboBoxPicker id="styleguidesField" property="styleguides"
+                                               helperText="msg://styleguides.helper">
+                        <actions>
+                            <action id="entityClear" type="entity_clear"/>
+                        </actions>
+                    </multiSelectComboBoxPicker>
                     <entityComboBox id="glossaryField" property="glossary"
                                     helperText="msg://glossary.helper"/>
                     <checkbox id="llmTraceEnabledField" property="llmTraceEnabled"

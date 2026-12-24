@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://StyleguideDetailView.title"
+      focusComponent="nameField">
+    <data>
+        <instance id="styleguideDc"
+                  class="com.digitilius.editoriallab.entity.Styleguide">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="styleguideDl"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="styleguideForm" dataContainer="styleguideDc">
+            <textField id="nameField" property="name" required="true"/>
+            <entityComboBox id="officeField" property="office" clearButtonVisible="true"
+                            helperText="msg://field.office.helper"/>
+            <textArea id="descriptionField" property="description" height="6em"/>
+            <checkbox id="activeField" property="active" helperText="msg://field.active.helper"/>
+            <textArea id="contentField" property="content" width="100%"
+                      helperText="msg://field.content.helper"/>
+        </formLayout>
+        <hbox id="markdownIoHBox" alignItems="CENTER" spacing="true">
+            <button id="exportButton" text="msg://export.action"/>
+            <anchor id="exportAnchor"/>
+        </hbox>
+        <hbox id="importHBox" width="100%"/>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

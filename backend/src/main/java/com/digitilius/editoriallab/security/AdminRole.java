@@ -16,6 +16,7 @@ import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.Prompt;
 import com.digitilius.editoriallab.entity.PromptVersion;
+import com.digitilius.editoriallab.entity.Styleguide;
 import com.digitilius.editoriallab.entity.UsageRecord;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.Dictionary;
@@ -57,6 +58,7 @@ public interface AdminRole {
     @EntityPolicy(entityClass = Export.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = ModelConnection.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Styleguide.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = ProcessDefinition.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = ProcessVersion.class, actions = {EntityPolicyAction.ALL})
@@ -78,6 +80,8 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = Export.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = User.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Styleguide.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = UsageRecord.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
@@ -112,6 +116,8 @@ public interface AdminRole {
             "editlab_ProcessBpmnEditor",
             "editlab_ModelConnection.list",
             "editlab_ModelConnection.detail",
+            "editlab_Styleguide.list",
+            "editlab_Styleguide.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
             "editlab_Article.detail"
@@ -123,6 +129,7 @@ public interface AdminRole {
             "menu.group.llmPrompts",
             "editlab_User.list",
             "editlab_EditorialOffice.list",
+            "editlab_Styleguide.list",
             "editlab_Membership.list",
             "editlab_Prompt.list",
             "editlab_LlmTrace.list",

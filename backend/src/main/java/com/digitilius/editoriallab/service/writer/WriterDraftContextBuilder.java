@@ -12,6 +12,7 @@ import com.digitilius.editoriallab.document.TextBlockSlice;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.llm.JsonSchema;
 import com.digitilius.editoriallab.llm.LlmRequest;
+import com.digitilius.editoriallab.service.OfficeStyleguideService;
 import com.digitilius.editoriallab.service.OutlineService;
 import com.digitilius.editoriallab.service.OutlineState;
 import org.springframework.stereotype.Component;
@@ -39,35 +40,45 @@ public class WriterDraftContextBuilder {
     private final SourceDocTextProvider sourceDocTextProvider;
     private final PlatformWriterSchemaLoader schemaLoader;
     private final DocumentProcessor documentProcessor;
+    private final OfficeStyleguideService officeStyleguideService;
 
     public WriterDraftContextBuilder(
             ObjectMapper objectMapper,
             OutlineService outlineService,
             SourceDocTextProvider sourceDocTextProvider,
             PlatformWriterSchemaLoader schemaLoader,
-            DocumentProcessor documentProcessor) {
+            DocumentProcessor documentProcessor,
+            OfficeStyleguideService officeStyleguideService) {
         this.objectMapper = objectMapper;
         this.outlineService = outlineService;
         this.sourceDocTextProvider = sourceDocTextProvider;
         this.schemaLoader = schemaLoader;
         this.documentProcessor = documentProcessor;
+        this.officeStyleguideService = officeStyleguideService;
     }
 
-    public LlmRequest<JsonNode> buildDraftRequest(UUID articleId) {
+    public LlmRequest<JsonNode> buildDraftRequest(UUID articleId, UUID officeId) {
         Map<String, Object> vars = new HashMap<>();
         vars.put("outline", buildOutlineJson(articleId));
         vars.put("sources", buildSourcesJson(articleId));
-        vars.put("style", "");
+        vars.put("style", styleVar(officeId));
         JsonSchema schema = schemaLoader.load("writer-draft");
         return new LlmRequest<>("writer.draft", vars, List.of(), JsonNode.class, schema, null, null);
     }
 
-    public LlmRequest<JsonNode> buildDestampRequest(JsonNode normalizedDocRoot) {
+    public LlmRequest<JsonNode> buildDestampRequest(JsonNode normalizedDocRoot, UUID officeId) {
         Map<String, Object> vars = new HashMap<>();
         vars.put("blocks", buildBlocksJson(normalizedDocRoot));
-        vars.put("style", "");
+        vars.put("style", styleVar(officeId));
         JsonSchema schema = schemaLoader.load("writer-block-edits");
         return new LlmRequest<>("writer.destamp", vars, List.of(), JsonNode.class, schema, null, null);
+    }
+
+    private String styleVar(UUID officeId) {
+        if (officeId == null) {
+            return "";
+        }
+        return officeStyleguideService.renderPromptBlock(officeId);
     }
 
     public String buildOutlineJson(UUID articleId) {

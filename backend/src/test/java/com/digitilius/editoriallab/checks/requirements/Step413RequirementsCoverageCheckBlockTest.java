@@ -32,8 +32,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.digitilius.editoriallab.service.OfficeStyleguideService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import tools.jackson.databind.ObjectMapper;
 
 class Step413RequirementsCoverageCheckBlockTest {
@@ -47,6 +49,7 @@ class Step413RequirementsCoverageCheckBlockTest {
     private FakeLlmGateway llm;
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final BlockResultValidator validator = new BlockResultValidator();
+    private OfficeStyleguideService officeStyleguideService;
     private RequirementsCoverageCheckBlock block;
     private BlockContext ctx;
 
@@ -54,10 +57,21 @@ class Step413RequirementsCoverageCheckBlockTest {
     void setUp() {
         cancelled.set(false);
         llm = new FakeLlmGateway();
+        officeStyleguideService = Mockito.mock(OfficeStyleguideService.class);
+        Mockito.when(officeStyleguideService.renderCheckSuffix(Mockito.any())).thenReturn("");
         LlmCheckSupport support =
                 new LlmCheckSupport(new LlmCheckExceptionMapper(), new LlmCheckSchemaLoader());
-        block = new RequirementsCoverageCheckBlock(support, objectMapper);
+        block = new RequirementsCoverageCheckBlock(support, officeStyleguideService, objectMapper);
         ctx = LlmBlockContexts.create(llm, CALL_CTX, cancelled);
+    }
+
+    @Test
+    void passesStyleguidePromptSuffixWhenPresent() throws Exception {
+        Mockito.when(officeStyleguideService.renderCheckSuffix(Mockito.any()))
+                .thenReturn(OfficeStyleguideService.CHECK_SUFFIX_HEADER + "\n## ReqStyle\nRules");
+        llm.enqueueSuccess(PROMPT, new RequirementsCoverageLlmOutput(List.of()));
+        block.run(input(List.of(para("b1", "Текст статьи.")), REQ), ctx);
+        assertThat(llm.lastRequest().orElseThrow().promptSuffix()).contains("## ReqStyle");
     }
 
     @Test

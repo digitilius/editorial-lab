@@ -26,6 +26,7 @@ import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.FindingSeverity;
 import com.digitilius.editoriallab.entity.FindingType;
 import com.digitilius.editoriallab.llm.LlmResult;
+import com.digitilius.editoriallab.service.OfficeStyleguideService;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -66,10 +67,15 @@ public class RequirementsCoverageCheckBlock implements CheckBlock {
             false);
 
     private final LlmCheckSupport llmCheckSupport;
+    private final OfficeStyleguideService officeStyleguideService;
     private final ObjectMapper objectMapper;
 
-    public RequirementsCoverageCheckBlock(LlmCheckSupport llmCheckSupport, ObjectMapper objectMapper) {
+    public RequirementsCoverageCheckBlock(
+            LlmCheckSupport llmCheckSupport,
+            OfficeStyleguideService officeStyleguideService,
+            ObjectMapper objectMapper) {
         this.llmCheckSupport = llmCheckSupport;
+        this.officeStyleguideService = officeStyleguideService;
         this.objectMapper = objectMapper;
     }
 
@@ -92,8 +98,9 @@ public class RequirementsCoverageCheckBlock implements CheckBlock {
 
         llmCheckSupport.ensureNotCancelled(ctx);
         Map<String, Object> vars = buildVars(input, requirements);
+        String styleSuffix = officeStyleguideService.renderCheckSuffix(input.officeId());
         LlmResult<RequirementsCoverageLlmOutput> result = llmCheckSupport.callStructured(
-                ctx, PROMPT_CODE, vars, RequirementsCoverageLlmOutput.class, SCHEMA_BASE_NAME);
+                ctx, PROMPT_CODE, vars, RequirementsCoverageLlmOutput.class, SCHEMA_BASE_NAME, styleSuffix);
 
         Map<String, TextBlock> byId = LlmFindingDraftSupport.indexBlocks(input.blocks());
         DropCounter drops = new DropCounter();

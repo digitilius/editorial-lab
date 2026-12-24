@@ -7,6 +7,8 @@ import com.digitilius.editoriallab.checks.support.FakeLlmGateway;
 import com.digitilius.editoriallab.checks.support.FakeLlmStream;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.Styleguide;
 import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.Purpose;
 import com.digitilius.editoriallab.entity.Prompt;
@@ -177,6 +179,51 @@ class WriterDraftApiIntegrationTest extends FindingsApiIntegrationTest {
         assertThat(calls.get(0).callContext().purpose()).isEqualTo(Purpose.WRITING);
 
         verify(engineClient).complete(eq(WRITER_TASK_ID), eq(Map.of()));
+    }
+
+    @Test
+    void draftAndDestampVarsIncludeAttachedMarkdownStyleguide() throws Exception {
+        fakeLlmGateway.reset();
+        systemAuthenticator.runWithSystem(() -> {
+            Styleguide guide = dataManager.create(Styleguide.class);
+            guide.setName("Api guide");
+            guide.setContent("API_STYLE_MARKER_BODY");
+            guide = dataManager.save(guide);
+
+            OfficeSettings settings = dataManager.load(OfficeSettings.class)
+                    .query("select s from editlab_OfficeSettings s where s.office.id = :officeId")
+                    .parameter("officeId", memberOffice.getId())
+                    .optional()
+                    .orElseGet(() -> {
+                        OfficeSettings created = dataManager.create(OfficeSettings.class);
+                        created.setOffice(memberOffice);
+                        return created;
+                    });
+            settings.setStyleguides(new java.util.ArrayList<>(java.util.List.of(guide)));
+            dataManager.save(settings);
+        });
+
+        UUID promptVersionId = seedPromptVersionRow();
+        LlmResult<JsonNode> draftTemplate = llmTemplate(promptVersionId, "writer-model");
+        fakeLlmGateway.enqueueSuccess(
+                "writer.draft",
+                draftDocumentWithBlock("b_p1a0000002", "Текст."),
+                draftTemplate);
+        fakeLlmGateway.enqueueSuccess(
+                "writer.destamp",
+                objectMapper.readTree("{\"changes\":[]}"),
+                draftTemplate);
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = seedWriterAssignmentArticle(token);
+        stubWriterThenDraftTasks();
+
+        assertThat(client.postJson(draftPath(articleId), token, "{}").statusCode()).isEqualTo(202);
+        awaitJobFinished(articleId);
+
+        List<FakeLlmGateway.RecordedCall> calls = fakeLlmGateway.recordedCalls();
+        assertThat(calls.get(0).request().vars().get("style")).asString().contains("API_STYLE_MARKER_BODY");
+        assertThat(calls.get(1).request().vars().get("style")).asString().contains("API_STYLE_MARKER_BODY");
     }
 
     @Test

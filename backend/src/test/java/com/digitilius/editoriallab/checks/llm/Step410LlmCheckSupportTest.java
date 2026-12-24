@@ -92,6 +92,13 @@ class Step410LlmCheckSupportTest {
     }
 
     @Test
+    void callStructuredForwardsPromptSuffix() throws Exception {
+        llm.enqueueSuccess(PROMPT, new StyleStampsLlmOutput(List.of()));
+        support.callStructured(ctx, PROMPT, Map.of(), StyleStampsLlmOutput.class, "style-stamps", "suffix-line");
+        assertThat(llm.lastRequest().orElseThrow().promptSuffix()).isEqualTo("suffix-line");
+    }
+
+    @Test
     void successfulCallReturnsTypedValue() throws Exception {
         var item = new StyleStampItem("b1", "quote", "expl", null);
         var expected = new StyleStampsLlmOutput(List.of(item));
