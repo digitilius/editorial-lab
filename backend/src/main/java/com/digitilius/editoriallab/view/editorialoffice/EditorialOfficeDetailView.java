@@ -15,6 +15,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.Styleguide;
 import com.digitilius.editoriallab.entity.UsageRecord;
 import com.digitilius.editoriallab.security.AdminPrincipalAccess;
 import com.digitilius.editoriallab.service.UsageMonthlyTotalsService;
@@ -124,6 +125,7 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
                     .parameter("officeId", office.getId())
                     .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
                             .add("styleguide", FetchPlan.BASE)
+                            .add("styleguides", FetchPlan.BASE)
                             .add("glossary", FetchPlan.BASE))
                     .optional()
                     .orElse(null);
@@ -224,12 +226,57 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
                 && typographyAtDefault
                 && !Boolean.TRUE.equals(settings.getLlmTraceEnabled())
                 && settings.getStyleguide() == null
+                && (settings.getStyleguides() == null || settings.getStyleguides().isEmpty())
                 && settings.getGlossary() == null);
     }
 
-    @Install(to = "styleguideField", subject = "itemsFetchCallback")
-    private Stream<Dictionary> styleguideFieldItemsFetchCallback(Query<Dictionary, String> query) {
-        return dictionaryItemsFetch(query, DictionaryKind.STYLEGUIDE);
+    @Install(to = "styleguidesField", subject = "itemsFetchCallback")
+    private Stream<Styleguide> styleguidesFieldItemsFetchCallback(Query<Styleguide, String> query) {
+        EditorialOffice office = getEditedEntity();
+        boolean officePersisted = office.getId() != null && !entityStates.isNew(office);
+        String filter = query.getFilter().orElse("");
+        String search = "%" + filter + "%";
+        List<Styleguide> items;
+        if (officePersisted) {
+            items = dataManager.load(Styleguide.class)
+                    .query("""
+                            select sg from editlab_Styleguide sg
+                            where (sg.office is null or sg.office = :office)
+                              and (sg.active is null or sg.active = true)
+                              and lower(sg.name) like lower(:search)
+                            order by sg.name, sg.id
+                            """)
+                    .parameter("office", office)
+                    .parameter("search", search)
+                    .firstResult(query.getOffset())
+                    .maxResults(query.getLimit())
+                    .list();
+        } else {
+            items = dataManager.load(Styleguide.class)
+                    .query("""
+                            select sg from editlab_Styleguide sg
+                            where sg.office is null
+                              and (sg.active is null or sg.active = true)
+                              and lower(sg.name) like lower(:search)
+                            order by sg.name, sg.id
+                            """)
+                    .parameter("search", search)
+                    .firstResult(query.getOffset())
+                    .maxResults(query.getLimit())
+                    .list();
+        }
+        OfficeSettings settings = settingsDc.getItemOrNull();
+        if (settings != null && settings.getStyleguides() != null) {
+            List<Styleguide> merged = new ArrayList<>(items);
+            for (Styleguide attached : settings.getStyleguides()) {
+                if (attached != null
+                        && merged.stream().noneMatch(sg -> sg.getId().equals(attached.getId()))) {
+                    merged.addFirst(attached);
+                }
+            }
+            items = merged;
+        }
+        return items.stream();
     }
 
     @Install(to = "glossaryField", subject = "itemsFetchCallback")
@@ -255,9 +302,7 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
                 .firstResult(query.getOffset())
                 .maxResults(query.getLimit())
                 .list();
-        Dictionary selected = kind == DictionaryKind.STYLEGUIDE
-                ? settingsDc.getItemOrNull() != null ? settingsDc.getItem().getStyleguide() : null
-                : settingsDc.getItemOrNull() != null ? settingsDc.getItem().getGlossary() : null;
+        Dictionary selected = settingsDc.getItemOrNull() != null ? settingsDc.getItem().getGlossary() : null;
         if (selected != null && items.stream().noneMatch(d -> d.getId().equals(selected.getId()))) {
             items = new ArrayList<>(items);
             items.addFirst(selected);

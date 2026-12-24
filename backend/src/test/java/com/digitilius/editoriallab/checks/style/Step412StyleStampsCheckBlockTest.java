@@ -29,6 +29,7 @@ import com.digitilius.editoriallab.entity.Purpose;
 import com.digitilius.editoriallab.llm.CallContext;
 import com.digitilius.editoriallab.llm.LlmException;
 import com.digitilius.editoriallab.llm.LlmGateway;
+import com.digitilius.editoriallab.service.OfficeStyleguideService;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import tools.jackson.databind.ObjectMapper;
 
 class Step412StyleStampsCheckBlockTest {
@@ -50,6 +52,7 @@ class Step412StyleStampsCheckBlockTest {
     private FakeLlmGateway llm;
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final BlockResultValidator validator = new BlockResultValidator();
+    private OfficeStyleguideService officeStyleguideService;
     private StyleStampsCheckBlock block;
     private BlockContext ctx;
 
@@ -57,17 +60,37 @@ class Step412StyleStampsCheckBlockTest {
     void setUp() {
         cancelled.set(false);
         llm = new FakeLlmGateway();
+        officeStyleguideService = Mockito.mock(OfficeStyleguideService.class);
+        Mockito.when(officeStyleguideService.renderCheckSuffix(Mockito.any())).thenReturn("");
         StyleStampsProperties properties = new StyleStampsProperties();
         LlmCheckSupport support =
                 new LlmCheckSupport(new LlmCheckExceptionMapper(), new LlmCheckSchemaLoader());
-        block = new StyleStampsCheckBlock(properties, catalog, support, objectMapper);
+        block = new StyleStampsCheckBlock(properties, catalog, support, officeStyleguideService, objectMapper);
         ctx = LlmBlockContexts.create(llm, CALL_CTX, cancelled);
     }
 
     private StyleStampsCheckBlock blockWith(StyleStampsProperties properties) {
         LlmCheckSupport support =
                 new LlmCheckSupport(new LlmCheckExceptionMapper(), new LlmCheckSchemaLoader());
-        return new StyleStampsCheckBlock(properties, catalog, support, objectMapper);
+        return new StyleStampsCheckBlock(properties, catalog, support, officeStyleguideService, objectMapper);
+    }
+
+    @Test
+    void passesStyleguidePromptSuffixWhenAttached() throws Exception {
+        Mockito.when(officeStyleguideService.renderCheckSuffix(Mockito.any()))
+                .thenReturn(OfficeStyleguideService.CHECK_SUFFIX_HEADER + "\n## Marker\nTone");
+        llm.enqueueSuccess(PROMPT, new StyleStampsLlmOutput(List.of()));
+        block.run(input(List.of(para("b1", "text")), Set.of()), ctx);
+        assertThat(llm.lastRequest().orElseThrow().promptSuffix()).contains("## Marker");
+    }
+
+    @Test
+    void emptySuffixWhenNoStyleguides() throws Exception {
+        Mockito.when(officeStyleguideService.renderCheckSuffix(Mockito.any())).thenReturn("");
+        llm.enqueueSuccess(PROMPT, new StyleStampsLlmOutput(List.of()));
+        block.run(input(List.of(para("b1", "text")), Set.of()), ctx);
+        String suffix = llm.lastRequest().orElseThrow().promptSuffix();
+        assertThat(suffix == null || suffix.isBlank()).isTrue();
     }
 
     @Test

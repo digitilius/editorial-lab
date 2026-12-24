@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/320-create-styleguide.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_STYLEGUIDE">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}"/>
+            <column name="NAME" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DESCRIPTION" type="clob"/>
+            <column name="CONTENT" type="clob"/>
+            <column name="ACTIVE" type="boolean" defaultValueBoolean="true"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_STYLEGUIDE" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_STYLEGUIDE_OFFICE"
+                                 onDelete="CASCADE"/>
+
+        <createIndex indexName="IDX_EDITLAB_STYLEGUIDE_OFFICE" tableName="EDITLAB_STYLEGUIDE">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+
+        <createTable tableName="EDITLAB_OFFICE_STYLEGUIDE">
+            <column name="OFFICE_SETTINGS_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="STYLEGUIDE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_STYLEGUIDE" baseColumnNames="OFFICE_SETTINGS_ID"
+                                 referencedTableName="EDITLAB_OFFICE_SETTINGS" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_STYLEGUIDE_SETTINGS"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_STYLEGUIDE" baseColumnNames="STYLEGUIDE_ID"
+                                 referencedTableName="EDITLAB_STYLEGUIDE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_STYLEGUIDE_STYLEGUIDE"
+                                 onDelete="CASCADE"/>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_OFFICE_STYLEGUIDE_PAIR"
+                     tableName="EDITLAB_OFFICE_STYLEGUIDE" unique="true">
+            <column name="OFFICE_SETTINGS_ID"/>
+            <column name="STYLEGUIDE_ID"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

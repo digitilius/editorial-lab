@@ -21,6 +21,7 @@ import com.digitilius.editoriallab.checks.spi.BlockContext;
 import com.digitilius.editoriallab.checks.spi.CheckBlock;
 import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.llm.LlmResult;
+import com.digitilius.editoriallab.service.OfficeStyleguideService;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -57,16 +58,19 @@ public class StyleStampsCheckBlock implements CheckBlock {
     private final StyleStampsProperties properties;
     private final StyleStampsCatalog catalog;
     private final LlmCheckSupport llmCheckSupport;
+    private final OfficeStyleguideService officeStyleguideService;
     private final ObjectMapper objectMapper;
 
     public StyleStampsCheckBlock(
             StyleStampsProperties properties,
             StyleStampsCatalog catalog,
             LlmCheckSupport llmCheckSupport,
+            OfficeStyleguideService officeStyleguideService,
             ObjectMapper objectMapper) {
         this.properties = properties;
         this.catalog = catalog;
         this.llmCheckSupport = llmCheckSupport;
+        this.officeStyleguideService = officeStyleguideService;
         this.objectMapper = objectMapper;
     }
 
@@ -113,6 +117,7 @@ public class StyleStampsCheckBlock implements CheckBlock {
         int llmCalls = 0;
 
         String stampsText = catalog.formatStampsVariable(input.rules(), ctx.log());
+        String styleSuffix = officeStyleguideService.renderCheckSuffix(input.officeId());
 
         for (Batch batch : batches) {
             llmCheckSupport.ensureNotCancelled(ctx);
@@ -123,8 +128,8 @@ public class StyleStampsCheckBlock implements CheckBlock {
                                 + ")");
             }
             Map<String, Object> vars = buildVars(batch, stampsText);
-            LlmResult<StyleStampsLlmOutput> result =
-                    llmCheckSupport.callStructured(ctx, PROMPT_CODE, vars, StyleStampsLlmOutput.class, "style-stamps");
+            LlmResult<StyleStampsLlmOutput> result = llmCheckSupport.callStructured(
+                    ctx, PROMPT_CODE, vars, StyleStampsLlmOutput.class, "style-stamps", styleSuffix);
             llmCalls++;
 
             List<StyleStampItem> items =

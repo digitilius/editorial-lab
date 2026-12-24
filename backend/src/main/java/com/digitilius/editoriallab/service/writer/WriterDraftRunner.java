@@ -87,7 +87,7 @@ public class WriterDraftRunner {
                     Purpose.WRITING,
                     correlationId);
 
-            LlmRequest<JsonNode> draftReq = contextBuilder.buildDraftRequest(start.articleId());
+            LlmRequest<JsonNode> draftReq = contextBuilder.buildDraftRequest(start.articleId(), start.officeId());
             LlmResult<JsonNode> draftResult;
             try {
                 draftResult = llmGateway.call(callContext, draftReq);
@@ -166,7 +166,7 @@ public class WriterDraftRunner {
 
     private JsonNode runDestampBestEffort(CallContext callContext, NormalizedDocument normalized, DraftStart start) {
         JsonNode docRoot = normalized.document();
-        LlmRequest<JsonNode> destampReq = contextBuilder.buildDestampRequest(docRoot);
+        LlmRequest<JsonNode> destampReq = contextBuilder.buildDestampRequest(docRoot, start.officeId());
         try {
             LlmResult<JsonNode> destampResult = llmGateway.call(callContext, destampReq);
             JsonNode response = destampResult.value();
