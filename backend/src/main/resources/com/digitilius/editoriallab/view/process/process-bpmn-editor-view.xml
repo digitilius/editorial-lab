@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view" title="msg://ProcessBpmnEditorView.title">
+    <actions>
+        <action id="backToListAction" text="msg://backToListAction.text"/>
+        <action id="saveDraftAction" text="msg://saveDraftAction.text"/>
+        <action id="validateAction" text="msg://bpmnEditor.validate"/>
+        <action id="diffPreviousAction" text="msg://diffPreviousAction.text"/>
+        <action id="diffClasspathAction" text="msg://diffClasspathAction.text"/>
+        <action id="deployVersionAction" text="msg://deployVersionAction.text"/>
+        <action id="togglePropertiesPanelAction" text="msg://togglePropertiesPanelAction.text"/>
+    </actions>
+    <layout padding="false">
+        <vbox id="rootBox" width="100%" height="100%" padding="false" spacing="false"
+              classNames="editlab-process-bpmn-editor-view">
+            <hbox id="toolbarBox" width="100%" padding="true" spacing="true" alignItems="CENTER"
+                  classNames="editlab-process-bpmn-editor-view__toolbar">
+                <button id="backToListButton" action="backToListAction"/>
+                <hbox id="titleBox" spacing="true" alignItems="CENTER" classNames="editlab-process-bpmn-editor-view__title">
+                    <span id="processTitleSpan"/>
+                    <span id="statusBadgeSpan"/>
+                </hbox>
+                <button id="saveDraftButton" action="saveDraftAction"/>
+                <button id="validateButton" action="validateAction"/>
+                <button id="deployVersionButton" action="deployVersionAction"/>
+                <button id="diffPreviousButton" action="diffPreviousAction"/>
+                <button id="diffClasspathButton" action="diffClasspathAction"/>
+                <button id="togglePropertiesPanelButton" action="togglePropertiesPanelAction"/>
+                <hbox id="diagramToolbarBox" spacing="true" alignItems="CENTER"
+                      classNames="editlab-process-bpmn-editor-view__diagram-toolbar"/>
+            </hbox>
+            <vbox id="editorBox" width="100%" height="100%" padding="false"
+                  classNames="editlab-process-bpmn-editor-view__editor"/>
+        </vbox>
+    </layout>
+</view>

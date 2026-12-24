@@ -11,13 +11,13 @@ import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import io.jmix.core.Messages;
 import io.jmix.flowui.kit.component.button.JmixButton;
-
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -25,6 +25,11 @@ import java.util.concurrent.CompletableFuture;
  * {@code window.EditlabBpmnEditor} (loaded by {@link BpmnEditorFrontend}).
  */
 public class FlowableBpmnEditorComponent extends Div {
+
+    public enum EditorChrome {
+        STANDALONE,
+        DEDICATED_SCREEN
+    }
 
     private static final String MSG_GROUP = "com.digitilius.editoriallab.view.process";
 
@@ -37,24 +42,35 @@ public class FlowableBpmnEditorComponent extends Div {
     private final JmixButton undoButton;
     private final JmixButton redoButton;
     private final Span dirtySpan;
+    private final HorizontalLayout diagramToolbar;
     private final String cleanMessage;
     private final String dirtyMessage;
     private String pendingXml;
     private boolean dirty;
+    private boolean propertiesPanelVisible = true;
 
     public FlowableBpmnEditorComponent(Messages messages, ArticleCycleBpmnValidator bpmnValidator) {
+        this(messages, bpmnValidator, EditorChrome.STANDALONE);
+    }
+
+    public FlowableBpmnEditorComponent(
+            Messages messages, ArticleCycleBpmnValidator bpmnValidator, EditorChrome chrome) {
         this.bpmnValidator = bpmnValidator;
         addClassName("editlab-bpmn-editor");
+        if (chrome == EditorChrome.DEDICATED_SCREEN) {
+            addClassName("editlab-bpmn-editor--dedicated-screen");
+        }
         setSizeFull();
 
         cleanMessage = messages.getMessage(MSG_GROUP, "bpmnEditor.clean");
         dirtyMessage = messages.getMessage(MSG_GROUP, "bpmnEditor.dirty");
 
-        HorizontalLayout toolbar = new HorizontalLayout();
-        toolbar.addClassName("editlab-bpmn-editor__toolbar");
-        toolbar.setWidthFull();
-        toolbar.setPadding(false);
-        toolbar.setSpacing(true);
+        diagramToolbar = new HorizontalLayout();
+        diagramToolbar.addClassName("editlab-bpmn-editor__toolbar");
+        diagramToolbar.setWidthFull();
+        diagramToolbar.setPadding(false);
+        diagramToolbar.setSpacing(true);
+        diagramToolbar.addClassName("editlab-bpmn-editor__toolbar--wrap");
 
         undoButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.undo"));
         undoButton.setEnabled(false);
@@ -73,10 +89,6 @@ public class FlowableBpmnEditorComponent extends Div {
         JmixButton fitButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.fitToView"));
         fitButton.addClickListener(event -> runBridgeCommand("fitToView"));
 
-        JmixButton validateButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.validate"));
-        validateButton.addClickListener(
-                event -> getElement().executeJs("window.EditlabBpmnEditor.validate($0)", getElement()));
-
         JmixButton exportXmlButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.exportXml"));
         exportXmlButton.addClickListener(event -> getElement().executeJs(
                 "window.EditlabBpmnEditor.downloadXml($0, $1)",
@@ -92,17 +104,20 @@ public class FlowableBpmnEditorComponent extends Div {
         dirtySpan = new Span(cleanMessage);
         dirtySpan.addClassName("editlab-bpmn-editor__dirty");
 
-        toolbar.add(
+        diagramToolbar.add(
                 undoButton,
                 redoButton,
                 zoomInButton,
                 zoomOutButton,
-                fitButton,
-                validateButton,
-                exportXmlButton,
-                exportSvgButton);
-        toolbar.add(dirtySpan);
-        toolbar.expand(dirtySpan);
+                fitButton);
+        if (chrome == EditorChrome.STANDALONE) {
+            JmixButton validateButton = toolbarButton(messages.getMessage(MSG_GROUP, "bpmnEditor.validate"));
+            validateButton.addClickListener(
+                    event -> getElement().executeJs("window.EditlabBpmnEditor.validate($0)", getElement()));
+            diagramToolbar.add(validateButton);
+        }
+        diagramToolbar.add(exportXmlButton, exportSvgButton, dirtySpan);
+        diagramToolbar.expand(dirtySpan);
 
         canvas = new Div();
         canvas.addClassName("editlab-bpmn-editor__canvas");
@@ -127,17 +142,40 @@ public class FlowableBpmnEditorComponent extends Div {
         body.setFlexGrow(1, editorHost);
         editorHost.setSizeFull();
 
-        add(toolbar, body);
+        if (chrome == EditorChrome.STANDALONE) {
+            add(diagramToolbar, body);
+        } else {
+            add(body);
+        }
+    }
+
+    /**
+     * Diagram controls (undo, zoom, export, dirty indicator) for embedding in a view toolbar on dedicated screens.
+     */
+    public HorizontalLayout getDiagramToolbar() {
+        return diagramToolbar;
+    }
+
+    public void setPropertiesPanelVisible(boolean visible) {
+        propertiesPanelVisible = visible;
+        properties.getElement().getClassList().set("editlab-bpmn-editor__properties--hidden", !visible);
+        getElement().executeJs(
+                "requestAnimationFrame(() => window.EditlabBpmnEditor.resize($0))", getElement());
+    }
+
+    public boolean isPropertiesPanelVisible() {
+        return propertiesPanelVisible;
+    }
+
+    private void runBridgeCommand(String command) {
+        getElement().executeJs("window.EditlabBpmnEditor." + command + "($0)", getElement());
     }
 
     private static JmixButton toolbarButton(String label) {
         JmixButton button = new JmixButton();
         button.setText(label);
+        button.addThemeVariants(ButtonVariant.LUMO_SMALL);
         return button;
-    }
-
-    private void runBridgeCommand(String command) {
-        getElement().executeJs("window.EditlabBpmnEditor." + command + "($0)", getElement());
     }
 
     /**

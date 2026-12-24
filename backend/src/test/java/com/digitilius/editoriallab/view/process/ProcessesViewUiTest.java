@@ -8,7 +8,6 @@ import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import io.jmix.flowui.ViewNavigators;
 import io.jmix.flowui.component.grid.DataGrid;
 import io.jmix.flowui.kit.component.button.JmixButton;
@@ -34,7 +33,7 @@ class ProcessesViewUiTest {
     ViewNavigators viewNavigators;
 
     @Test
-    void opensProcessesViewWithSeededDefinitionVersionsActionsAndEditor() {
+    void opensProcessesViewWithSeededDefinitionVersionsAndActions() {
         View<?> origin = UiTestUtils.getCurrentView();
         viewNavigators.view(origin, ProcessesView.class).navigate();
 
@@ -49,14 +48,10 @@ class ProcessesViewUiTest {
         assertThat(versionsDataGrid.getItems().getItems())
                 .anyMatch(v -> Integer.valueOf(1).equals(v.getVersionNo()));
 
-        assertActionPresent(processesView, "saveNewVersionButton", "saveNewVersionAction");
+        assertActionPresent(processesView, "openInEditorButton", "openInEditorAction");
         assertActionPresent(processesView, "diffPreviousButton", "diffPreviousAction");
         assertActionPresent(processesView, "diffClasspathButton", "diffClasspathAction");
         assertActionPresent(processesView, "deployVersionButton", "deployVersionAction");
-
-        VerticalLayout editorBox = UiTestUtils.getComponent(processesView, "editorBox");
-        assertThat(editorBox.getChildren())
-                .anyMatch(child -> child instanceof FlowableBpmnEditorComponent);
     }
 
     private static void assertActionPresent(ProcessesView view, String buttonId, String actionId) {

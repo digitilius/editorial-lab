@@ -33,47 +33,42 @@
         <dataLoadCoordinator auto="true"/>
     </facets>
     <actions>
-        <action id="saveNewVersionAction" text="msg://saveNewVersionAction.text"/>
+        <action id="openInEditorAction" text="msg://openInEditorAction.text"/>
         <action id="diffPreviousAction" text="msg://diffPreviousAction.text"/>
         <action id="diffClasspathAction" text="msg://diffClasspathAction.text"/>
         <action id="deployVersionAction" text="msg://deployVersionAction.text"/>
     </actions>
     <layout padding="false">
-        <hbox id="rootBox" width="100%" height="100%" padding="false" spacing="false"
-              classNames="editlab-processes-view">
-            <vbox id="sidebarBox" width="30em" minHeight="100%" padding="true" spacing="true"
-                  classNames="editlab-processes-view__sidebar">
-                <dataGrid id="definitionsDataGrid"
-                          width="100%"
-                          minHeight="8em"
-                          dataContainer="definitionsDc">
-                    <columns>
-                        <column property="key"/>
-                        <column property="name"/>
-                        <column key="deployedVersionNo" header="msg://deployedVersionNo.header"/>
-                    </columns>
-                </dataGrid>
-                <hbox id="buttonsPanel" classNames="buttons-panel" spacing="true">
-                    <button id="saveNewVersionButton" action="saveNewVersionAction"/>
-                    <button id="diffPreviousButton" action="diffPreviousAction"/>
-                    <button id="diffClasspathButton" action="diffClasspathAction"/>
-                    <button id="deployVersionButton" action="deployVersionAction"/>
-                </hbox>
-                <dataGrid id="versionsDataGrid"
-                          width="100%"
-                          minHeight="12em"
-                          dataContainer="versionsDc">
-                    <columns>
-                        <column property="versionNo" header="msg://versionNo.header"/>
-                        <column property="status" header="msg://status.header"/>
-                        <column property="createdBy" header="msg://createdBy.header"/>
-                        <column property="createdDate" header="msg://createdDate.header"/>
-                        <column key="deployedMarker" header="msg://deployedMarker.header"/>
-                    </columns>
-                </dataGrid>
-            </vbox>
-            <vbox id="editorBox" width="100%" height="100%" padding="false"
-                  classNames="editlab-processes-view__editor"/>
-        </hbox>
+        <vbox id="rootBox" width="100%" height="100%" padding="true" spacing="true"
+              classNames="editlab-processes-view editlab-processes-view--list">
+            <dataGrid id="definitionsDataGrid"
+                      width="100%"
+                      minHeight="10em"
+                      dataContainer="definitionsDc">
+                <columns>
+                    <column property="key"/>
+                    <column property="name"/>
+                    <column key="deployedVersionNo" header="msg://deployedVersionNo.header"/>
+                </columns>
+            </dataGrid>
+            <hbox id="buttonsPanel" classNames="buttons-panel" spacing="true">
+                <button id="openInEditorButton" action="openInEditorAction"/>
+                <button id="diffPreviousButton" action="diffPreviousAction"/>
+                <button id="diffClasspathButton" action="diffClasspathAction"/>
+                <button id="deployVersionButton" action="deployVersionAction"/>
+            </hbox>
+            <dataGrid id="versionsDataGrid"
+                      width="100%"
+                      minHeight="14em"
+                      dataContainer="versionsDc">
+                <columns>
+                    <column property="versionNo" header="msg://versionNo.header"/>
+                    <column property="status" header="msg://status.header"/>
+                    <column property="createdBy" header="msg://createdBy.header"/>
+                    <column property="createdDate" header="msg://createdDate.header"/>
+                    <column key="deployedMarker" header="msg://deployedMarker.header"/>
+                </columns>
+            </dataGrid>
+        </vbox>
     </layout>
 </view>
