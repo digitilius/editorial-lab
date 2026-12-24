@@ -54,8 +54,7 @@ public class UsageRecord extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private ModelConnection connection;
 
-    @NotNull
-    @Column(name = "OWN_KEY", nullable = false)
+    @Column(name = "OWN_KEY")
     private Boolean ownKey = false;
 
     @NotNull
@@ -93,8 +92,7 @@ public class UsageRecord extends BasicEntity {
     @Column(name = "ATTEMPT", nullable = false)
     private Integer attempt = 1;
 
-    @NotNull
-    @Column(name = "ESTIMATED", nullable = false)
+    @Column(name = "ESTIMATED")
     private Boolean estimated = false;
 
     public EditorialOffice getOffice() {
@@ -150,7 +148,7 @@ public class UsageRecord extends BasicEntity {
     }
 
     public void setOwnKey(Boolean ownKey) {
-        this.ownKey = ownKey;
+        this.ownKey = ownKey == null ? false : ownKey;
     }
 
     public UsageKind getKind() {
@@ -230,6 +228,6 @@ public class UsageRecord extends BasicEntity {
     }
 
     public void setEstimated(Boolean estimated) {
-        this.estimated = estimated;
+        this.estimated = estimated == null ? false : estimated;
     }
 }

@@ -3,6 +3,14 @@
 
 package com.digitilius.editoriallab.view.editorialoffice;
 
+import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
+import com.digitilius.editoriallab.checks.typography.TypographyRulesConfig;
+import com.digitilius.editoriallab.checks.typography.TypographyRulesConfigParser;
+import com.digitilius.editoriallab.checks.typography.TypographyRulesConfigWriter;
+import com.digitilius.editoriallab.checks.wave.CheckWaveDefaults;
+import com.digitilius.editoriallab.entity.CheckType;
+import com.digitilius.editoriallab.entity.Dictionary;
+import com.digitilius.editoriallab.entity.DictionaryKind;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.entity.Membership;
@@ -12,11 +20,14 @@ import com.digitilius.editoriallab.security.AdminPrincipalAccess;
 import com.digitilius.editoriallab.service.UsageMonthlyTotalsService;
 import com.digitilius.editoriallab.view.main.MainView;
 import com.vaadin.flow.component.checkbox.Checkbox;
+import io.jmix.flowui.component.checkboxgroup.JmixCheckboxGroup;
 import com.vaadin.flow.component.html.NativeLabel;
+import com.vaadin.flow.data.provider.Query;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.DataManager;
 import io.jmix.core.EntityStates;
-import io.jmix.core.LoadContext;
+import io.jmix.core.FetchPlan;
+import io.jmix.core.Messages;
 import io.jmix.core.querycondition.PropertyCondition;
 import io.jmix.flowui.Notifications;
 import io.jmix.flowui.kit.action.ActionPerformedEvent;
@@ -25,19 +36,29 @@ import io.jmix.flowui.model.InstanceContainer;
 import io.jmix.flowui.model.KeyValueCollectionContainer;
 import io.jmix.flowui.view.*;
 import io.jmix.flowui.view.StandardDetailView.BeforeSaveEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Route(value = "editorial-offices/:id", layout = MainView.class)
 @ViewController(id = "editlab_EditorialOffice.detail")
 @ViewDescriptor(path = "editorial-office-detail-view.xml")
 @EditedEntityContainer("officeDc")
 public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffice> {
+
+    private static final Logger log = LoggerFactory.getLogger(EditorialOfficeDetailView.class);
 
     @Autowired
     private DataManager dataManager;
@@ -49,6 +70,8 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
     private AdminPrincipalAccess adminPrincipalAccess;
     @Autowired
     private UsageMonthlyTotalsService usageMonthlyTotalsService;
+    @Autowired
+    private Messages messages;
 
     @ViewComponent
     private MessageBundle messageBundle;
@@ -57,6 +80,14 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
     @ViewComponent
     private Checkbox llmTraceEnabledField;
     @ViewComponent
+    private Checkbox typographyQuotesField;
+    @ViewComponent
+    private Checkbox typographyDashField;
+    @ViewComponent
+    private Checkbox typographyNbspField;
+    @ViewComponent
+    private JmixCheckboxGroup<CheckType> enabledChecksGroup;
+    @ViewComponent
     private CollectionLoader<UsageRecord> usageRecordsDl;
     @ViewComponent
     private KeyValueCollectionContainer monthlyTotalsDc;
@@ -64,45 +95,77 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
     private NativeLabel currentMonthUsageLabel;
 
     private boolean truncationWarningShown;
+    private String initialEnabledChecksRaw;
+    private String initialTypographyRulesRaw;
+    private Set<CheckType> initialEnabledChecksDisplay = Set.of();
+    private TypographyRulesConfig initialTypographyDisplay =
+            new TypographyRulesConfig(true, true, true);
+    private boolean settingsUiInitialized;
 
     @Subscribe
     public void onInit(final InitEvent event) {
         usageRecordsDl.addPostLoadListener(loadEvent -> refreshUsageAggregates());
+        enabledChecksGroup.setItems(CheckType.class);
+        enabledChecksGroup.setItemLabelGenerator(
+                type -> messages.getMessage("com.digitilius.editoriallab.entity/CheckType." + type.name()));
     }
 
-    @Install(to = "settingsDl", target = Target.DATA_LOADER)
-    private List<OfficeSettings> settingsDlLoadDelegate(LoadContext<OfficeSettings> loadContext) {
+    /**
+     * Loads the office settings row, or creates a transient one with defaults when the office is new
+     * or has no settings yet. Done explicitly instead of through {@code settingsDl}: an instance loader
+     * without entity id and without query skips loading (and its delegate) entirely.
+     */
+    private void loadSettings() {
         EditorialOffice office = getEditedEntity();
-        UUID officeId = office.getId();
-        if (officeId == null) {
-            return List.of();
+        OfficeSettings settings = null;
+        if (office.getId() != null && !entityStates.isNew(office)) {
+            settings = dataManager.load(OfficeSettings.class)
+                    .query("select s from editlab_OfficeSettings s where s.office.id = :officeId")
+                    .parameter("officeId", office.getId())
+                    .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
+                            .add("styleguide", FetchPlan.BASE)
+                            .add("glossary", FetchPlan.BASE))
+                    .optional()
+                    .orElse(null);
         }
-        List<OfficeSettings> loaded = dataManager.load(OfficeSettings.class)
-                .query("select s from editlab_OfficeSettings s where s.office.id = :officeId")
-                .parameter("officeId", officeId)
-                .list();
-        if (loaded.isEmpty()) {
-            OfficeSettings created = dataManager.create(OfficeSettings.class);
-            created.setOffice(office);
-            return List.of(created);
+        if (settings == null) {
+            settings = dataManager.create(OfficeSettings.class);
+            settings.setOffice(office);
+            settings.setLlmTraceEnabled(false);
         }
-        return loaded;
+        settingsDc.setItem(settings);
     }
 
     @Subscribe
     public void onBeforeShow(final BeforeShowEvent event) {
-        if (!entityStates.isNew(getEditedEntity())) {
-            getViewData().loadAll();
-        } else {
+        getViewData().loadAll();
+        loadSettings();
+        syncSettingsUiFromEntity();
+        llmTraceEnabledField.setReadOnly(!adminPrincipalAccess.isAdminOrSystem());
+        if (entityStates.isNew(getEditedEntity())) {
             refreshUsageAggregates();
         }
-        llmTraceEnabledField.setReadOnly(!adminPrincipalAccess.isAdminOrSystem());
+    }
+
+    @Subscribe(id = "settingsDc", target = Target.DATA_CONTAINER)
+    public void onSettingsDcItemChange(final InstanceContainer.ItemChangeEvent<OfficeSettings> event) {
+        if (event.getItem() != null) {
+            syncSettingsUiFromEntity();
+        }
     }
 
     @Subscribe(id = "officeDc", target = Target.DATA_CONTAINER)
     public void onOfficeDcItemPropertyChange(final InstanceContainer.ItemPropertyChangeEvent<EditorialOffice> event) {
         if ("monthlyLimitRub".equals(event.getProperty())) {
             refreshCurrentMonthUsageLabel();
+        }
+    }
+
+    @Subscribe
+    public void onValidation(final ValidationEvent event) {
+        Collection<CheckType> selected = effectiveEnabledChecksSelection();
+        if (selected.isEmpty()) {
+            event.getErrors().add(messageBundle.getMessage("enabledChecks.required"));
         }
     }
 
@@ -134,8 +197,148 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
             if (settings.getOffice() == null) {
                 settings.setOffice(getEditedEntity());
             }
-            event.getDataContext().merge(settings);
+            applySettingsUiToEntity(settings);
+            if (shouldPersistSettings(settings)) {
+                event.getDataContext().merge(settings);
+            }
         }
+    }
+
+    private boolean shouldPersistSettings(OfficeSettings settings) {
+        if (!settingsUiInitialized) {
+            return false;
+        }
+        boolean storedEnabledBlank = initialEnabledChecksRaw == null || initialEnabledChecksRaw.isBlank();
+        boolean storedTypographyBlank = initialTypographyRulesRaw == null || initialTypographyRulesRaw.isBlank();
+        boolean enabledAtDefault = effectiveEnabledChecksSelection()
+                .equals(new LinkedHashSet<>(CheckWaveDefaults.MVP_ENABLED_WHEN_UNSET));
+        TypographyRulesConfig currentTypography = new TypographyRulesConfig(
+                Boolean.TRUE.equals(typographyQuotesField.getValue()),
+                Boolean.TRUE.equals(typographyDashField.getValue()),
+                Boolean.TRUE.equals(typographyNbspField.getValue()));
+        boolean typographyAtDefault = currentTypography.equals(new TypographyRulesConfig(true, true, true));
+        return !(entityStates.isNew(settings)
+                && storedEnabledBlank
+                && storedTypographyBlank
+                && enabledAtDefault
+                && typographyAtDefault
+                && !Boolean.TRUE.equals(settings.getLlmTraceEnabled())
+                && settings.getStyleguide() == null
+                && settings.getGlossary() == null);
+    }
+
+    @Install(to = "styleguideField", subject = "itemsFetchCallback")
+    private Stream<Dictionary> styleguideFieldItemsFetchCallback(Query<Dictionary, String> query) {
+        return dictionaryItemsFetch(query, DictionaryKind.STYLEGUIDE);
+    }
+
+    @Install(to = "glossaryField", subject = "itemsFetchCallback")
+    private Stream<Dictionary> glossaryFieldItemsFetchCallback(Query<Dictionary, String> query) {
+        return dictionaryItemsFetch(query, DictionaryKind.GLOSSARY);
+    }
+
+    private Stream<Dictionary> dictionaryItemsFetch(Query<Dictionary, String> query, DictionaryKind kind) {
+        EditorialOffice office = getEditedEntity();
+        String filter = query.getFilter().orElse("");
+        String search = "%" + filter + "%";
+        List<Dictionary> items = dataManager.load(Dictionary.class)
+                .query("""
+                        select d from editlab_Dictionary d
+                        where d.office = :office
+                          and d.kind = :kind
+                          and lower(d.name) like lower(:search)
+                        order by d.name
+                        """)
+                .parameter("office", office)
+                .parameter("kind", kind.getId())
+                .parameter("search", search)
+                .firstResult(query.getOffset())
+                .maxResults(query.getLimit())
+                .list();
+        Dictionary selected = kind == DictionaryKind.STYLEGUIDE
+                ? settingsDc.getItemOrNull() != null ? settingsDc.getItem().getStyleguide() : null
+                : settingsDc.getItemOrNull() != null ? settingsDc.getItem().getGlossary() : null;
+        if (selected != null && items.stream().noneMatch(d -> d.getId().equals(selected.getId()))) {
+            items = new ArrayList<>(items);
+            items.addFirst(selected);
+        }
+        return items.stream();
+    }
+
+    private void syncSettingsUiFromEntity() {
+        OfficeSettings settings = settingsDc.getItemOrNull();
+        if (settings == null) {
+            return;
+        }
+        initialEnabledChecksRaw = settings.getEnabledChecks();
+        initialTypographyRulesRaw = settings.getTypographyRules();
+
+        Set<CheckType> displayChecks = resolveDisplayEnabledChecks(initialEnabledChecksRaw);
+        initialEnabledChecksDisplay = Set.copyOf(displayChecks);
+        enabledChecksGroup.setValue(new LinkedHashSet<>(displayChecks));
+
+        TypographyRulesConfig typography = TypographyRulesConfigParser.parse(initialTypographyRulesRaw, log);
+        initialTypographyDisplay = typography;
+        typographyQuotesField.setValue(typography.quotesRu());
+        typographyDashField.setValue(typography.dash());
+        typographyNbspField.setValue(typography.nbsp());
+        settingsUiInitialized = true;
+    }
+
+    private void applySettingsUiToEntity(OfficeSettings settings) {
+        if (!settingsUiInitialized) {
+            return;
+        }
+        settings.setEnabledChecks(serializeEnabledChecks(effectiveEnabledChecksSelection()));
+
+        TypographyRulesConfig currentTypography = new TypographyRulesConfig(
+                Boolean.TRUE.equals(typographyQuotesField.getValue()),
+                Boolean.TRUE.equals(typographyDashField.getValue()),
+                Boolean.TRUE.equals(typographyNbspField.getValue()));
+        boolean storedTypographyBlank = initialTypographyRulesRaw == null || initialTypographyRulesRaw.isBlank();
+        boolean typographyAllDefaults = currentTypography.equals(new TypographyRulesConfig(true, true, true));
+        boolean typographyUnchanged = currentTypography.equals(initialTypographyDisplay);
+        boolean keepTypographyBlank = storedTypographyBlank && typographyAllDefaults && typographyUnchanged;
+        settings.setTypographyRules(TypographyRulesConfigWriter.serialize(
+                currentTypography,
+                initialTypographyRulesRaw,
+                keepTypographyBlank));
+    }
+
+    private Set<CheckType> effectiveEnabledChecksSelection() {
+        Collection<CheckType> selectedRaw = enabledChecksGroup.getValue();
+        return selectedRaw == null ? new LinkedHashSet<>() : new LinkedHashSet<>(selectedRaw);
+    }
+
+    private Set<CheckType> resolveDisplayEnabledChecks(String stored) {
+        List<String> parsed = ApiMapperSupport.parseEnabledChecks(stored);
+        if (parsed.isEmpty()) {
+            return new LinkedHashSet<>(CheckWaveDefaults.MVP_ENABLED_WHEN_UNSET);
+        }
+        LinkedHashSet<CheckType> result = new LinkedHashSet<>();
+        for (CheckType type : CheckType.values()) {
+            if (parsed.contains(type.getId())) {
+                result.add(type);
+            }
+        }
+        return result;
+    }
+
+    private String serializeEnabledChecks(Set<CheckType> selected) {
+        if (selected.isEmpty()) {
+            return null;
+        }
+        Set<CheckType> mvp = new LinkedHashSet<>(CheckWaveDefaults.MVP_ENABLED_WHEN_UNSET);
+        boolean storedWasBlank = initialEnabledChecksRaw == null || initialEnabledChecksRaw.isBlank();
+        boolean selectionMatchesMvp = selected.equals(mvp);
+        boolean unchangedFromInitial = selected.equals(initialEnabledChecksDisplay);
+        if (storedWasBlank && unchangedFromInitial && selectionMatchesMvp) {
+            return null;
+        }
+        return selected.stream()
+                .sorted(java.util.Comparator.comparing(CheckType::ordinal))
+                .map(CheckType::getId)
+                .collect(Collectors.joining(","));
     }
 
     private void refreshUsageAggregates() {

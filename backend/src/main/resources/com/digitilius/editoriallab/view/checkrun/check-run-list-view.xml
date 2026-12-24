@@ -43,7 +43,7 @@
         <action id="refreshQueueAction" text="msg://CheckRunListView.refresh"/>
     </actions>
     <layout>
-        <genericFilter id="genericFilter"
+        <genericFilter id="genericFilter" opened="false"
                        dataLoader="runsDl">
             <properties include="office,status,checkType,startedAt,wave"/>
         </genericFilter>

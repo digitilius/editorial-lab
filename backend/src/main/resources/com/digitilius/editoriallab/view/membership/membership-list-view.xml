@@ -27,7 +27,7 @@
         </urlQueryParameters>
     </facets>
     <layout>
-        <genericFilter id="genericFilter"
+        <genericFilter id="genericFilter" opened="false"
                        dataLoader="membershipsDl">
             <properties include="office,user,role,active"/>
         </genericFilter>

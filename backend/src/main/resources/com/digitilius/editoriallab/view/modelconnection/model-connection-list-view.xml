@@ -27,7 +27,7 @@
         </urlQueryParameters>
     </facets>
     <layout>
-        <genericFilter id="genericFilter"
+        <genericFilter id="genericFilter" opened="false"
                        dataLoader="modelConnectionsDl">
             <properties include=".*"/>
         </genericFilter>

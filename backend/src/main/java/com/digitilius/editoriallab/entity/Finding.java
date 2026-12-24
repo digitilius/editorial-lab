@@ -64,8 +64,7 @@ public class Finding extends BasicEntity {
     @Column(name = "SUGGESTION")
     private String suggestion;
 
-    @NotNull
-    @Column(name = "AUTO_FIX", nullable = false)
+    @Column(name = "AUTO_FIX")
     private Boolean autoFix = false;
 
     @NotNull
@@ -100,12 +99,10 @@ public class Finding extends BasicEntity {
     @Column(name = "FINGERPRINT", length = 255)
     private String fingerprint;
 
-    @NotNull
-    @Column(name = "PLACE_NOT_FOUND", nullable = false)
+    @Column(name = "PLACE_NOT_FOUND")
     private Boolean placeNotFound = false;
 
-    @NotNull
-    @Column(name = "NEEDS_RECHECK", nullable = false)
+    @Column(name = "NEEDS_RECHECK")
     private Boolean needsRecheck = false;
 
     /**
@@ -186,7 +183,7 @@ public class Finding extends BasicEntity {
     }
 
     public void setAutoFix(Boolean autoFix) {
-        this.autoFix = autoFix;
+        this.autoFix = autoFix == null ? false : autoFix;
     }
 
     public FindingStatus getStatus() {
@@ -258,7 +255,7 @@ public class Finding extends BasicEntity {
     }
 
     public void setPlaceNotFound(Boolean placeNotFound) {
-        this.placeNotFound = placeNotFound;
+        this.placeNotFound = placeNotFound == null ? false : placeNotFound;
     }
 
     public Boolean getNeedsRecheck() {
@@ -266,7 +263,7 @@ public class Finding extends BasicEntity {
     }
 
     public void setNeedsRecheck(Boolean needsRecheck) {
-        this.needsRecheck = needsRecheck;
+        this.needsRecheck = needsRecheck == null ? false : needsRecheck;
     }
 
     public Membership getCreatedByMembership() {

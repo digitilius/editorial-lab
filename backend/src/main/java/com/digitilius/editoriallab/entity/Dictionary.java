@@ -34,7 +34,7 @@ public class Dictionary extends BasicEntity {
     @Column(name = "NAME", length = 255)
     private String name;
 
-    @Column(name = "IS_DEFAULT", nullable = false)
+    @Column(name = "IS_DEFAULT")
     private Boolean isDefault = false;
 
     public EditorialOffice getOffice() {
@@ -66,6 +66,6 @@ public class Dictionary extends BasicEntity {
     }
 
     public void setIsDefault(Boolean isDefault) {
-        this.isDefault = isDefault;
+        this.isDefault = isDefault == null ? false : isDefault;
     }
 }

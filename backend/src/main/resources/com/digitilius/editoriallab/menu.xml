@@ -1,27 +1,35 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <menu-config xmlns="http://jmix.io/schema/flowui/menu">
 
-    <menu id="application" title="msg://com.digitilius.editoriallab/menu.application.title" opened="true">
-        <item view="editlab_EditorialOffice.list"
-              title="msg://com.digitilius.editoriallab.view.editorialoffice/EditorialOfficeListView.title"/>
-        <item view="editlab_User.list"
-              title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
-        <item view="editlab_Membership.list"
-              title="msg://com.digitilius.editoriallab.view.membership/MembershipListView.title"/>
-        <item view="editlab_Prompt.list"
-              title="msg://com.digitilius.editoriallab.view.prompt/PromptListView.title"/>
-        <item view="editlab_LlmTrace.list"
-              title="msg://com.digitilius.editoriallab.view.llmtrace/LlmTraceListView.title"/>
-        <item view="editlab_UsageRecord.list"
-              title="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.title"/>
-        <item view="editlab_CheckRun.list"
-              title="msg://com.digitilius.editoriallab.view.checkrun/CheckRunListView.title"/>
-        <item view="editlab_Article.list"
-              title="msg://com.digitilius.editoriallab.view.article/ArticleListView.title"/>
-        <item view="editlab_Processes"
-              title="msg://com.digitilius.editoriallab.view.process/ProcessesView.title"/>
-        <item view="editlab_ModelConnection.list"
-              title="msg://com.digitilius.editoriallab.view.modelconnection/ModelConnectionListView.title"/>
+    <menu id="application" title="msg://com.digitilius.editoriallab/menu.application.title">
+        <menu id="menu.group.officesUsers" title="msg://com.digitilius.editoriallab/menu.group.officesUsers" opened="true">
+            <item view="editlab_EditorialOffice.list"
+                  title="msg://com.digitilius.editoriallab.view.editorialoffice/EditorialOfficeListView.title"/>
+            <item view="editlab_User.list"
+                  title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
+            <item view="editlab_Membership.list"
+                  title="msg://com.digitilius.editoriallab.view.membership/MembershipListView.title"/>
+        </menu>
+        <menu id="menu.group.processesChecks" title="msg://com.digitilius.editoriallab/menu.group.processesChecks" opened="true">
+            <item view="editlab_Processes"
+                  title="msg://com.digitilius.editoriallab.view.process/ProcessesView.title"/>
+            <item view="editlab_Article.list"
+                  title="msg://com.digitilius.editoriallab.view.article/ArticleListView.title"/>
+            <item view="editlab_CheckRun.list"
+                  title="msg://com.digitilius.editoriallab.view.checkrun/CheckRunListView.title"/>
+        </menu>
+        <menu id="menu.group.llmPrompts" title="msg://com.digitilius.editoriallab/menu.group.llmPrompts" opened="true">
+            <item view="dllm_LlmConnection.list"
+                  title="msg://online.digitilius.llmconnection.flowui.view.llmconnection/llmConnectionListView.title"/>
+            <item view="editlab_ModelConnection.list"
+                  title="msg://com.digitilius.editoriallab.view.modelconnection/ModelConnectionListView.title"/>
+            <item view="editlab_Prompt.list"
+                  title="msg://com.digitilius.editoriallab.view.prompt/PromptListView.title"/>
+            <item view="editlab_LlmTrace.list"
+                  title="msg://com.digitilius.editoriallab.view.llmtrace/LlmTraceListView.title"/>
+            <item view="editlab_UsageRecord.list"
+                  title="msg://com.digitilius.editoriallab.view.usagerecord/UsageRecordListView.title"/>
+        </menu>
     </menu>
 
 </menu-config>

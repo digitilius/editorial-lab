@@ -42,6 +42,8 @@ public class LoginView extends StandardView implements LocaleChangeObserver {
 
     private static final Logger log = LoggerFactory.getLogger(LoginView.class);
 
+    private static final String EXPLICIT_LOGIN_LOCALE_ATTR = LoginView.class.getName() + ".explicitLocale";
+
     @Autowired
     private CoreProperties coreProperties;
 
@@ -89,7 +91,31 @@ public class LoginView extends StandardView implements LocaleChangeObserver {
 
         ComponentUtils.setItemsMap(login, locales);
 
-        login.setSelectedLocale(VaadinSession.getCurrent().getLocale());
+        VaadinSession session = VaadinSession.getCurrent();
+        Locale selected;
+        if (Boolean.TRUE.equals(session.getAttribute(EXPLICIT_LOGIN_LOCALE_ATTR))) {
+            selected = session.getLocale();
+            if (!locales.containsKey(selected)) {
+                selected = defaultLoginLocale(locales);
+            }
+        } else {
+            selected = defaultLoginLocale(locales);
+            session.setLocale(selected);
+        }
+        login.setSelectedLocale(selected);
+
+        login.addLocaleChangedListener(event -> {
+            session.setAttribute(EXPLICIT_LOGIN_LOCALE_ATTR, Boolean.TRUE);
+            session.setLocale(event.getValue());
+        });
+    }
+
+    private static Locale defaultLoginLocale(LinkedHashMap<Locale, String> locales) {
+        Locale russian = Locale.forLanguageTag("ru");
+        if (locales.containsKey(russian)) {
+            return russian;
+        }
+        return locales.keySet().iterator().next();
     }
 
     private void initDefaultCredentials() {

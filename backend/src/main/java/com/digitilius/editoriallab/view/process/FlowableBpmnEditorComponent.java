@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
 import com.digitilius.editoriallab.process.validation.BpmnValidationCodes;
 import com.digitilius.editoriallab.process.validation.BpmnValidationResult;
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.html.Div;
@@ -191,14 +192,19 @@ public class FlowableBpmnEditorComponent extends Div {
     @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
+        String uiLanguage = "ru";
+        if (UI.getCurrent() != null && UI.getCurrent().getLocale() != null) {
+            uiLanguage = UI.getCurrent().getLocale().getLanguage();
+        }
         getElement().executeJs(
-                "window.EditlabBpmnEditor.init($0, $1, $2, $3, $4, $5)",
+                "window.EditlabBpmnEditor.init($0, $1, $2, $3, $4, $5, $6)",
                 getElement(),
                 canvas.getElement(),
                 properties.getElement(),
                 pendingXml,
                 BpmnExecutorOptions.toJson(),
-                issuesPanel.getElement());
+                issuesPanel.getElement(),
+                uiLanguage);
     }
 
     @Override

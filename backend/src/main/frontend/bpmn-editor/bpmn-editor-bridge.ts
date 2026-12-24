@@ -5,11 +5,15 @@ import {
   FlowableBpmnEditor,
   type Diagnostic,
   type ExternalValidator,
+  type Locale,
 } from '@digitilius/flowable-bpmn-editor';
 
 import { coerceExecutorOptions, DATA_PROVIDER_KEY } from './editlab-extension/assignment/executorOptions';
 import { createEditlabExtension } from './editlab-extension';
-import { EDITLAB_TRANSLATIONS } from './editlab-extension/locale/editlabTranslations';
+import {
+  EDITLAB_TRANSLATIONS,
+  EDITLAB_TRANSLATIONS_EN,
+} from './editlab-extension/locale/editlabTranslations';
 
 const MAX_ZOOM = 4;
 const MIN_ZOOM = 0.2;
@@ -284,6 +288,20 @@ async function importXml(editor: FlowableBpmnEditor, xml: string, host: HTMLElem
   }
 }
 
+function resolveEditorLocale(languageTag?: string | null): {
+  locale: Locale;
+  translations?: Record<string, string>;
+} {
+  const lang = (languageTag ?? 'ru').toLowerCase().split('-')[0];
+  if (lang === 'ru') {
+    return { locale: 'ru', translations: EDITLAB_TRANSLATIONS };
+  }
+  if (lang === 'en') {
+    return { locale: 'en', translations: EDITLAB_TRANSLATIONS_EN };
+  }
+  return { locale: 'en' };
+}
+
 export async function init(
   host: HTMLElement,
   canvas: HTMLElement,
@@ -291,6 +309,7 @@ export async function init(
   xml?: string | null,
   executorOptionsJson?: string | null,
   issuesPanel?: HTMLElement | null,
+  uiLanguage?: string | null,
 ): Promise<void> {
   const state = stateFor(host);
   state.issuesPanel = issuesPanel ?? undefined;
@@ -312,10 +331,16 @@ export async function init(
   const editlab = createEditlabExtension({
     getExecutorOptions: () => options,
   });
+  const localeOptions = resolveEditorLocale(uiLanguage);
   const editor = new FlowableBpmnEditor({
     container: canvas,
     propertiesPanelContainer: properties,
-    locale: { locale: 'ru', translations: EDITLAB_TRANSLATIONS },
+    locale: {
+      locale: localeOptions.locale,
+      ...(localeOptions.translations
+        ? { translations: localeOptions.translations }
+        : {}),
+    },
     dataProviders: { [DATA_PROVIDER_KEY]: options },
     additionalModules: editlab.additionalModules,
     moddleExtensions: editlab.moddleExtensions,

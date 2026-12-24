@@ -72,9 +72,10 @@
     <layout>
         <formLayout id="officeForm" dataContainer="officeDc">
             <textField id="nameField" property="name"/>
-            <textField id="slugField" property="slug"/>
+            <textField id="slugField" property="slug" helperText="msg://slug.helper"/>
             <comboBox id="statusField" property="status"/>
-            <textField id="monthlyLimitRubField" property="monthlyLimitRub"/>
+            <textField id="monthlyLimitRubField" property="monthlyLimitRub"
+                       helperText="msg://monthlyLimitRub.helper"/>
         </formLayout>
         <tabSheet id="tabs" width="100%">
             <tab id="membershipsTab" label="msg://membershipsTab.label">
@@ -111,39 +112,20 @@
             </tab>
             <tab id="settingsTab" label="msg://settingsTab.label">
                 <formLayout id="settingsForm" dataContainer="settingsDc">
-                    <textArea id="typographyRulesField" property="typographyRules" height="8em"/>
-                    <textArea id="enabledChecksField" property="enabledChecks" height="4em"/>
-                    <entityComboBox id="styleguideField" property="styleguide">
-                        <itemsQuery class="com.digitilius.editoriallab.entity.Dictionary"
-                                    searchStringFormat="(?i)%${inputString}%"
-                                    escapeValueForLike="true">
-                            <query>
-                                <![CDATA[
-                                    select d from editlab_Dictionary d
-                                    where d.office = :container_officeDc
-                                      and d.kind = 'styleguide'
-                                      and lower(d.name) like lower(:searchString)
-                                    order by d.name
-                                ]]>
-                            </query>
-                        </itemsQuery>
-                    </entityComboBox>
-                    <entityComboBox id="glossaryField" property="glossary">
-                        <itemsQuery class="com.digitilius.editoriallab.entity.Dictionary"
-                                    searchStringFormat="(?i)%${inputString}%"
-                                    escapeValueForLike="true">
-                            <query>
-                                <![CDATA[
-                                    select d from editlab_Dictionary d
-                                    where d.office = :container_officeDc
-                                      and d.kind = 'glossary'
-                                      and lower(d.name) like lower(:searchString)
-                                    order by d.name
-                                ]]>
-                            </query>
-                        </itemsQuery>
-                    </entityComboBox>
-                    <checkbox id="llmTraceEnabledField" property="llmTraceEnabled"/>
+                    <checkbox id="typographyQuotesField" label="msg://typography.quotes.label"
+                              helperText="msg://typography.quotes.helper"/>
+                    <checkbox id="typographyDashField" label="msg://typography.dash.label"
+                              helperText="msg://typography.dash.helper"/>
+                    <checkbox id="typographyNbspField" label="msg://typography.nbsp.label"
+                              helperText="msg://typography.nbsp.helper"/>
+                    <checkboxGroup id="enabledChecksGroup" label="msg://com.digitilius.editoriallab.entity/OfficeSettings.enabledChecks"
+                                 helperText="msg://enabledChecks.helper"/>
+                    <entityComboBox id="styleguideField" property="styleguide"
+                                    helperText="msg://styleguide.helper"/>
+                    <entityComboBox id="glossaryField" property="glossary"
+                                    helperText="msg://glossary.helper"/>
+                    <checkbox id="llmTraceEnabledField" property="llmTraceEnabled"
+                              helperText="msg://llmTraceEnabled.helper"/>
                 </formLayout>
             </tab>
             <tab id="usageTab" label="msg://usageTab.label">

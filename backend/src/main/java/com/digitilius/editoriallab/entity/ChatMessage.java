@@ -64,8 +64,7 @@ public class ChatMessage extends BasicEntity {
     @Column(name = "PROPOSAL_STATUS", length = 50)
     private String proposalStatus;
 
-    @NotNull
-    @Column(name = "INTERRUPTED", nullable = false)
+    @Column(name = "INTERRUPTED")
     private Boolean interrupted = false;
 
     @JoinColumn(name = "PROMPT_VERSION_ID")
@@ -154,7 +153,7 @@ public class ChatMessage extends BasicEntity {
     }
 
     public void setInterrupted(Boolean interrupted) {
-        this.interrupted = interrupted;
+        this.interrupted = interrupted == null ? false : interrupted;
     }
 
     public PromptVersion getPromptVersion() {

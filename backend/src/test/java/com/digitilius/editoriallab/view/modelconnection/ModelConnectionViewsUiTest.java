@@ -11,7 +11,9 @@ import io.jmix.core.SaveContext;
 import io.jmix.core.security.SystemAuthenticator;
 import io.jmix.data.PersistenceHints;
 import io.jmix.flowui.ViewNavigators;
+import io.jmix.flowui.component.combobox.EntityComboBox;
 import io.jmix.flowui.kit.component.button.JmixButton;
+import online.digitilius.llmconnection.entity.LlmConnection;
 import io.jmix.flowui.testassist.FlowuiTestAssistConfiguration;
 import io.jmix.flowui.testassist.UiTest;
 import io.jmix.flowui.testassist.UiTestUtils;
@@ -64,6 +66,33 @@ class ModelConnectionViewsUiTest {
     }
 
     @Test
+    void detailViewUsesLlmConnectionBindingField() {
+        LlmConnection freeLlm = trackLlmConnection("ui-bind-llm-" + System.nanoTime());
+
+        viewNavigators.detailView(UiTestUtils.getCurrentView(), ModelConnection.class)
+                .newEntity()
+                .withViewClass(ModelConnectionDetailView.class)
+                .navigate();
+
+        ModelConnectionDetailView detailView = UiTestUtils.getCurrentView();
+        @SuppressWarnings("unchecked")
+        EntityComboBox<LlmConnection> llmField =
+                (EntityComboBox<LlmConnection>) UiTestUtils.getComponent(detailView, "llmConnectionField");
+        assertThat(llmField).isNotNull();
+
+        ModelConnection entity = detailView.getEditedEntity();
+        entity.setLlmConnection(freeLlm);
+        detailView.save();
+
+        ModelConnection saved = dataManager.load(ModelConnection.class)
+                .query("select mc from editlab_ModelConnection mc where mc.llmConnection.id = :llmId")
+                .parameter("llmId", freeLlm.getId())
+                .one();
+        modelConnections.add(saved);
+        assertThat(saved.getLlmConnection().getId()).isEqualTo(freeLlm.getId());
+    }
+
+    @Test
     void detailViewShowsCheckConnectionButtonForSavedConnection() {
         ModelConnection connection = trackPlatformConnection();
 
@@ -104,10 +133,10 @@ class ModelConnectionViewsUiTest {
         llmConnections.clear();
     }
 
-    private ModelConnection trackPlatformConnection() {
+    private LlmConnection trackLlmConnection(String codePrefix) {
         LlmConnection llm = systemAuthenticator.withSystem(() -> {
             LlmConnection connection = dataManager.create(LlmConnection.class);
-            connection.setCode("ui-check-llm-" + System.nanoTime());
+            connection.setCode(codePrefix);
             connection.setName("UI check LLM");
             connection.setEnabled(true);
             connection.setProvider(LlmProviders.OPENAI_COMPATIBLE);
@@ -117,6 +146,11 @@ class ModelConnectionViewsUiTest {
             return dataManager.save(connection);
         });
         llmConnections.add(llm);
+        return llm;
+    }
+
+    private ModelConnection trackPlatformConnection() {
+        LlmConnection llm = trackLlmConnection("ui-check-llm-" + System.nanoTime());
 
         ModelConnection modelConnection = dataManager.create(ModelConnection.class);
         modelConnection.setLlmConnection(llm);

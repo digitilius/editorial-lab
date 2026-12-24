@@ -51,7 +51,7 @@ public class OfficeSettings extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     private Dictionary glossary;
 
-    @Column(name = "LLM_TRACE_ENABLED", nullable = false)
+    @Column(name = "LLM_TRACE_ENABLED")
     private Boolean llmTraceEnabled = false;
 
     @JoinColumn(name = "DEFAULT_MODEL_CONNECTION_ID")
@@ -109,7 +109,7 @@ public class OfficeSettings extends BasicEntity {
     }
 
     public void setLlmTraceEnabled(Boolean llmTraceEnabled) {
-        this.llmTraceEnabled = llmTraceEnabled;
+        this.llmTraceEnabled = llmTraceEnabled == null ? false : llmTraceEnabled;
     }
 
     public ModelConnection getDefaultModelConnection() {

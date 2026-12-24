@@ -4,39 +4,26 @@
 package com.digitilius.editoriallab.view.modelconnection;
 
 import com.digitilius.editoriallab.entity.ModelConnection;
-import com.digitilius.editoriallab.service.LlmProviderDataResidency;
-import com.digitilius.editoriallab.service.ModelConnectionAdminSaveCommand;
 import com.digitilius.editoriallab.service.ModelConnectionCheckResult;
 import com.digitilius.editoriallab.service.ModelConnectionCheckService;
-import com.digitilius.editoriallab.service.ModelConnectionReadModel;
-import com.digitilius.editoriallab.service.ModelConnectionService;
 import com.digitilius.editoriallab.view.main.MainView;
 import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.component.ClickEvent;
-import com.vaadin.flow.component.combobox.ComboBox;
-import com.vaadin.flow.component.textfield.PasswordField;
-import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.provider.Query;
 import com.vaadin.flow.router.Route;
 import io.jmix.core.DataManager;
 import io.jmix.core.EntityStates;
-import io.jmix.core.FetchPlan;
 import io.jmix.flowui.Notifications;
-import io.jmix.flowui.component.checkbox.JmixCheckbox;
+import io.jmix.flowui.component.combobox.EntityComboBox;
 import io.jmix.flowui.component.textfield.TypedTextField;
 import io.jmix.flowui.kit.component.button.JmixButton;
-import io.jmix.flowui.view.EditedEntityContainer;
-import io.jmix.flowui.view.MessageBundle;
-import io.jmix.flowui.view.StandardDetailView;
-import io.jmix.flowui.view.StandardDetailView.BeforeSaveEvent;
-import io.jmix.flowui.view.Subscribe;
-import io.jmix.flowui.view.ViewComponent;
-import io.jmix.flowui.view.ViewController;
-import io.jmix.flowui.view.ViewDescriptor;
-import online.digitilius.llmconnection.entity.LlmProviders;
-import online.digitilius.llmconnection.runtime.LlmProviderRegistry;
+import io.jmix.flowui.view.*;
+import online.digitilius.llmconnection.entity.LlmConnection;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Route(value = "model-connections/:id", layout = MainView.class)
 @ViewController(id = "editlab_ModelConnection.detail")
@@ -47,11 +34,7 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
     @Autowired
     private ModelConnectionCheckService modelConnectionCheckService;
     @Autowired
-    private ModelConnectionService modelConnectionService;
-    @Autowired
     private Notifications notifications;
-    @Autowired
-    private LlmProviderRegistry providerRegistry;
     @Autowired
     private DataManager dataManager;
     @Autowired
@@ -60,47 +43,36 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
     @ViewComponent
     private MessageBundle messageBundle;
     @ViewComponent
-    private ComboBox<String> providerField;
+    private EntityComboBox<LlmConnection> llmConnectionField;
     @ViewComponent
-    private TypedTextField<String> chatModelField;
+    private TypedTextField<String> llmProviderField;
     @ViewComponent
-    private TypedTextField<String> baseUrlField;
-    @ViewComponent
-    private JmixCheckbox llmEnabledField;
-    @ViewComponent
-    private PasswordField apiKeyField;
-    @ViewComponent
-    private TextField dataLeavesRussiaField;
+    private TypedTextField<String> llmModelField;
     @ViewComponent
     private JmixButton checkConnectionButton;
-
-    @Subscribe
-    public void onInit(final InitEvent event) {
-        providerField.setItems(providerRegistry.providerIds());
-    }
 
     @Subscribe
     public void onInitEntity(final InitEntityEvent<ModelConnection> event) {
         event.getEntity().setActive(true);
         event.getEntity().setSupportsWebSearch(false);
-        providerField.setValue(LlmProviders.OPENAI_COMPATIBLE);
-        llmEnabledField.setValue(true);
-        refreshDataResidencyHint(providerField.getValue());
     }
 
     @Subscribe
     public void onBeforeShow(final BeforeShowEvent event) {
         checkConnectionButton.setVisible(!entityStates.isNew(getEditedEntity()));
-        if (!entityStates.isNew(getEditedEntity())) {
-            ModelConnectionReadModel read = modelConnectionService.getForAdmin(getEditedEntity().getId());
-            providerField.setValue(read.provider());
-            chatModelField.setValue(read.model());
-            baseUrlField.setValue(read.baseUrl() != null ? read.baseUrl() : "");
-            var llm = getEditedEntity().getLlmConnection();
-            llmEnabledField.setValue(llm != null && Boolean.TRUE.equals(llm.getEnabled()));
-            apiKeyField.clear();
-            apiKeyField.setPlaceholder(read.apiKeyMasked());
-            refreshDataResidencyHint(read.provider());
+        refreshLlmSummary(getEditedEntity().getLlmConnection());
+    }
+
+    @Subscribe("llmConnectionField")
+    public void onLlmConnectionFieldValueChange(
+            final AbstractField.ComponentValueChangeEvent<EntityComboBox<LlmConnection>, LlmConnection> event) {
+        refreshLlmSummary(event.getValue());
+    }
+
+    @Subscribe
+    public void onValidation(final ValidationEvent event) {
+        if (getEditedEntity().getLlmConnection() == null) {
+            event.getErrors().add(messageBundle.getMessage("llmConnectionRequired"));
         }
     }
 
@@ -109,58 +81,43 @@ public class ModelConnectionDetailView extends StandardDetailView<ModelConnectio
         showCheckResult(modelConnectionCheckService.check(getEditedEntity().getId()));
     }
 
-    @Subscribe("providerField")
-    public void onProviderFieldValueChange(final AbstractField.ComponentValueChangeEvent<ComboBox<String>, String> event) {
-        refreshDataResidencyHint(event.getValue());
-    }
-
-    @Subscribe
-    public void onBeforeSave(final BeforeSaveEvent event) {
-        ModelConnection entity = getEditedEntity();
-        UUID officeId = entity.getOffice() != null ? entity.getOffice().getId() : null;
-        boolean active = Boolean.TRUE.equals(entity.getActive());
-        boolean supportsWebSearch = Boolean.TRUE.equals(entity.getSupportsWebSearch());
-        boolean llmEnabled = Boolean.TRUE.equals(llmEnabledField.getValue());
-
-        ModelConnectionAdminSaveCommand command = new ModelConnectionAdminSaveCommand(
-                officeId,
-                requireText(providerField.getValue(), "provider"),
-                requireText(chatModelField.getValue(), "model"),
-                emptyToNull(baseUrlField.getValue()),
-                emptyToNull(apiKeyField.getValue()),
-                active,
-                supportsWebSearch,
-                llmEnabled);
-
-        ModelConnectionReadModel saved = modelConnectionService.saveForAdmin(
-                entityStates.isNew(entity) ? null : entity.getId(),
-                command);
-
-        ModelConnection fresh = dataManager.load(ModelConnection.class)
-                .id(saved.id())
-                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
-                        .add("office", FetchPlan.BASE)
-                        .add("llmConnection", FetchPlan.BASE))
-                .one();
-        getViewData().getDataContext().merge(fresh);
-        event.preventSave();
-    }
-
-    private void refreshDataResidencyHint(String providerId) {
-        boolean leaves = LlmProviderDataResidency.dataLeavesRussia(providerId);
-        dataLeavesRussiaField.setValue(messageBundle.getMessage(
-                leaves ? "dataLeavesRussia.foreign" : "dataLeavesRussia.domestic"));
-    }
-
-    private static String requireText(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " is required");
+    @Install(to = "llmConnectionField", subject = "itemsFetchCallback")
+    private Stream<LlmConnection> llmConnectionFieldItemsFetchCallback(Query<LlmConnection, String> query) {
+        UUID currentModelId = entityStates.isNew(getEditedEntity()) ? null : getEditedEntity().getId();
+        String filter = query.getFilter().orElse("");
+        String search = "%" + filter + "%";
+        List<LlmConnection> items = dataManager.load(LlmConnection.class)
+                .query("""
+                        select l from dllm_LlmConnection l
+                        where l not in (
+                            select mc.llmConnection from editlab_ModelConnection mc
+                            where mc.llmConnection is not null
+                              and (:currentId is null or mc.id <> :currentId)
+                        )
+                          and lower(l.name) like lower(:search)
+                        order by l.name
+                        """)
+                .parameter("currentId", currentModelId)
+                .parameter("search", search)
+                .firstResult(query.getOffset())
+                .maxResults(query.getLimit())
+                .list();
+        LlmConnection selected = getEditedEntity().getLlmConnection();
+        if (selected != null && items.stream().noneMatch(l -> l.getId().equals(selected.getId()))) {
+            items = new java.util.ArrayList<>(items);
+            items.addFirst(selected);
         }
-        return value.trim();
+        return items.stream();
     }
 
-    private static String emptyToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+    private void refreshLlmSummary(LlmConnection llm) {
+        if (llm == null) {
+            llmProviderField.clear();
+            llmModelField.clear();
+            return;
+        }
+        llmProviderField.setValue(llm.getProvider() != null ? llm.getProvider() : "");
+        llmModelField.setValue(llm.getChatModel() != null ? llm.getChatModel() : "");
     }
 
     private void showCheckResult(ModelConnectionCheckResult result) {

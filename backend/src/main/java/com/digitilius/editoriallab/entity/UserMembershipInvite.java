@@ -39,7 +39,7 @@ public class UserMembershipInvite {
     @JmixProperty(mandatory = true)
     private MembershipRole role;
 
-    @JmixProperty(mandatory = true)
+    @JmixProperty
     private Boolean active = true;
 
     public UUID getId() {
@@ -111,6 +111,6 @@ public class UserMembershipInvite {
     }
 
     public void setActive(Boolean active) {
-        this.active = active;
+        this.active = active == null ? true : active;
     }
 }
