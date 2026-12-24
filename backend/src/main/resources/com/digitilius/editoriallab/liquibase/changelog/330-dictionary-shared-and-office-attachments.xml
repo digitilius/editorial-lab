@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/330-dictionary-shared-and-office-attachments.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <dropNotNullConstraint tableName="EDITLAB_DICTIONARY" columnName="OFFICE_ID" columnDataType="${uuid.type}"/>
+
+        <dropNotNullConstraint tableName="EDITLAB_DICTIONARY_ENTRY" columnName="OFFICE_ID" columnDataType="${uuid.type}"/>
+
+        <addColumn tableName="EDITLAB_DICTIONARY_ENTRY">
+            <column name="STATUS" type="varchar(50)" defaultValue="APPROVED">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <createIndex indexName="IDX_EDITLAB_DICTIONARY_ENTRY_STATUS" tableName="EDITLAB_DICTIONARY_ENTRY">
+            <column name="DICTIONARY_ID"/>
+            <column name="STATUS"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="2" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_OFFICE_DICTIONARY">
+            <column name="OFFICE_SETTINGS_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DICTIONARY_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_DICTIONARY" baseColumnNames="OFFICE_SETTINGS_ID"
+                                 referencedTableName="EDITLAB_OFFICE_SETTINGS" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_DICTIONARY_SETTINGS"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_DICTIONARY" baseColumnNames="DICTIONARY_ID"
+                                 referencedTableName="EDITLAB_DICTIONARY" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_DICTIONARY_DICTIONARY"
+                                 onDelete="CASCADE"/>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_OFFICE_DICTIONARY_PAIR"
+                     tableName="EDITLAB_OFFICE_DICTIONARY" unique="true">
+            <column name="OFFICE_SETTINGS_ID"/>
+            <column name="DICTIONARY_ID"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="3" author="editorial-lab" context="!cuba">
+        <sql>
+            INSERT INTO EDITLAB_OFFICE_DICTIONARY (OFFICE_SETTINGS_ID, DICTIONARY_ID)
+            SELECT s.ID, s.GLOSSARY_ID
+            FROM EDITLAB_OFFICE_SETTINGS s
+            WHERE s.GLOSSARY_ID IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM EDITLAB_OFFICE_DICTIONARY od
+                WHERE od.OFFICE_SETTINGS_ID = s.ID AND od.DICTIONARY_ID = s.GLOSSARY_ID
+            );
+        </sql>
+        <sql>
+            INSERT INTO EDITLAB_OFFICE_DICTIONARY (OFFICE_SETTINGS_ID, DICTIONARY_ID)
+            SELECT s.ID, d.ID
+            FROM EDITLAB_OFFICE_SETTINGS s
+            INNER JOIN EDITLAB_EDITORIAL_OFFICE o ON s.OFFICE_ID = o.ID
+            INNER JOIN EDITLAB_DICTIONARY d ON d.OFFICE_ID = o.ID AND d.KIND = 'stopwords'
+            WHERE NOT EXISTS (
+                SELECT 1 FROM EDITLAB_OFFICE_DICTIONARY od
+                WHERE od.OFFICE_SETTINGS_ID = s.ID AND od.DICTIONARY_ID = d.ID
+            );
+        </sql>
+    </changeSet>
+</databaseChangeLog>

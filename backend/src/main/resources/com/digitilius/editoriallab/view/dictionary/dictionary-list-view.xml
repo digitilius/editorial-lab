@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://DictionaryListView.title"
+      focusComponent="dictionariesDataGrid">
+    <data>
+        <collection id="dictionariesDc"
+                    class="com.digitilius.editoriallab.entity.Dictionary">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="dictionariesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select d from editlab_Dictionary d
+                        order by d.name, d.id
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter" opened="false"
+                       dataLoader="dictionariesDl">
+            <properties include=".*"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="dictionariesDataGrid.createAction"/>
+                <button id="editButton" action="dictionariesDataGrid.editAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="dictionariesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="dictionariesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="dictionariesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+            </actions>
+            <columns resizable="true">
+                <column property="name"/>
+                <column key="kind" header="msg://column.kind"/>
+                <column key="office" header="msg://column.office"/>
+                <column property="lastModifiedDate"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

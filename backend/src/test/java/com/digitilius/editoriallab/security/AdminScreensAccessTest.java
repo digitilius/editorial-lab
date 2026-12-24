@@ -48,6 +48,8 @@ class AdminScreensAccessTest {
             "editlab_ModelConnection.detail",
             "editlab_Styleguide.list",
             "editlab_Styleguide.detail",
+            "editlab_Dictionary.list",
+            "editlab_Dictionary.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
             "editlab_Article.detail"

@@ -14,6 +14,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Office terminology dictionary. {@code office == null} means a shared dictionary usable by any office;
+ * offices attach dictionaries via {@link OfficeSettings#getDictionaries()}.
+ */
 @JmixEntity
 @Table(name = "EDITLAB_DICTIONARY", indexes = {
         @Index(name = "IDX_EDITLAB_DICTIONARY_OFFICE", columnList = "OFFICE_ID")
@@ -21,9 +25,8 @@ import jakarta.validation.constraints.NotNull;
 @Entity(name = "editlab_Dictionary")
 public class Dictionary extends BasicEntity {
 
-    @NotNull
-    @JoinColumn(name = "OFFICE_ID", nullable = false)
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "OFFICE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
     private EditorialOffice office;
 
     @NotNull

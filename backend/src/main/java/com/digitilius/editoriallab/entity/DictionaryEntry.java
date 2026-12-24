@@ -12,6 +12,8 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 
@@ -23,9 +25,8 @@ import jakarta.validation.constraints.NotNull;
 @Entity(name = "editlab_DictionaryEntry")
 public class DictionaryEntry extends BasicEntity {
 
-    @NotNull
-    @JoinColumn(name = "OFFICE_ID", nullable = false)
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "OFFICE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
     private EditorialOffice office;
 
     @NotNull
@@ -55,6 +56,9 @@ public class DictionaryEntry extends BasicEntity {
 
     @Column(name = "SEVERITY")
     private Integer severity;
+
+    @Column(name = "STATUS", length = 50)
+    private String status;
 
     public EditorialOffice getOffice() {
         return office;
@@ -118,5 +122,21 @@ public class DictionaryEntry extends BasicEntity {
 
     public void setSeverity(FindingSeverity severity) {
         this.severity = severity == null ? null : severity.getId();
+    }
+
+    public DictionaryEntryStatus getStatus() {
+        return status == null ? DictionaryEntryStatus.APPROVED : DictionaryEntryStatus.fromId(status);
+    }
+
+    public void setStatus(DictionaryEntryStatus status) {
+        this.status = status == null ? DictionaryEntryStatus.APPROVED.getId() : status.getId();
+    }
+
+    @PrePersist
+    @PreUpdate
+    private void ensureStatusBeforePersist() {
+        if (status == null) {
+            status = DictionaryEntryStatus.APPROVED.getId();
+        }
     }
 }

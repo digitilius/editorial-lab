@@ -69,6 +69,13 @@ public class OfficeSettings extends BasicEntity {
     @ManyToMany(fetch = FetchType.LAZY)
     private List<Styleguide> styleguides = new ArrayList<>();
 
+    @JoinTable(
+            name = "EDITLAB_OFFICE_DICTIONARY",
+            joinColumns = @JoinColumn(name = "OFFICE_SETTINGS_ID"),
+            inverseJoinColumns = @JoinColumn(name = "DICTIONARY_ID"))
+    @ManyToMany(fetch = FetchType.LAZY)
+    private List<Dictionary> dictionaries = new ArrayList<>();
+
     @InstanceName
     @DependsOnProperties({"office"})
     public String getDisplayName() {
@@ -137,5 +144,13 @@ public class OfficeSettings extends BasicEntity {
 
     public void setStyleguides(List<Styleguide> styleguides) {
         this.styleguides = styleguides == null ? new ArrayList<>() : styleguides;
+    }
+
+    public List<Dictionary> getDictionaries() {
+        return dictionaries;
+    }
+
+    public void setDictionaries(List<Dictionary> dictionaries) {
+        this.dictionaries = dictionaries == null ? new ArrayList<>() : dictionaries;
     }
 }
