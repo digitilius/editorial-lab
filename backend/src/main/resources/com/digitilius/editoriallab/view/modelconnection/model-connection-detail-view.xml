@@ -35,18 +35,15 @@
                     </query>
                 </itemsQuery>
             </entityComboBox>
+            <entityComboBox id="llmConnectionField" property="llmConnection"
+                            label="msg://field.llmConnection"
+                            required="true"
+                            helperText="msg://field.llmConnection.helper"/>
+            <textField id="llmProviderField" label="msg://field.provider" readOnly="true"/>
+            <textField id="llmModelField" label="msg://field.model" readOnly="true"/>
             <checkbox id="activeField" property="active"/>
-            <checkbox id="supportsWebSearchField" property="supportsWebSearch"/>
-        </formLayout>
-        <formLayout id="llmForm">
-            <comboBox id="providerField" label="msg://field.provider" required="true"/>
-            <textField id="chatModelField" label="msg://field.model" required="true"/>
-            <textField id="baseUrlField" label="msg://field.baseUrl"/>
-            <checkbox id="llmEnabledField" label="msg://field.llmEnabled"/>
-            <passwordField id="apiKeyField" label="msg://field.apiKey"
-                           helperText="msg://field.apiKey.helper"/>
-            <textField id="dataLeavesRussiaField" label="msg://field.dataLeavesRussia"
-                       readOnly="true"/>
+            <checkbox id="supportsWebSearchField" property="supportsWebSearch"
+                      helperText="msg://field.supportsWebSearch.helper"/>
         </formLayout>
         <hbox id="detailActions">
             <button id="checkConnectionButton" text="msg://checkConnectionAction.text"

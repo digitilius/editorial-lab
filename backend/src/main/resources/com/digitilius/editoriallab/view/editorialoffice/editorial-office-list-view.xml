@@ -21,7 +21,7 @@
         </urlQueryParameters>
     </facets>
     <layout>
-        <genericFilter id="genericFilter"
+        <genericFilter id="genericFilter" opened="false"
                        dataLoader="officesDl">
             <properties include=".*"/>
         </genericFilter>

@@ -64,8 +64,7 @@ public class CheckRun extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     private Membership initiator;
 
-    @NotNull
-    @Column(name = "SELF_CHECK", nullable = false)
+    @Column(name = "SELF_CHECK")
     private Boolean selfCheck = false;
 
     @NotNull
@@ -149,7 +148,7 @@ public class CheckRun extends BasicEntity {
     }
 
     public void setSelfCheck(Boolean selfCheck) {
-        this.selfCheck = selfCheck;
+        this.selfCheck = selfCheck == null ? false : selfCheck;
     }
 
     public CheckRunStatus getStatus() {

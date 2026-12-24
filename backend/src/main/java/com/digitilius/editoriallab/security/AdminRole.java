@@ -117,6 +117,9 @@ public interface AdminRole {
     })
     @MenuPolicy(menuIds = {
             "application",
+            "menu.group.officesUsers",
+            "menu.group.processesChecks",
+            "menu.group.llmPrompts",
             "editlab_User.list",
             "editlab_EditorialOffice.list",
             "editlab_Membership.list",
@@ -126,7 +129,8 @@ public interface AdminRole {
             "editlab_Processes",
             "editlab_ModelConnection.list",
             "editlab_CheckRun.list",
-            "editlab_Article.list"
+            "editlab_Article.list",
+            "dllm_LlmConnection.list"
     })
     void admin();
 }

@@ -26,8 +26,7 @@ public class Membership extends BasicEntity {
     @Column(name = "ROLE", nullable = false, length = 50)
     private String role;
 
-    @NotNull
-    @Column(name = "ACTIVE", nullable = false)
+    @Column(name = "ACTIVE")
     private Boolean active = true;
 
     public Boolean getActive() {
@@ -35,7 +34,7 @@ public class Membership extends BasicEntity {
     }
 
     public void setActive(Boolean active) {
-        this.active = active;
+        this.active = active == null ? true : active;
     }
 
     public MembershipRole getRole() {

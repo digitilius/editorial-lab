@@ -80,8 +80,7 @@ public class Article extends BasicEntity {
     @Column(name = "WORKING_DRAFT")
     private String workingDraft;
 
-    @NotNull
-    @Column(name = "WORKING_DRAFT_DIRTY", nullable = false)
+    @Column(name = "WORKING_DRAFT_DIRTY")
     private Boolean workingDraftDirty = false;
 
     @NotNull
@@ -210,7 +209,7 @@ public class Article extends BasicEntity {
     }
 
     public void setWorkingDraftDirty(Boolean workingDraftDirty) {
-        this.workingDraftDirty = workingDraftDirty;
+        this.workingDraftDirty = workingDraftDirty == null ? false : workingDraftDirty;
     }
 
     public Integer getDraftRevision() {

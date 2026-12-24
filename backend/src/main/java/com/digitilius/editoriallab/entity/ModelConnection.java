@@ -40,12 +40,10 @@ public class ModelConnection extends BasicEntity {
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     private LlmConnection llmConnection;
 
-    @NotNull
-    @Column(name = "SUPPORTS_WEB_SEARCH", nullable = false)
+    @Column(name = "SUPPORTS_WEB_SEARCH")
     private Boolean supportsWebSearch = false;
 
-    @NotNull
-    @Column(name = "ACTIVE", nullable = false)
+    @Column(name = "ACTIVE")
     private Boolean active = true;
 
     @InstanceName
@@ -79,7 +77,7 @@ public class ModelConnection extends BasicEntity {
     }
 
     public void setSupportsWebSearch(Boolean supportsWebSearch) {
-        this.supportsWebSearch = supportsWebSearch;
+        this.supportsWebSearch = supportsWebSearch == null ? false : supportsWebSearch;
     }
 
     public Boolean getActive() {
@@ -87,6 +85,6 @@ public class ModelConnection extends BasicEntity {
     }
 
     public void setActive(Boolean active) {
-        this.active = active;
+        this.active = active == null ? true : active;
     }
 }

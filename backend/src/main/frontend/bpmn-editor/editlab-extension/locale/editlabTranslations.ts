@@ -6,3 +6,8 @@ export const EDITLAB_TRANSLATIONS: Record<string, string> = {
   Executor: 'Исполнитель',
   'Unknown executor value': 'Неизвестное значение',
 };
+
+export const EDITLAB_TRANSLATIONS_EN: Record<string, string> = {
+  Executor: 'Executor',
+  'Unknown executor value': 'Unknown executor value',
+};

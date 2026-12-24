@@ -129,8 +129,11 @@ class EditorialOfficeDetailUsageUiTest {
         assertThat(labelText).contains(
                 EXPECTED_CURRENT_MONTH_COST.setScale(2).toPlainString());
 
-        TypedTextField<String> limitField = UiTestUtils.getComponent(detailView, "monthlyLimitRubField");
-        limitField.setValue("2500.00");
+        // Typed value: with the default Russian locale the text "2500.00" is not a valid decimal presentation.
+        @SuppressWarnings("unchecked")
+        TypedTextField<BigDecimal> limitField =
+                (TypedTextField<BigDecimal>) (Object) UiTestUtils.getComponent(detailView, "monthlyLimitRubField");
+        limitField.setTypedValue(new BigDecimal("2500.00"));
 
         JmixButton saveAndCloseButton = UiTestUtils.getComponent(detailView, "saveAndCloseButton");
         saveAndCloseButton.click();

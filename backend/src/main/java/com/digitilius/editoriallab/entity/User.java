@@ -104,7 +104,7 @@ public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
     }
 
     public void setActive(final Boolean active) {
-        this.active = active;
+        this.active = active == null ? true : active;
     }
 
     public void setPassword(final String password) {
@@ -140,7 +140,7 @@ public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
     }
 
     public void setPasswordChangeRequired(final Boolean passwordChangeRequired) {
-        this.passwordChangeRequired = passwordChangeRequired;
+        this.passwordChangeRequired = passwordChangeRequired == null ? false : passwordChangeRequired;
     }
 
     @Override

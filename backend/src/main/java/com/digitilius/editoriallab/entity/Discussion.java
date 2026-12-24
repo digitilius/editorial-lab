@@ -56,8 +56,7 @@ public class Discussion extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     private Discussion parent;
 
-    @NotNull
-    @Column(name = "RESOLVED", nullable = false)
+    @Column(name = "RESOLVED")
     private Boolean resolved = false;
 
     public Article getArticle() {
@@ -114,6 +113,6 @@ public class Discussion extends BasicEntity {
     }
 
     public void setResolved(Boolean resolved) {
-        this.resolved = resolved;
+        this.resolved = resolved == null ? false : resolved;
     }
 }
