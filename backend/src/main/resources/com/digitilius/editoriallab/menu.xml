@@ -7,6 +7,8 @@
                   title="msg://com.digitilius.editoriallab.view.editorialoffice/EditorialOfficeListView.title"/>
             <item view="editlab_Styleguide.list"
                   title="msg://com.digitilius.editoriallab.view.styleguide/StyleguideListView.title"/>
+            <item view="editlab_Dictionary.list"
+                  title="msg://com.digitilius.editoriallab.view.dictionary/DictionaryListView.title"/>
             <item view="editlab_User.list"
                   title="msg://com.digitilius.editoriallab.view.user/UserListView.title"/>
             <item view="editlab_Membership.list"

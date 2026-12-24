@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://DictionaryDetailView.title"
+      focusComponent="nameField">
+    <data>
+        <instance id="dictionaryDc"
+                  class="com.digitilius.editoriallab.entity.Dictionary">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="dictionaryDl"/>
+        </instance>
+        <collection id="entriesDc"
+                    class="com.digitilius.editoriallab.entity.DictionaryEntry">
+            <fetchPlan extends="_base">
+                <property name="dictionary" fetchPlan="_base"/>
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="entriesDl">
+                <query>
+                    <![CDATA[
+                        select e from editlab_DictionaryEntry e
+                        where e.dictionary = :container_dictionaryDc
+                        order by e.term
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="dictionaryForm" dataContainer="dictionaryDc">
+            <textField id="nameField" property="name" required="true"/>
+            <comboBox id="kindField" property="kind" required="true"/>
+            <entityComboBox id="officeField" property="office" clearButtonVisible="true"
+                            helperText="msg://field.office.helper"/>
+            <checkbox id="isDefaultField" property="isDefault"/>
+        </formLayout>
+        <hbox id="importExportHBox" alignItems="CENTER" spacing="true" wrap="true">
+            <button id="exportCsvButton" text="msg://export.csv"/>
+            <anchor id="exportCsvAnchor"/>
+            <button id="exportXlsxButton" text="msg://export.xlsx"/>
+            <anchor id="exportXlsxAnchor"/>
+        </hbox>
+        <hbox id="importHBox" width="100%"/>
+        <hbox id="entriesButtonsPanel" spacing="true">
+            <button id="entriesCreateButton" action="entriesDataGrid.createAction"/>
+            <button id="entriesEditButton" action="entriesDataGrid.editAction"/>
+            <button id="entriesRemoveButton" action="entriesDataGrid.removeAction"/>
+        </hbox>
+        <dataGrid id="entriesDataGrid"
+                  width="100%"
+                  minHeight="16em"
+                  dataContainer="entriesDc">
+            <actions>
+                <action id="createAction" type="list_create">
+                    <properties>
+                        <property name="openMode" value="DIALOG"/>
+                        <property name="viewId" value="editlab_DictionaryEntry.detail"/>
+                    </properties>
+                </action>
+                <action id="editAction" type="list_edit">
+                    <properties>
+                        <property name="openMode" value="DIALOG"/>
+                        <property name="viewId" value="editlab_DictionaryEntry.detail"/>
+                    </properties>
+                </action>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="term"/>
+                <column property="preferred"/>
+                <column property="status"/>
+                <column property="severity"/>
+                <column property="lastModifiedDate"/>
+            </columns>
+        </dataGrid>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

@@ -118,6 +118,9 @@ public interface AdminRole {
             "editlab_ModelConnection.detail",
             "editlab_Styleguide.list",
             "editlab_Styleguide.detail",
+            "editlab_Dictionary.list",
+            "editlab_Dictionary.detail",
+            "editlab_DictionaryEntry.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
             "editlab_Article.detail"
@@ -130,6 +133,7 @@ public interface AdminRole {
             "editlab_User.list",
             "editlab_EditorialOffice.list",
             "editlab_Styleguide.list",
+            "editlab_Dictionary.list",
             "editlab_Membership.list",
             "editlab_Prompt.list",
             "editlab_LlmTrace.list",

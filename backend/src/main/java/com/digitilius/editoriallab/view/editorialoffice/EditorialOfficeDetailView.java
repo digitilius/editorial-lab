@@ -126,7 +126,8 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
                     .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
                             .add("styleguide", FetchPlan.BASE)
                             .add("styleguides", FetchPlan.BASE)
-                            .add("glossary", FetchPlan.BASE))
+                            .add("glossary", FetchPlan.BASE)
+                            .add("dictionaries", FetchPlan.BASE))
                     .optional()
                     .orElse(null);
         }
@@ -227,7 +228,8 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
                 && !Boolean.TRUE.equals(settings.getLlmTraceEnabled())
                 && settings.getStyleguide() == null
                 && (settings.getStyleguides() == null || settings.getStyleguides().isEmpty())
-                && settings.getGlossary() == null);
+                && settings.getGlossary() == null
+                && (settings.getDictionaries() == null || settings.getDictionaries().isEmpty()));
     }
 
     @Install(to = "styleguidesField", subject = "itemsFetchCallback")
@@ -279,33 +281,55 @@ public class EditorialOfficeDetailView extends StandardDetailView<EditorialOffic
         return items.stream();
     }
 
-    @Install(to = "glossaryField", subject = "itemsFetchCallback")
-    private Stream<Dictionary> glossaryFieldItemsFetchCallback(Query<Dictionary, String> query) {
-        return dictionaryItemsFetch(query, DictionaryKind.GLOSSARY);
-    }
-
-    private Stream<Dictionary> dictionaryItemsFetch(Query<Dictionary, String> query, DictionaryKind kind) {
+    @Install(to = "dictionariesField", subject = "itemsFetchCallback")
+    private Stream<Dictionary> dictionariesFieldItemsFetchCallback(Query<Dictionary, String> query) {
         EditorialOffice office = getEditedEntity();
+        boolean officePersisted = office.getId() != null && !entityStates.isNew(office);
         String filter = query.getFilter().orElse("");
         String search = "%" + filter + "%";
-        List<Dictionary> items = dataManager.load(Dictionary.class)
-                .query("""
-                        select d from editlab_Dictionary d
-                        where d.office = :office
-                          and d.kind = :kind
-                          and lower(d.name) like lower(:search)
-                        order by d.name
-                        """)
-                .parameter("office", office)
-                .parameter("kind", kind.getId())
-                .parameter("search", search)
-                .firstResult(query.getOffset())
-                .maxResults(query.getLimit())
-                .list();
-        Dictionary selected = settingsDc.getItemOrNull() != null ? settingsDc.getItem().getGlossary() : null;
-        if (selected != null && items.stream().noneMatch(d -> d.getId().equals(selected.getId()))) {
-            items = new ArrayList<>(items);
-            items.addFirst(selected);
+        List<Dictionary> items;
+        if (officePersisted) {
+            items = dataManager.load(Dictionary.class)
+                    .query("""
+                            select d from editlab_Dictionary d
+                            where (d.office is null or d.office = :office)
+                              and d.kind in (:glossary, :stopwords)
+                              and lower(d.name) like lower(:search)
+                            order by d.name, d.id
+                            """)
+                    .parameter("office", office)
+                    .parameter("glossary", DictionaryKind.GLOSSARY.getId())
+                    .parameter("stopwords", DictionaryKind.STOPWORDS.getId())
+                    .parameter("search", search)
+                    .firstResult(query.getOffset())
+                    .maxResults(query.getLimit())
+                    .list();
+        } else {
+            items = dataManager.load(Dictionary.class)
+                    .query("""
+                            select d from editlab_Dictionary d
+                            where d.office is null
+                              and d.kind in (:glossary, :stopwords)
+                              and lower(d.name) like lower(:search)
+                            order by d.name, d.id
+                            """)
+                    .parameter("glossary", DictionaryKind.GLOSSARY.getId())
+                    .parameter("stopwords", DictionaryKind.STOPWORDS.getId())
+                    .parameter("search", search)
+                    .firstResult(query.getOffset())
+                    .maxResults(query.getLimit())
+                    .list();
+        }
+        OfficeSettings settings = settingsDc.getItemOrNull();
+        if (settings != null && settings.getDictionaries() != null) {
+            List<Dictionary> merged = new ArrayList<>(items);
+            for (Dictionary attached : settings.getDictionaries()) {
+                if (attached != null
+                        && merged.stream().noneMatch(d -> d.getId().equals(attached.getId()))) {
+                    merged.addFirst(attached);
+                }
+            }
+            items = merged;
         }
         return items.stream();
     }

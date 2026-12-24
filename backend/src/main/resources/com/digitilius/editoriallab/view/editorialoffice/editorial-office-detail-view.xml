@@ -29,6 +29,7 @@
                 <property name="styleguide" fetchPlan="_base"/>
                 <property name="styleguides" fetchPlan="_base"/>
                 <property name="glossary" fetchPlan="_base"/>
+                <property name="dictionaries" fetchPlan="_base"/>
             </fetchPlan>
             <loader id="settingsDl"/>
         </instance>
@@ -127,8 +128,12 @@
                             <action id="entityClear" type="entity_clear"/>
                         </actions>
                     </multiSelectComboBoxPicker>
-                    <entityComboBox id="glossaryField" property="glossary"
-                                    helperText="msg://glossary.helper"/>
+                    <multiSelectComboBoxPicker id="dictionariesField" property="dictionaries"
+                                               helperText="msg://dictionaries.helper">
+                        <actions>
+                            <action id="entityClear" type="entity_clear"/>
+                        </actions>
+                    </multiSelectComboBoxPicker>
                     <checkbox id="llmTraceEnabledField" property="llmTraceEnabled"
                               helperText="msg://llmTraceEnabled.helper"/>
                 </formLayout>

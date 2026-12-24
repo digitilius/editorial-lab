@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://DictionaryEntryDetailView.title"
+      focusComponent="termField">
+    <data>
+        <instance id="dictionaryEntryDc"
+                  class="com.digitilius.editoriallab.entity.DictionaryEntry">
+            <fetchPlan extends="_base">
+                <property name="dictionary" fetchPlan="_base"/>
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="dictionaryEntryDl"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="entryForm" dataContainer="dictionaryEntryDc">
+            <textField id="termField" property="term" required="true"/>
+            <textField id="preferredField" property="preferred"/>
+            <textArea id="variantsField" property="variants" height="6em"
+                      helperText="msg://field.variants.helper"/>
+            <textArea id="ruleField" property="rule" height="5em"/>
+            <textArea id="commentField" property="comment" height="5em"/>
+            <select id="severityField" property="severity" emptySelectionAllowed="true"/>
+            <select id="statusField" property="status"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>
