@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.view.process;
 
+import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
@@ -208,7 +209,10 @@ public class ProcessesView extends StandardView {
 
     @Install(to = "diffClasspathAction", subject = "enabledRule")
     private boolean diffClasspathEnabled() {
-        return versionsDataGrid.getSingleSelectedItem() != null;
+        ProcessVersion selected = versionsDataGrid.getSingleSelectedItem();
+        return selected != null
+                && selected.getDefinition() != null
+                && ArticleCycleProcess.PROCESS_KEY.equals(selected.getDefinition().getKey());
     }
 
     @Install(to = "openInEditorAction", subject = "enabledRule")

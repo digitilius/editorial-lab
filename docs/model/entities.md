@@ -380,7 +380,7 @@ CheckType и FindingType раздельно: в находках есть gap и
 - **WorkAction** — полиморфный субъект (`subjectType`, `subjectId`, `subjectTitle`; без обязательного `article`).
 - **WorkActionType** — + `digest_select`, `proofread`, `glossary_review` (и `release` где применимо).
 - **Article** — + `translationMode`, связь `digestItem`, `sourceLanguage`; оригинал → `SourceDocument` kind=url.
-- **OfficeProcess** — processKey, subjectType, trigger, cron, timeZone, isDefault, active.
+- **OfficeProcess** (Jmix `editlab_OfficeProcess`, таблица `EDITLAB_OFFICE_PROCESS`) — привязка редакции к ключу Flowable: `office`, `processKey`, `subjectType` (`ARTICLE` \| `DIGEST` \| `GLOSSARY_ENTRY`), `triggerType` (`MANUAL` \| `SCHEDULED`), опционально `cron` и `timeZone`, флаги `isDefault` и `active` (boolean с дефолтами, не обязательны). Уникальность `(office, processKey)`; один default на пару `(office, subjectType)`. Существующие редакции получают default `mvpArticleCycle` для `ARTICLE`; новые — автоматически при создании офиса.
 - **GlossaryDecision** — журнал решений по терминам; **DictionaryEntry.status** в REST.
 - **PublicationTarget** (adapterType, targetKey, endpoint, credentials), **ArticlePublication** — метаданные публикации.
 - **PromptPurpose** — значение `translation`.

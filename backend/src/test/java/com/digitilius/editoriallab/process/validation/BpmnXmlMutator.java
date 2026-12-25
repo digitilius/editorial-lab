@@ -56,7 +56,32 @@ public final class BpmnXmlMutator {
     }
 
     public static String wrongProcessId(String xml) {
-        return replaceFirst(xml, "id=\"mvpArticleCycle\"", "id=\"wrongProcess\"");
+        if (xml.contains("id=\"mvpArticleCycle\"")) {
+            return replaceFirst(xml, "id=\"mvpArticleCycle\"", "id=\"wrongProcess\"");
+        }
+        if (xml.contains("id=\"digestCycle\"")) {
+            return replaceFirst(xml, "id=\"digestCycle\"", "id=\"wrongProcess\"");
+        }
+        if (xml.contains("id=\"translationCycle\"")) {
+            return replaceFirst(xml, "id=\"translationCycle\"", "id=\"wrongProcess\"");
+        }
+        if (xml.contains("id=\"glossaryTermApproval\"")) {
+            return replaceFirst(xml, "id=\"glossaryTermApproval\"", "id=\"wrongProcess\"");
+        }
+        throw new IllegalArgumentException("No known process id found in XML");
+    }
+
+    public static String removeServiceTask(String xml, String taskId) {
+        String open = "<serviceTask id=\"" + taskId + "\"";
+        int start = xml.indexOf(open);
+        if (start < 0) {
+            throw new IllegalArgumentException("serviceTask not found: " + taskId);
+        }
+        int end = xml.indexOf("</serviceTask>", start);
+        if (end < 0) {
+            throw new IllegalArgumentException("serviceTask end not found: " + taskId);
+        }
+        return xml.substring(0, start) + xml.substring(end + "</serviceTask>".length());
     }
 
     public static String wrongWaveTopic(String xml) {

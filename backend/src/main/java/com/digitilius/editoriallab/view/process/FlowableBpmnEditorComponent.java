@@ -4,9 +4,9 @@
 package com.digitilius.editoriallab.view.process;
 
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
-import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
 import com.digitilius.editoriallab.process.validation.BpmnValidationCodes;
 import com.digitilius.editoriallab.process.validation.BpmnValidationResult;
+import com.digitilius.editoriallab.process.validation.ProcessBpmnValidatorRegistry;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.ClientCallable;
@@ -38,7 +38,8 @@ public class FlowableBpmnEditorComponent extends Div {
     private final Div canvas;
     private final Div properties;
     private final Div issuesPanel;
-    private final ArticleCycleBpmnValidator bpmnValidator;
+    private final ProcessBpmnValidatorRegistry bpmnValidatorRegistry;
+    private String processKey = ArticleCycleProcess.PROCESS_KEY;
     private final JmixButton undoButton;
     private final JmixButton redoButton;
     private final Span dirtySpan;
@@ -49,13 +50,13 @@ public class FlowableBpmnEditorComponent extends Div {
     private boolean dirty;
     private boolean propertiesPanelVisible = true;
 
-    public FlowableBpmnEditorComponent(Messages messages, ArticleCycleBpmnValidator bpmnValidator) {
-        this(messages, bpmnValidator, EditorChrome.STANDALONE);
+    public FlowableBpmnEditorComponent(Messages messages, ProcessBpmnValidatorRegistry bpmnValidatorRegistry) {
+        this(messages, bpmnValidatorRegistry, EditorChrome.STANDALONE);
     }
 
     public FlowableBpmnEditorComponent(
-            Messages messages, ArticleCycleBpmnValidator bpmnValidator, EditorChrome chrome) {
-        this.bpmnValidator = bpmnValidator;
+            Messages messages, ProcessBpmnValidatorRegistry bpmnValidatorRegistry, EditorChrome chrome) {
+        this.bpmnValidatorRegistry = bpmnValidatorRegistry;
         addClassName("editlab-bpmn-editor");
         if (chrome == EditorChrome.DEDICATED_SCREEN) {
             addClassName("editlab-bpmn-editor--dedicated-screen");
@@ -181,6 +182,12 @@ public class FlowableBpmnEditorComponent extends Div {
     /**
      * Loads or queues BPMN XML for the editor. Safe to call before attach.
      */
+    public void setProcessKey(String processKey) {
+        this.processKey = processKey != null && !processKey.isBlank()
+                ? processKey
+                : ArticleCycleProcess.PROCESS_KEY;
+    }
+
     public void setXml(String xml) {
         this.pendingXml = xml;
         dirty = false;
@@ -215,7 +222,7 @@ public class FlowableBpmnEditorComponent extends Div {
                             BpmnValidationCodes.V1, "Некорректный XML: пустое содержимое")
                     .toJson();
         }
-        return bpmnValidator.validate(xml).toJson();
+        return bpmnValidatorRegistry.validate(processKey, xml).toJson();
     }
 
     @ClientCallable

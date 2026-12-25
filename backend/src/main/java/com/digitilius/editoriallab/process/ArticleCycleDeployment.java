@@ -29,15 +29,24 @@ public final class ArticleCycleDeployment {
     }
 
     public static Result deployIfAbsent(EngineClient engineClient,
-                                 UUID officeId,
-                                 String deploymentName,
-                                 byte[] bpmn) {
+                                        UUID officeId,
+                                        String deploymentName,
+                                        byte[] bpmn) {
+        return deployIfAbsent(
+                engineClient, officeId, deploymentName, ArticleCycleProcess.RESOURCE_NAME, bpmn);
+    }
+
+    public static Result deployIfAbsent(EngineClient engineClient,
+                                        UUID officeId,
+                                        String deploymentName,
+                                        String resourceFileName,
+                                        byte[] bpmn) {
         String tenantId = officeId.toString();
         if (!engineClient.findDeployments(tenantId, deploymentName).isEmpty()) {
             return new Result(Outcome.ALREADY_PRESENT, null);
         }
         EngineDeployment deployment = engineClient.deploy(
-                tenantId, deploymentName, ArticleCycleProcess.RESOURCE_NAME, bpmn);
+                tenantId, deploymentName, resourceFileName, bpmn);
         return new Result(Outcome.DEPLOYED, deployment);
     }
 }

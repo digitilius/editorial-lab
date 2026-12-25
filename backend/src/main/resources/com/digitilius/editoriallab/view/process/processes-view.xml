@@ -17,7 +17,7 @@
         </collection>
         <collection id="versionsDc"
                     class="com.digitilius.editoriallab.entity.ProcessVersion">
-            <fetchPlan extends="_base"/>
+            <fetchPlan extends="_base"><property name="definition" fetchPlan="_base"/></fetchPlan>
             <loader id="versionsDl" readOnly="true">
                 <query>
                     <![CDATA[

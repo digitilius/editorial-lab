@@ -41,8 +41,11 @@ class ProcessesViewUiTest {
 
         DataGrid<ProcessDefinition> definitionsDataGrid =
                 UiTestUtils.getComponent(processesView, "definitionsDataGrid");
-        assertThat(definitionsDataGrid.getItems().getItems())
-                .anyMatch(d -> ArticleCycleProcess.PROCESS_KEY.equals(d.getKey()));
+        ProcessDefinition mvpDefinition = definitionsDataGrid.getItems().getItems().stream()
+                .filter(d -> ArticleCycleProcess.PROCESS_KEY.equals(d.getKey()))
+                .findFirst()
+                .orElseThrow();
+        definitionsDataGrid.select(mvpDefinition);
 
         DataGrid<ProcessVersion> versionsDataGrid = UiTestUtils.getComponent(processesView, "versionsDataGrid");
         assertThat(versionsDataGrid.getItems().getItems())

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://OfficeProcessListView.title"
+      focusComponent="officeProcessesDataGrid">
+    <data>
+        <collection id="officeProcessesDc"
+                    class="com.digitilius.editoriallab.entity.OfficeProcess">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="officeProcessesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select op from editlab_OfficeProcess op
+                        order by op.office.name, op.processKey
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter" opened="false"
+                       dataLoader="officeProcessesDl">
+            <properties include="office,processKey,subjectType,triggerType,isDefault,active"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="officeProcessesDataGrid.createAction"/>
+                <button id="editButton" action="officeProcessesDataGrid.editAction"/>
+                <button id="removeButton" action="officeProcessesDataGrid.removeAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="officeProcessesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="officeProcessesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="officeProcessesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="office"/>
+                <column property="processKey"/>
+                <column property="subjectType"/>
+                <column property="triggerType"/>
+                <column property="isDefault"/>
+                <column property="active"/>
+                <column property="cron"/>
+                <column property="timeZone"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

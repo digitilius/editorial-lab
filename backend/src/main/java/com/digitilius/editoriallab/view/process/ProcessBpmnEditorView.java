@@ -6,7 +6,8 @@ package com.digitilius.editoriallab.view.process;
 import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
-import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
+import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.validation.ProcessBpmnValidatorRegistry;
 import com.digitilius.editoriallab.service.ProcessVersionDeployException;
 import com.digitilius.editoriallab.service.ProcessVersionDeployResult;
 import com.digitilius.editoriallab.service.ProcessVersionDeployService;
@@ -60,7 +61,7 @@ public class ProcessBpmnEditorView extends StandardView implements BeforeEnterOb
     private Messages messages;
 
     @Autowired
-    private ArticleCycleBpmnValidator articleCycleBpmnValidator;
+    private ProcessBpmnValidatorRegistry bpmnValidatorRegistry;
 
     @Autowired
     private ProcessVersionService processVersionService;
@@ -118,7 +119,7 @@ public class ProcessBpmnEditorView extends StandardView implements BeforeEnterOb
     @Subscribe
     public void onInit(final InitEvent event) {
         editor = new FlowableBpmnEditorComponent(
-                messages, articleCycleBpmnValidator, FlowableBpmnEditorComponent.EditorChrome.DEDICATED_SCREEN);
+                messages, bpmnValidatorRegistry, FlowableBpmnEditorComponent.EditorChrome.DEDICATED_SCREEN);
         editor.setSizeFull();
         editorBox.add(editor);
 
@@ -274,7 +275,9 @@ public class ProcessBpmnEditorView extends StandardView implements BeforeEnterOb
 
     @Install(to = "diffClasspathAction", subject = "enabledRule")
     private boolean diffClasspathEnabled() {
-        return loadedVersionId != null;
+        return loadedVersion != null
+                && loadedVersion.getDefinition() != null
+                && ArticleCycleProcess.PROCESS_KEY.equals(loadedVersion.getDefinition().getKey());
     }
 
     @Install(to = "saveDraftAction", subject = "enabledRule")
@@ -297,6 +300,9 @@ public class ProcessBpmnEditorView extends StandardView implements BeforeEnterOb
         }
         String xml = processVersionService.loadBpmnXml(loadedVersionId);
         if (editor != null) {
+            if (loadedVersion != null && loadedVersion.getDefinition() != null) {
+                editor.setProcessKey(loadedVersion.getDefinition().getKey());
+            }
             editor.setXml(xml);
             editor.runValidation();
         }
