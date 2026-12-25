@@ -555,7 +555,8 @@ public class ArticleActionService {
 
     private Optional<WorkAction> openAction(UUID articleId) {
         return systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
-                .query("select e from editlab_WorkAction e where e.article.id = :articleId and e.status = :status "
+                .query("select e from editlab_WorkAction e where e.subjectType = 'ARTICLE' "
+                        + "and e.subjectId = :articleId and e.status = :status "
                         + "order by e.createdAt desc")
                 .parameter("articleId", articleId)
                 .parameter("status", WorkActionStatus.OPEN.getId())

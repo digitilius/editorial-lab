@@ -3,9 +3,10 @@
 
 package com.digitilius.editoriallab.process.webhook;
 
-import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.EngineWebhookEvent;
+import com.digitilius.editoriallab.process.ProcessInstanceSubjectResolver;
 import com.digitilius.editoriallab.process.TaskProjection;
+import com.digitilius.editoriallab.process.WorkSubjectRef;
 import io.jmix.core.DataManager;
 import io.jmix.core.TimeSource;
 import io.jmix.core.security.SystemAuthenticator;
@@ -37,17 +38,20 @@ public class EngineWebhookService {
 
     private final ObjectMapper objectMapper;
     private final TaskProjection taskProjection;
+    private final ProcessInstanceSubjectResolver subjectResolver;
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
     private final TimeSource timeSource;
 
     public EngineWebhookService(ObjectMapper objectMapper,
                                 TaskProjection taskProjection,
+                                ProcessInstanceSubjectResolver subjectResolver,
                                 DataManager dataManager,
                                 SystemAuthenticator systemAuthenticator,
                                 TimeSource timeSource) {
         this.objectMapper = objectMapper;
         this.taskProjection = taskProjection;
+        this.subjectResolver = subjectResolver;
         this.dataManager = dataManager;
         this.systemAuthenticator = systemAuthenticator;
         this.timeSource = timeSource;
@@ -88,45 +92,18 @@ public class EngineWebhookService {
             log.info("Engine webhook {} is a repeat", eventId);
             return Outcome.DUPLICATE;
         }
-        Optional<UUID> articleId = findArticle(processInstanceId, businessKey, tenantId);
+        Optional<WorkSubjectRef> subject = subjectResolver.resolve(processInstanceId, businessKey, tenantId);
         Outcome outcome;
-        if (articleId.isPresent()) {
-            taskProjection.reconcileArticle(articleId.get());
+        if (subject.isPresent() && processInstanceId != null) {
+            taskProjection.reconcileProcessInstance(processInstanceId, subject.get());
             outcome = Outcome.PROCESSED;
         } else {
-            log.warn("Engine webhook {} refers to no known article (process {}, business key {})",
+            log.warn("Engine webhook {} refers to no known subject (process {}, business key {})",
                     eventId, processInstanceId, businessKey);
             outcome = Outcome.IGNORED;
         }
         record(eventId, eventType, taskId, processInstanceId, tenantId);
         return outcome;
-    }
-
-    private Optional<UUID> findArticle(@Nullable String processInstanceId,
-                                       @Nullable String businessKey,
-                                       @Nullable String tenantId) {
-        if (processInstanceId != null) {
-            Optional<UUID> byProcess = taskProjection.findArticleByProcessInstance(processInstanceId);
-            if (byProcess.isPresent()) {
-                return byProcess;
-            }
-        }
-        if (businessKey == null || tenantId == null) {
-            return Optional.empty();
-        }
-        UUID articleId;
-        try {
-            articleId = UUID.fromString(businessKey);
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
-        return systemAuthenticator.withSystem(() -> dataManager.load(Article.class)
-                .id(articleId)
-                .fetchPlan(builder -> builder.add("office"))
-                .optional()
-                .filter(a -> a.getOffice().getId().toString().equals(tenantId))
-                .filter(a -> a.getProcessInstanceId() != null)
-                .map(Article::getId));
     }
 
     private boolean alreadyProcessed(String eventId) {

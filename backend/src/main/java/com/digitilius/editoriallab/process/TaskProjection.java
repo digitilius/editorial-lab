@@ -5,11 +5,13 @@ package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.WorkActionStatus;
 import com.digitilius.editoriallab.entity.WorkActionType;
+import com.digitilius.editoriallab.entity.WorkSubjectType;
 import com.digitilius.editoriallab.events.DomainEventSsePublisher;
 import com.digitilius.editoriallab.service.EventLog;
 import io.jmix.core.DataManager;
@@ -36,16 +38,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Brings the core in line with the engine for one article: work actions, article state and current
- * assignee. It always reads the current tasks of the process over REST and never trusts the order or
- * the content of webhooks, so it is idempotent and can be called from webhooks, polling and actions.
- *
- * <p>Mapping of article-cycle v3: active user tasks {@code tWriter}, {@code tDraft}, {@code tReview},
- * {@code tVerify} and {@code tRelease} drive ASSIGNMENT, DRAFT, REVIEW, MEANING_CLOSED and
- * READY_TO_RELEASE; while the process waits on
- * a wave ({@code stWave*}) with no user task, the article state is unchanged. A finished process maps
- * {@code endPublished}, {@code endRejected} and legacy {@code end} to PUBLISHED, REJECTED and
- * MEANING_CLOSED.
+ * Brings the core in line with the engine for a process instance: work actions and, for the article
+ * cycle only, article state and current assignee. It always reads the current tasks of the process over
+ * REST and never trusts the order or the content of webhooks.
  */
 @Service
 public class TaskProjection {
@@ -59,6 +54,8 @@ public class TaskProjection {
     private final DomainEventSsePublisher domainEventSsePublisher;
     private final TimeSource timeSource;
     private final TransactionTemplate requiresNew;
+    private final ProcessInstanceSubjectResolver subjectResolver;
+    private final WorkSubjectTitleResolver titleResolver;
 
     public TaskProjection(EngineClient engineClient,
                           DataManager dataManager,
@@ -66,7 +63,9 @@ public class TaskProjection {
                           EventLog eventLog,
                           DomainEventSsePublisher domainEventSsePublisher,
                           TimeSource timeSource,
-                          PlatformTransactionManager transactionManager) {
+                          PlatformTransactionManager transactionManager,
+                          ProcessInstanceSubjectResolver subjectResolver,
+                          WorkSubjectTitleResolver titleResolver) {
         this.engineClient = engineClient;
         this.dataManager = dataManager;
         this.systemAuthenticator = systemAuthenticator;
@@ -75,26 +74,33 @@ public class TaskProjection {
         this.timeSource = timeSource;
         this.requiresNew = new TransactionTemplate(transactionManager);
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.subjectResolver = subjectResolver;
+        this.titleResolver = titleResolver;
     }
 
-    /** Work action type of a user task definition key; empty for an unknown task. */
-    public static Optional<WorkActionType> actionTypeOf(String taskDefinitionKey) {
-        return ArticleCycleProcess.actionTypeOf(taskDefinitionKey);
+    public static Optional<WorkActionType> actionTypeOf(String processDefinitionKey, String taskDefinitionKey) {
+        return ProcessTaskMappings.actionTypeOf(processDefinitionKey, taskDefinitionKey);
     }
 
     /**
-     * Reconciles the article with its process.
-     *
-     * @return the article state after the reconciliation, or empty when the article has no process
-     * @throws EngineException when the engine cannot be read; nothing is changed then
-     */
-    public Optional<ArticleState> reconcileArticle(UUID articleId) {
+     * Reconciles work actions and article state for a process instance.
+   *
+   * @return article state after reconciliation when the subject is an article on the MVP cycle; empty
+   *     otherwise or when the instance is unknown
+   */
+    public Optional<ArticleState> reconcileProcessInstance(String processInstanceId) {
         return systemAuthenticator.withSystem(() -> {
-            Optional<Article> found = dataManager.load(Article.class).id(articleId).optional();
-            if (found.isEmpty() || found.get().getProcessInstanceId() == null) {
-                return Optional.<ArticleState>empty();
+            Optional<WorkSubjectRef> subject = subjectResolver.resolve(processInstanceId, null, null);
+            if (subject.isEmpty()) {
+                return Optional.empty();
             }
-            String processInstanceId = found.get().getProcessInstanceId();
+            return reconcileProcessInstance(processInstanceId, subject.get());
+        });
+    }
+
+    /** Reconciles work actions and (for MVP article cycle) article state for an already-resolved subject. */
+    public Optional<ArticleState> reconcileProcessInstance(String processInstanceId, WorkSubjectRef ref) {
+        return systemAuthenticator.withSystem(() -> {
             List<EngineTask> active = engineClient.tasksOfProcessInstance(processInstanceId);
             boolean finished = false;
             String endActivityId = null;
@@ -114,7 +120,23 @@ public class TaskProjection {
             boolean processFinished = finished;
             String resolvedEndId = endActivityId;
             return Optional.ofNullable(requiresNew.execute(
-                    status -> apply(articleId, active, processFinished, resolvedEndId)));
+                    status -> apply(ref, active, processFinished, resolvedEndId)));
+        });
+    }
+
+    /**
+     * Reconciles the article with its process.
+     *
+     * @return the article state after the reconciliation, or empty when the article has no process
+     * @throws EngineException when the engine cannot be read; nothing is changed then
+     */
+    public Optional<ArticleState> reconcileArticle(UUID articleId) {
+        return systemAuthenticator.withSystem(() -> {
+            Optional<Article> found = dataManager.load(Article.class).id(articleId).optional();
+            if (found.isEmpty() || found.get().getProcessInstanceId() == null) {
+                return Optional.<ArticleState>empty();
+            }
+            return reconcileProcessInstance(found.get().getProcessInstanceId());
         });
     }
 
@@ -127,48 +149,65 @@ public class TaskProjection {
                 .map(Article::getId));
     }
 
-    private ArticleState apply(UUID articleId,
+    @Nullable
+    private ArticleState apply(WorkSubjectRef subject,
                                List<EngineTask> active,
                                boolean finished,
                                @Nullable String endActivityId) {
-        Article article = dataManager.load(Article.class)
-                .id(articleId)
-                .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
-                        .add("office", FetchPlan.BASE)
-                        .add("author", FetchPlan.BASE)
-                        .add("currentAssignee", FetchPlan.BASE))
-                .one();
+        String processKey = subject.processDefinitionKey() != null
+                ? subject.processDefinitionKey()
+                : ArticleCycleProcess.PROCESS_KEY;
+        Article article = null;
+        if (subject.subjectType() == WorkSubjectType.ARTICLE) {
+            article = dataManager.load(Article.class)
+                    .id(subject.subjectId())
+                    .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
+                            .add("office", FetchPlan.BASE)
+                            .add("author", FetchPlan.BASE)
+                            .add("currentAssignee", FetchPlan.BASE))
+                    .optional()
+                    .orElse(null);
+        }
+        EditorialOffice office = dataManager.load(EditorialOffice.class).id(subject.officeId()).one();
+        String subjectTitle = titleResolver.resolve(subject.subjectType(), subject.subjectId());
         OffsetDateTime now = timeSource.now().toOffsetDateTime();
 
         Set<String> activeTaskIds = new HashSet<>();
         EngineTask current = null;
         int currentPriority = -1;
         for (EngineTask task : active) {
-            Optional<WorkActionType> type = actionTypeOf(task.taskDefinitionKey());
+            Optional<WorkActionType> type = ProcessTaskMappings.actionTypeOf(processKey, task.taskDefinitionKey());
             if (type.isEmpty()) {
-                log.warn("Article {} has an unknown task {} ({})", articleId, task.id(), task.taskDefinitionKey());
+                log.warn("Subject {} has an unknown task {} ({})", subject.subjectId(), task.id(),
+                        task.taskDefinitionKey());
                 continue;
             }
             activeTaskIds.add(task.id());
-            Membership assignee = assigneeForTask(article, task);
-            upsertOpenAction(article, task, type.get(), assignee, now);
-            int priority = taskStagePriority(task.taskDefinitionKey());
-            if (priority > currentPriority) {
-                current = task;
-                currentPriority = priority;
+            Membership assignee = assigneeForTask(processKey, article, subject.officeId(), task);
+            upsertOpenAction(subject, office, subjectTitle, task, type.get(), assignee, now);
+            if (ArticleCycleProcess.PROCESS_KEY.equals(processKey) && article != null) {
+                int priority = taskStagePriority(task.taskDefinitionKey());
+                if (priority > currentPriority) {
+                    current = task;
+                    currentPriority = priority;
+                }
             }
         }
-        closeFinishedActions(articleId, activeTaskIds, now);
+        closeFinishedActions(subject.subjectType(), subject.subjectId(), activeTaskIds, now);
+
+        if (article == null || !ArticleCycleProcess.PROCESS_KEY.equals(processKey)) {
+            return article == null ? null : article.getState();
+        }
 
         ArticleState newState = article.getState();
         Membership newAssignee = article.getCurrentAssignee();
         if (current != null) {
             newState = ArticleCycleProcess.stateOfActiveTask(current.taskDefinitionKey()).orElse(newState);
-            newAssignee = assigneeForTask(article, current);
+            newAssignee = assigneeForTask(processKey, article, subject.officeId(), current);
         } else if (finished) {
             Optional<ArticleState> endState = ArticleCycleProcess.stateOfEndEvent(endActivityId);
             if (endState.isEmpty()) {
-                log.warn("Article {} finished with unknown end activity {}", articleId, endActivityId);
+                log.warn("Article {} finished with unknown end activity {}", subject.subjectId(), endActivityId);
             } else {
                 newState = endState.get();
             }
@@ -203,14 +242,19 @@ public class TaskProjection {
         };
     }
 
-    private Membership assigneeForTask(Article article, EngineTask task) {
-        if (ArticleCycleProcess.TASK_DRAFT.equals(task.taskDefinitionKey())) {
+    private Membership assigneeForTask(
+            String processKey, @Nullable Article article, UUID officeId, EngineTask task) {
+        if (ArticleCycleProcess.PROCESS_KEY.equals(processKey)
+                && article != null
+                && ArticleCycleProcess.TASK_DRAFT.equals(task.taskDefinitionKey())) {
             return article.getAuthor();
         }
-        return resolveMembership(article, task.assignee());
+        return resolveMembership(officeId, task.assignee());
     }
 
-    private void upsertOpenAction(Article article,
+    private void upsertOpenAction(WorkSubjectRef subject,
+                                  EditorialOffice office,
+                                  String subjectTitle,
                                   EngineTask task,
                                   WorkActionType type,
                                   @Nullable Membership assignee,
@@ -230,8 +274,10 @@ public class TaskProjection {
             return;
         }
         WorkAction action = dataManager.create(WorkAction.class);
-        action.setArticle(article);
-        action.setOffice(article.getOffice());
+        action.setSubjectType(subject.subjectType());
+        action.setSubjectId(subject.subjectId());
+        action.setSubjectTitle(subjectTitle);
+        action.setOffice(office);
         action.setMembership(assignee);
         action.setActionType(type);
         action.setTaskId(task.id());
@@ -242,14 +288,22 @@ public class TaskProjection {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("actionType", type.getId());
         payload.put("taskId", task.id());
-        eventLog.append(EventType.ACTION_CREATED, article.getOffice(), article, null,
-                "WorkAction", saved.getId(), payload);
+        payload.put("subjectType", subject.subjectType().getId());
+        payload.put("subjectId", subject.subjectId().toString());
+        payload.put("subjectTitle", subjectTitle);
+        Article article = subject.subjectType() == WorkSubjectType.ARTICLE
+                ? dataManager.load(Article.class).id(subject.subjectId()).optional().orElse(null)
+                : null;
+        eventLog.append(EventType.ACTION_CREATED, office, article, null, "WorkAction", saved.getId(), payload);
     }
 
-    private void closeFinishedActions(UUID articleId, Set<String> activeTaskIds, OffsetDateTime now) {
+    private void closeFinishedActions(
+            WorkSubjectType subjectType, UUID subjectId, Set<String> activeTaskIds, OffsetDateTime now) {
         List<WorkAction> open = dataManager.load(WorkAction.class)
-                .query("select e from editlab_WorkAction e where e.article.id = :articleId and e.status = :status")
-                .parameter("articleId", articleId)
+                .query("select e from editlab_WorkAction e where e.subjectType = :subjectType "
+                        + "and e.subjectId = :subjectId and e.status = :status")
+                .parameter("subjectType", subjectType.getId())
+                .parameter("subjectId", subjectId)
                 .parameter("status", WorkActionStatus.OPEN.getId())
                 .list();
         for (WorkAction action : open) {
@@ -262,7 +316,7 @@ public class TaskProjection {
     }
 
     @Nullable
-    private Membership resolveMembership(Article article, @Nullable String assignee) {
+    private Membership resolveMembership(UUID officeId, @Nullable String assignee) {
         if (assignee == null || assignee.isBlank()) {
             return null;
         }
@@ -270,14 +324,14 @@ public class TaskProjection {
         try {
             membershipId = UUID.fromString(assignee);
         } catch (IllegalArgumentException e) {
-            log.warn("Task assignee {} of article {} is not a membership id", assignee, article.getId());
+            log.warn("Task assignee {} is not a membership id", assignee);
             return null;
         }
         return dataManager.load(Membership.class)
                 .id(membershipId)
                 .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("office", FetchPlan.BASE))
                 .optional()
-                .filter(m -> m.getOffice() != null && m.getOffice().getId().equals(article.getOffice().getId()))
+                .filter(m -> m.getOffice() != null && m.getOffice().getId().equals(officeId))
                 .orElse(null);
     }
 

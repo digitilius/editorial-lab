@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/350-polymorphic-work-action.xml">
+
+    <!-- Track 9.2: polymorphic work action subject (article FK removed). -->
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <addColumn tableName="EDITLAB_WORK_ACTION">
+            <column name="SUBJECT_TYPE" type="varchar(50)"/>
+            <column name="SUBJECT_ID" type="${uuid.type}"/>
+            <column name="SUBJECT_TITLE" type="varchar(255)"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="2" author="editorial-lab" context="!cuba">
+        <sql>
+            UPDATE EDITLAB_WORK_ACTION wa
+            SET SUBJECT_TYPE = 'ARTICLE',
+                SUBJECT_ID = wa.ARTICLE_ID,
+                SUBJECT_TITLE = COALESCE((SELECT a.TITLE FROM EDITLAB_ARTICLE a WHERE a.ID = wa.ARTICLE_ID), '')
+            WHERE wa.ARTICLE_ID IS NOT NULL
+        </sql>
+    </changeSet>
+
+    <changeSet id="3" author="editorial-lab" context="!cuba">
+        <addNotNullConstraint tableName="EDITLAB_WORK_ACTION" columnName="SUBJECT_TYPE" columnDataType="varchar(50)"/>
+        <addNotNullConstraint tableName="EDITLAB_WORK_ACTION" columnName="SUBJECT_ID" columnDataType="${uuid.type}"/>
+        <addNotNullConstraint tableName="EDITLAB_WORK_ACTION" columnName="SUBJECT_TITLE" columnDataType="varchar(255)"/>
+        <dropForeignKeyConstraint baseTableName="EDITLAB_WORK_ACTION" constraintName="FK_EDITLAB_WORK_ACTION_ARTICLE"/>
+        <dropIndex indexName="IDX_EDITLAB_WORK_ACTION_ARTICLE" tableName="EDITLAB_WORK_ACTION"/>
+        <dropColumn tableName="EDITLAB_WORK_ACTION" columnName="ARTICLE_ID"/>
+        <createIndex indexName="IDX_EDITLAB_WORK_ACTION_SUBJECT" tableName="EDITLAB_WORK_ACTION">
+            <column name="SUBJECT_TYPE"/>
+            <column name="SUBJECT_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_WORK_ACTION_OFFICE_SUBJECT" tableName="EDITLAB_WORK_ACTION">
+            <column name="OFFICE_ID"/>
+            <column name="SUBJECT_TYPE"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

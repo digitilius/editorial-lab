@@ -4,7 +4,6 @@
 import {
   Alert,
   Anchor,
-  Badge,
   Button,
   Group,
   Loader,
@@ -19,7 +18,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import { apiClient } from "../api/client";
-import { actionTypeLabel, articleStateColor, articleStateLabel, type ArticleState } from "../api/labels";
+import { actionTypeLabel, type ArticleState } from "../api/labels";
 import { ApiError, unwrap } from "../api/problem";
 import { queryKeys } from "../api/queryKeys";
 import type { components } from "../api/schema";
@@ -28,11 +27,18 @@ import { officeOptions, stateOptions } from "./filterOptions";
 import { useActionFilters } from "./useListFilters";
 
 type WorkAction = components["schemas"]["WorkAction"];
+type WorkSubjectType = components["schemas"]["WorkSubjectType"];
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU");
 
+const SUBJECT_TYPE_OPTIONS: { value: WorkSubjectType | ""; label: string }[] = [
+  { value: "", label: "Все типы" },
+  { value: "ARTICLE", label: "Материал" },
+  { value: "DIGEST", label: "Дайджест" },
+  { value: "GLOSSARY_ENTRY", label: "Термин глоссария" },
+];
+
 function formatDate(value: string): string {
-  // date-only strings are parsed as UTC by Date; keep the calendar day stable by splitting.
   const [y, m, d] = value.split("-").map(Number);
   if (!y || !m || !d) return value;
   return dateFormatter.format(new Date(y, m - 1, d));
@@ -62,6 +68,16 @@ function sortActions(actions: WorkAction[], today: Date): WorkAction[] {
   });
 }
 
+function SubjectCell({ action }: { action: WorkAction }) {
+  if (action.subjectType === "ARTICLE") {
+    return (
+      <Anchor component={Link} to={`/articles/${action.subjectId}`} fw={500}>
+        {action.subjectTitle}
+      </Anchor>
+    );
+  }
+  return <Text fw={500}>{action.subjectTitle}</Text>;
+}
 
 export function MyActionsPage() {
   const { filters, setFilter } = useActionFilters();
@@ -78,6 +94,7 @@ export function MyActionsPage() {
               office: filters.office || undefined,
               state: filters.state || undefined,
               deadlineBefore: filters.deadlineBefore || undefined,
+              subjectType: filters.subjectType || undefined,
             },
           },
         }),
@@ -103,6 +120,15 @@ export function MyActionsPage() {
           value={filters.office}
           onChange={(value) => setFilter({ office: value ?? "" })}
           w={260}
+        />
+        <Select
+          label="Тип субъекта"
+          data={SUBJECT_TYPE_OPTIONS}
+          value={filters.subjectType}
+          onChange={(value) =>
+            setFilter({ subjectType: (value as WorkSubjectType | "") || "" })
+          }
+          w={220}
         />
         <Select
           label="Состояние"
@@ -143,10 +169,9 @@ export function MyActionsPage() {
         <Table striped highlightOnHover>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Материал</Table.Th>
+              <Table.Th>Субъект</Table.Th>
               <Table.Th>Редакция</Table.Th>
               <Table.Th>Действие</Table.Th>
-              <Table.Th>Состояние</Table.Th>
               <Table.Th>Срок</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -156,17 +181,10 @@ export function MyActionsPage() {
               return (
                 <Table.Tr key={action.id}>
                   <Table.Td>
-                    <Anchor component={Link} to={`/articles/${action.article.id}`} fw={500}>
-                      {action.article.title}
-                    </Anchor>
+                    <SubjectCell action={action} />
                   </Table.Td>
-                  <Table.Td>{action.article.office?.name ?? "—"}</Table.Td>
+                  <Table.Td>{action.office?.name ?? "—"}</Table.Td>
                   <Table.Td>{actionTypeLabel[action.actionType]}</Table.Td>
-                  <Table.Td>
-                    <Badge color={articleStateColor[action.article.state]} variant="light">
-                      {articleStateLabel[action.article.state]}
-                    </Badge>
-                  </Table.Td>
                   <Table.Td>
                     {action.deadline ? (
                       <Group gap={6} wrap="nowrap">

@@ -147,7 +147,9 @@ class ArticleActionGuardedTest {
         article = dataManager.save(article);
 
         verifyAction = dataManager.create(WorkAction.class);
-        verifyAction.setArticle(article);
+        verifyAction.setSubjectType(com.digitilius.editoriallab.entity.WorkSubjectType.ARTICLE);
+        verifyAction.setSubjectId(article.getId());
+        verifyAction.setSubjectTitle(article.getTitle());
         verifyAction.setOffice(office);
         verifyAction.setActionType(WorkActionType.CLOSE_MEANING);
         verifyAction.setTaskId(TASK_ID);

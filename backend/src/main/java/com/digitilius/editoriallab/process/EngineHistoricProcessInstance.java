@@ -15,6 +15,7 @@ import java.time.Instant;
 public record EngineHistoricProcessInstance(String id,
                                             @Nullable String businessKey,
                                             @Nullable String tenantId,
+                                            @Nullable String processDefinitionKey,
                                             @Nullable Instant endTime,
                                             @Nullable String endActivityId,
                                             @Nullable String deleteReason) {

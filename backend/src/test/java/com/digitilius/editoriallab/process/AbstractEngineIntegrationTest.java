@@ -191,7 +191,8 @@ abstract class AbstractEngineIntegrationTest {
 
     List<WorkAction> actions(Article article) {
         return systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
-                .query("select e from editlab_WorkAction e where e.article.id = :id order by e.createdAt, e.taskDefinitionKey")
+                .query("select e from editlab_WorkAction e where e.subjectType = 'ARTICLE' and e.subjectId = :id "
+                        + "order by e.createdAt, e.taskDefinitionKey")
                 .parameter("id", article.getId())
                 .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("membership", FetchPlan.BASE))
                 .list());

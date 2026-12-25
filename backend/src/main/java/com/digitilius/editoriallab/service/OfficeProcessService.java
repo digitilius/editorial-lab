@@ -18,8 +18,11 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.lang.Nullable;
+
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -98,6 +101,21 @@ public class OfficeProcessService {
                 .parameter("officeId", officeId)
                 .list();
         return new LinkedHashSet<>(keys);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<WorkSubjectType> subjectTypeForOfficeAndProcessKey(UUID officeId,
+                                                                     @Nullable String processDefinitionKey) {
+        if (officeId == null || processDefinitionKey == null || processDefinitionKey.isBlank()) {
+            return Optional.empty();
+        }
+        return dataManager.load(OfficeProcess.class)
+                .query("select op from editlab_OfficeProcess op where op.office.id = :officeId "
+                        + "and op.processKey = :key and (op.active is null or op.active = true)")
+                .parameter("officeId", officeId)
+                .parameter("key", processDefinitionKey.trim())
+                .optional()
+                .map(OfficeProcess::getSubjectType);
     }
 
     private static boolean isUniqueOfficeKeyViolation(RuntimeException exception) {

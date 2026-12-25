@@ -90,7 +90,7 @@ public class EventLog {
         event.setActor(actor);
         event.setAt(timeSource.now().toOffsetDateTime());
         event.setType(type);
-        event.setSummary(buildSummary(type, article));
+        event.setSummary(buildSummary(type, article, payload));
         event.setTargetType(targetType);
         event.setTargetId(targetId);
         event.setPayload(serializePayload(payload));
@@ -107,12 +107,21 @@ public class EventLog {
         return saved;
     }
 
-    private String buildSummary(EventType type, @Nullable Article article) {
+    private String buildSummary(EventType type, @Nullable Article article, @Nullable Map<String, Object> payload) {
         String key = "eventSummary." + type.getId();
+        if (type == EventType.ACTION_CREATED && article == null) {
+            key = "eventSummary.action.created.subject";
+        }
         String template = messages.getMessage(key, SUMMARY_LOCALE);
-        String summary = article != null && article.getTitle() != null
-                ? MessageFormat.format(template, article.getTitle())
-                : template;
+        String summary;
+        if (article != null && article.getTitle() != null) {
+            summary = MessageFormat.format(template, article.getTitle());
+        } else if (type == EventType.ACTION_CREATED && payload != null) {
+            Object title = payload.get("subjectTitle");
+            summary = title != null ? MessageFormat.format(template, title.toString()) : template;
+        } else {
+            summary = template;
+        }
         // Long article titles must not overflow the column; the summary is a short display text.
         return summary.length() <= SUMMARY_MAX_LENGTH
                 ? summary

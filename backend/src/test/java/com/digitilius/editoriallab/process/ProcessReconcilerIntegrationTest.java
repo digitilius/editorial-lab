@@ -152,7 +152,8 @@ class ProcessReconcilerIntegrationTest extends AbstractEngineIntegrationTest {
     private List<String> actionTypes(HttpResponse<String> response, Article article) {
         List<String> types = new ArrayList<>();
         for (JsonNode action : json(response)) {
-            if (article.getId().toString().equals(action.get("article").get("id").asString())) {
+            if (article.getId().toString().equals(action.get("subjectId").asString())
+                    && "ARTICLE".equals(action.get("subjectType").asString())) {
                 types.add(action.get("actionType").asString());
             }
         }

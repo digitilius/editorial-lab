@@ -458,7 +458,9 @@ class ArticleActionRejectTest {
     private WorkAction createOpenAction(
             WorkActionType type, String taskKey, String taskId, @Nullable Membership holder) {
         WorkAction action = dataManager.create(WorkAction.class);
-        action.setArticle(article);
+        action.setSubjectType(com.digitilius.editoriallab.entity.WorkSubjectType.ARTICLE);
+        action.setSubjectId(article.getId());
+        action.setSubjectTitle(article.getTitle());
         action.setOffice(office);
         action.setActionType(type);
         action.setTaskId(taskId);
@@ -489,6 +491,7 @@ class ArticleActionRejectTest {
                         PROCESS_INSTANCE_ID,
                         article.getId().toString(),
                         office.getId().toString(),
+                        ArticleCycleProcess.PROCESS_KEY,
                         Instant.parse("2026-12-20T12:00:00Z"),
                         ArticleCycleProcess.END_REJECTED,
                         null)));

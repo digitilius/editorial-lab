@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.api.generated.model.ArticlePatch;
 import com.digitilius.editoriallab.api.generated.model.ArticleState;
 import com.digitilius.editoriallab.api.generated.model.ModelImport;
 import com.digitilius.editoriallab.api.generated.model.WorkAction;
+import com.digitilius.editoriallab.api.generated.model.WorkSubjectType;
 import com.digitilius.editoriallab.api.service.ActionsApiService;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
 import com.digitilius.editoriallab.api.service.ImportApiService;
@@ -82,7 +83,9 @@ public class ArticlesController implements ArticlesApi {
     @Override
     public List<WorkAction> listActions(@Nullable UUID office,
                                         @Nullable ArticleState state,
-                                        @Nullable LocalDate deadlineBefore) {
-        return actionsApiService.list(currentUserService.requireUserId(), office, state, deadlineBefore);
+                                        @Nullable LocalDate deadlineBefore,
+                                        @Nullable WorkSubjectType subjectType) {
+        return actionsApiService.list(
+                currentUserService.requireUserId(), office, subjectType, state, deadlineBefore);
     }
 }

@@ -15,7 +15,10 @@ public enum WorkActionType implements EnumClass<String> {
     WRITE("write"),
     REVIEW("review"),
     CLOSE_MEANING("close_meaning"),
-    RELEASE("release");
+    RELEASE("release"),
+    DIGEST_SELECT("digest_select"),
+    PROOFREAD("proofread"),
+    GLOSSARY_REVIEW("glossary_review");
 
     private final String id;
 
