@@ -1,0 +1,1007 @@
+# Copyright 2026 Stanislav Makarov and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# Track 9 target API contract (not enforced by springdoc/oasdiff in 9.0).
+# Merged into api/openapi.yaml in sub-issues 9.2+ (WorkAction) and later steps.
+openapi: 3.1.0
+info:
+  title: Editorial Lab API — Track 9 target
+  license:
+    name: AGPL-3.0
+    identifier: AGPL-3.0-only
+  version: 0.0.0-track9
+  description: |
+    Целевой контракт трека 9 (bpms.ru в ядре). Файл самодостаточен: не входит в openapi-generator
+    backend и npm generate:api до слияния с api/openapi.yaml (шаг 9.2 и далее).
+    Boolean-поля никогда не входят в списки required.
+servers:
+  - url: /api/v1
+security:
+  - oauth2:
+      - api
+tags:
+  - name: actions
+    description: Полиморфные «Мои действия»
+  - name: digests
+    description: Дайджест и отбор кандидатов
+  - name: glossary
+    description: Глоссарий и согласование терминов
+  - name: articles
+    description: Материалы и публикация
+  - name: office
+    description: Настройки офиса трека 9
+paths:
+  /actions:
+    get:
+      operationId: listActionsTrack9
+      tags: [actions]
+      summary: «Мои действия» (полиморфный субъект)
+      parameters:
+        - name: office
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: subjectType
+          in: query
+          schema:
+            $ref: '#/components/schemas/WorkSubjectType'
+        - name: state
+          in: query
+          description: Фильтр состояния материала (только subjectType=ARTICLE)
+          schema:
+            $ref: '#/components/schemas/ArticleState'
+        - name: deadlineBefore
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkAction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400': &resp400
+          $ref: '#/components/responses/BadRequest'
+  /articles/{articleId}:
+    get:
+      operationId: getArticleTrack9
+      tags: [articles]
+      summary: Материал (расширения перевода)
+      parameters:
+        - $ref: '#/components/parameters/articleId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleTrack9'
+        '400': *resp400
+        '404': &resp404
+          $ref: '#/components/responses/NotFound'
+  /offices/{officeId}/feed-sources:
+    get:
+      operationId: listFeedSources
+      tags: [office]
+      summary: Список источников дайджеста
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OfficeFeedSource'
+        '400': *resp400
+    post:
+      operationId: createFeedSource
+      summary: Добавить источник
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeFeedSourceCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeFeedSource'
+
+        '400': *resp400
+  /offices/{officeId}/feed-sources/{sourceId}:
+    patch:
+      operationId: patchFeedSource
+      summary: Изменить источник
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeFeedSourcePatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeFeedSource'
+        '400': *resp400
+    delete:
+      operationId: deleteFeedSource
+      summary: Удалить источник
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted
+
+        '400': *resp400
+  /offices/{officeId}/digests:
+    get:
+      operationId: listDigests
+      summary: Список дайджестов
+      tags: [digests]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DigestSummary'
+
+        '400': *resp400
+  /offices/{officeId}/digests/{digestId}:
+    get:
+      operationId: getDigest
+      summary: Дайджест с пунктами
+      tags: [digests]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - $ref: '#/components/parameters/digestId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Digest'
+
+        '400': *resp400
+  /offices/{officeId}/digests/{digestId}/items:
+    patch:
+      operationId: patchDigestItems
+      summary: Отметить кандидатов, translationMode, assistantNote
+      tags: [digests]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - $ref: '#/components/parameters/digestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DigestItemsPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Digest'
+
+        '400': *resp400
+  /digests/{digestId}/actions/{action}:
+    post:
+      operationId: doDigestAction
+      summary: Действие панели дайджеста
+      tags: [digests, actions]
+      parameters:
+        - $ref: '#/components/parameters/digestId'
+        - name: action
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DigestPanelAction'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPanel'
+
+        '400': *resp400
+  /offices/{officeId}/office-processes:
+    get:
+      operationId: listOfficeProcesses
+      summary: Процессы офиса
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OfficeProcess'
+        '400': *resp400
+    post:
+      operationId: createOfficeProcess
+      summary: Добавить OfficeProcess
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeProcessCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeProcess'
+
+        '400': *resp400
+  /offices/{officeId}/office-processes/{processConfigId}:
+    patch:
+      operationId: patchOfficeProcess
+      summary: Изменить OfficeProcess
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - name: processConfigId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeProcessPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeProcess'
+
+        '400': *resp400
+  /articles/{articleId}/publication:
+    get:
+      operationId: getArticlePublication
+      summary: Метаданные публикации
+      tags: [articles]
+      parameters:
+        - $ref: '#/components/parameters/articleId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticlePublication'
+        '400': *resp400
+    put:
+      operationId: putArticlePublication
+      summary: Сохранить метаданные публикации
+      tags: [articles]
+      parameters:
+        - $ref: '#/components/parameters/articleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticlePublication'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticlePublication'
+
+        '400': *resp400
+  /offices/{officeId}/publication-targets:
+    get:
+      operationId: listPublicationTargets
+      summary: Цели публикации
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicationTarget'
+        '400': *resp400
+    post:
+      operationId: createPublicationTarget
+      summary: Добавить цель публикации
+      tags: [office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicationTargetCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationTarget'
+
+        '400': *resp400
+  /offices/{officeId}/glossary-decisions:
+    get:
+      operationId: listGlossaryDecisions
+      summary: Журнал решений по терминам
+      tags: [glossary]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - name: entryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: articleId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GlossaryDecision'
+        '400': *resp400
+    post:
+      operationId: createGlossaryDecision
+      summary: Прямое решение по термину (без BPMN)
+      tags: [glossary]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GlossaryDecisionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlossaryDecision'
+
+        '400': *resp400
+  /offices/{officeId}/dictionaries/{dictionaryId}/entries/{entryId}:
+    patch:
+      operationId: patchDictionaryEntryTrack9
+      summary: Изменить запись глоссария
+      tags: [glossary, office]
+      parameters:
+        - $ref: '#/components/parameters/officeId'
+        - name: dictionaryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryEntryPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryEntry'
+
+        '400': *resp400
+  /glossary-entries/{entryId}/actions/{action}:
+    post:
+      operationId: doGlossaryEntryAction
+      summary: Действие согласования термина
+      tags: [glossary, actions]
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GlossaryPanelAction'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPanel'
+        '400': *resp400
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth2/authorize
+          tokenUrl: /oauth2/token
+          scopes:
+            api: API access
+  parameters:
+    officeId:
+      name: officeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    digestId:
+      name: digestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    articleId:
+      name: articleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    WorkSubjectType:
+      type: string
+      enum: [ARTICLE, DIGEST, GLOSSARY_ENTRY]
+    WorkActionType:
+      type: string
+      enum:
+        - self_check
+        - write
+        - review
+        - close_meaning
+        - release
+        - digest_select
+        - proofread
+        - glossary_review
+    OfficeProcessTrigger:
+      type: string
+      enum: [MANUAL, SCHEDULED]
+    TranslationMode:
+      type: string
+      enum: [full, summary]
+    DictionaryEntryStatus:
+      type: string
+      enum: [APPROVED, PENDING_REVIEW, ARCHIVED]
+    PublicationAdapterType:
+      type: string
+      enum: [wordpress]
+      description: Расширяется адаптерами; ядро не знает WordPress — только adapterType + SPI.
+    ArticleState:
+      type: string
+      enum:
+        - ASSIGNMENT
+        - DRAFT
+        - REVIEW
+        - MEANING_CLOSED
+        - READY_TO_RELEASE
+        - PUBLISHED
+        - REJECTED
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION
+        - UNAUTHENTICATED
+        - NOT_FOUND
+        - TRANSITION_BLOCKED
+        - NOT_IMPLEMENTED
+    Problem:
+      type: object
+      properties:
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        detail:
+          type: string
+      required: [title, status, code]
+    OfficeRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+      required: [id, name]
+    WorkAction:
+      type: object
+      description: Полиморфное действие; поле article убрано без обратной совместимости в целевом контракте.
+      properties:
+        id:
+          type: string
+          format: uuid
+        subjectType:
+          $ref: '#/components/schemas/WorkSubjectType'
+        subjectId:
+          type: string
+          format: uuid
+        subjectTitle:
+          type: string
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        actionType:
+          $ref: '#/components/schemas/WorkActionType'
+        createdAt:
+          type: string
+          format: date-time
+        deadline:
+          type: [string, 'null']
+          format: date
+      required:
+        - id
+        - subjectType
+        - subjectId
+        - subjectTitle
+        - actionType
+        - createdAt
+    ArticleTrack9:
+      type: object
+      description: Расширение Article при слиянии контракта.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        translationMode:
+          $ref: '#/components/schemas/TranslationMode'
+        sourceLanguage:
+          type: string
+          maxLength: 16
+        digestItemId:
+          type: [string, 'null']
+          format: uuid
+        sourceDocumentId:
+          type: [string, 'null']
+          format: uuid
+          description: Оригинал публикации (SourceDocument kind=url)
+      required: [id, title]
+    OfficeFeedSource:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        url:
+          type: string
+          format: uri
+        title:
+          type: string
+        active:
+          type: boolean
+      required: [id, url]
+    OfficeFeedSourceCreate:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        title:
+          type: string
+        active:
+          type: boolean
+      required: [url]
+    OfficeFeedSourcePatch:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        title:
+          type: string
+        active:
+          type: boolean
+    DigestSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, createdAt]
+    DigestItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        summary:
+          type: string
+        sourceUrl:
+          type: string
+          format: uri
+        recommendation:
+          type: string
+        selected:
+          type: boolean
+        translationMode:
+          $ref: '#/components/schemas/TranslationMode'
+        assistantNote:
+          type: string
+      required: [id, title]
+    Digest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigestItem'
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+      required: [id, items]
+    DigestItemsPatch:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              selected:
+                type: boolean
+              translationMode:
+                $ref: '#/components/schemas/TranslationMode'
+              assistantNote:
+                type: string
+            required: [id]
+      required: [items]
+    DigestPanelAction:
+      type: string
+      enum: [complete-selection]
+    GlossaryPanelAction:
+      type: string
+      enum: [approve, reject]
+    ActionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        override:
+          type: boolean
+    ActionPanel:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+    OfficeProcess:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        processKey:
+          type: string
+          description: digestCycle | translationCycle | glossaryTermApproval | mvpArticleCycle
+        subjectType:
+          $ref: '#/components/schemas/WorkSubjectType'
+        trigger:
+          $ref: '#/components/schemas/OfficeProcessTrigger'
+        cron:
+          type: [string, 'null']
+        timeZone:
+          type: string
+        isDefault:
+          type: boolean
+        active:
+          type: boolean
+      required: [id, processKey, subjectType, trigger]
+    OfficeProcessCreate:
+      type: object
+      properties:
+        processKey:
+          type: string
+        subjectType:
+          $ref: '#/components/schemas/WorkSubjectType'
+        trigger:
+          $ref: '#/components/schemas/OfficeProcessTrigger'
+        cron:
+          type: [string, 'null']
+        timeZone:
+          type: string
+        isDefault:
+          type: boolean
+        active:
+          type: boolean
+      required: [processKey, subjectType, trigger]
+    OfficeProcessPatch:
+      type: object
+      properties:
+        cron:
+          type: [string, 'null']
+        timeZone:
+          type: string
+        isDefault:
+          type: boolean
+        active:
+          type: boolean
+    PublicationTarget:
+      type: object
+      description: Учётные данные не возвращаются в API.
+      properties:
+        id:
+          type: string
+          format: uuid
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        adapterType:
+          $ref: '#/components/schemas/PublicationAdapterType'
+        targetKey:
+          type: string
+          description: Логический ключ цели в офисе (для publish.article targetKey)
+        endpoint:
+          type: string
+          format: uri
+        active:
+          type: boolean
+      required: [id, adapterType, targetKey]
+    PublicationTargetCreate:
+      type: object
+      properties:
+        adapterType:
+          $ref: '#/components/schemas/PublicationAdapterType'
+        targetKey:
+          type: string
+        endpoint:
+          type: string
+          format: uri
+        credentials:
+          type: object
+          writeOnly: true
+          additionalProperties:
+            type: string
+        active:
+          type: boolean
+      required: [adapterType, targetKey, endpoint]
+    ArticlePublication:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        targetId:
+          type: [string, 'null']
+          format: uuid
+        categories:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        attribution:
+          type: string
+        originalPublishedAt:
+          type: [string, 'null']
+          format: date-time
+        editorNote:
+          type: string
+        aiDisclosure:
+          type: boolean
+        externalUrl:
+          type: [string, 'null']
+          format: uri
+      required: [articleId]
+    DictionaryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        term:
+          type: string
+        preferred:
+          type: string
+        variants:
+          type: array
+          items:
+            type: string
+        rule:
+          type: string
+        status:
+          $ref: '#/components/schemas/DictionaryEntryStatus'
+      required: [term]
+    DictionaryEntryPatch:
+      type: object
+      properties:
+        preferred:
+          type: string
+        variants:
+          type: array
+          items:
+            type: string
+        rule:
+          type: string
+        status:
+          $ref: '#/components/schemas/DictionaryEntryStatus'
+    GlossaryDecision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+        articleId:
+          type: [string, 'null']
+          format: uuid
+        decision:
+          type: string
+        rationale:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, entryId, decision, createdAt]
+    GlossaryDecisionCreate:
+      type: object
+      properties:
+        entryId:
+          type: string
+          format: uuid
+        articleId:
+          type: [string, 'null']
+          format: uuid
+        decision:
+          type: string
+        rationale:
+          type: string
+      required: [entryId, decision]
