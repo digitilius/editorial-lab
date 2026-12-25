@@ -100,6 +100,11 @@ paths:
         schema:
           type: string
           format: date
+      - name: subjectType
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/WorkSubjectType'
       responses:
         '200':
           description: OK
@@ -1747,6 +1752,12 @@ components:
       enum:
       - tokens
       - search
+    WorkSubjectType:
+      type: string
+      enum:
+      - ARTICLE
+      - DIGEST
+      - GLOSSARY_ENTRY
     WorkActionType:
       type: string
       enum:
@@ -1755,6 +1766,9 @@ components:
       - review
       - close_meaning
       - release
+      - digest_select
+      - proofread
+      - glossary_review
     EventType:
       type: string
       enum:
@@ -1932,10 +1946,16 @@ components:
       - fullName
     WorkAction:
       type: object
+      description: Полиморфное действие; поле article убрано (трек 9.2).
       properties:
         id: *id005
-        article:
-          $ref: '#/components/schemas/ArticleRef'
+        subjectType:
+          $ref: '#/components/schemas/WorkSubjectType'
+        subjectId: *id005
+        subjectTitle:
+          type: string
+        office:
+          $ref: '#/components/schemas/OfficeRef'
         actionType:
           $ref: '#/components/schemas/WorkActionType'
         createdAt: *id006
@@ -1946,7 +1966,9 @@ components:
           format: date
       required:
       - id
-      - article
+      - subjectType
+      - subjectId
+      - subjectTitle
       - actionType
       - createdAt
     ArticleRef:

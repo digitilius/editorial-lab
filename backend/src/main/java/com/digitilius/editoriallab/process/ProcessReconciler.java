@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.WorkActionStatus;
+import com.digitilius.editoriallab.entity.WorkSubjectType;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.security.SystemAuthenticator;
@@ -153,12 +154,17 @@ public class ProcessReconciler {
                         .parameter("office", officeId)
                         .parameter("open", WorkActionStatus.OPEN.getId())
                         .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
-                                .add("article", FetchPlan.INSTANCE_NAME)
                                 .add("membership", FetchPlan.INSTANCE_NAME))
                         .list())
-                .forEach(action -> openByArticle
-                        .computeIfAbsent(action.getArticle().getId(), id -> new HashMap<>())
-                        .put(action.getTaskId(), action.getMembership() == null ? null : action.getMembership().getId().toString()));
+                .forEach(action -> {
+                    if (action.getSubjectType() != WorkSubjectType.ARTICLE) {
+                        return;
+                    }
+                    openByArticle
+                            .computeIfAbsent(action.getSubjectId(), id -> new HashMap<>())
+                            .put(action.getTaskId(),
+                                    action.getMembership() == null ? null : action.getMembership().getId().toString());
+                });
         for (Article article : articles) {
             Map<String, String> engineView = new HashMap<>();
             for (EngineTask task : activeByProcess.getOrDefault(article.getProcessInstanceId(), List.of())) {

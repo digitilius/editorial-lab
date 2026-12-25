@@ -231,8 +231,8 @@ UI и валидация — [`../architecture/admin-ui.md`](../architecture/adm
 - Деплой разрешён только для версии в статусе `validated` или `deployed`; после деплоя — `deployed`, обновляется `ProcessDefinition.deployedVersion`.
 - Отдельного шага «утверждение» нет: прошла валидацию без ошибок → можно деплоить (D1).
 
-### Действие в списке (WorkAction) [MVP]
-article, membership, actionType (selfCheck / write / review / closeMeaning / release / …), taskId (id user task во внешнем движке Flowable, скрыт), status (open / done), createdAt. «Мои действия» = открытые действия членства. **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task (`tWriter`, тип `write`).
+### Действие в списке (WorkAction) [MVP → 9.2 полиморфный]
+**9.2:** `subjectType` (`ARTICLE` \| `DIGEST` \| `GLOSSARY_ENTRY`), `subjectId`, `subjectTitle` (денормализованный заголовок), `office`, `membership`, `actionType`, `taskId`, `status`, `createdAt`. Колонка `ARTICLE_ID` и обязательная связь с материалом убраны; backfill из статей при миграции. REST `WorkAction` без вложенного `article`; срок (`deadline`) в API только для `ARTICLE`. «Мои действия» = открытые действия членства + задачи в пуле редактора (`review`, `close_meaning`, `release`, `proofread`, `digest_select`, `glossary_review`). **Решено 2026-12-08:** у агента своё членство (роль `editor` или `author`; значение `agent` у `MembershipRole` убрано, решено 2026-12-13), поэтому `WorkAction.membership` работает без изменений и для его user task (`tWriter`, тип `write`).
 
 ### Решение о выпуске (ReleaseDecision) [MVP — минимально]
 article, decidedBy, decidedAt, version, comment. **Реализовано в 5.7** (таблица `EDITLAB_RELEASE_DECISION`, запись при действии `ready`).

@@ -184,7 +184,8 @@ class ArticleCycleEngineIntegrationTest {
         assertThat(projected.getCurrentAssignee().getId()).isEqualTo(agentMembership.getId());
 
         List<WorkAction> open = systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
-                .query("select e from editlab_WorkAction e where e.article.id = :id and e.status = :open")
+                .query("select e from editlab_WorkAction e where e.subjectType = 'ARTICLE' and e.subjectId = :id "
+                        + "and e.status = :open")
                 .parameter("id", article.getId())
                 .parameter("open", WorkActionStatus.OPEN.getId())
                 .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("membership", FetchPlan.BASE))
@@ -215,7 +216,8 @@ class ArticleCycleEngineIntegrationTest {
         assertThat(projected.getCurrentAssignee().getId()).isEqualTo(authorMembership.getId());
 
         List<WorkAction> open = systemAuthenticator.withSystem(() -> dataManager.load(WorkAction.class)
-                .query("select e from editlab_WorkAction e where e.article.id = :id and e.status = :open")
+                .query("select e from editlab_WorkAction e where e.subjectType = 'ARTICLE' and e.subjectId = :id "
+                        + "and e.status = :open")
                 .parameter("id", article.getId())
                 .parameter("open", WorkActionStatus.OPEN.getId())
                 .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("membership", FetchPlan.BASE))

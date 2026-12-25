@@ -773,7 +773,9 @@ export interface components {
         /** @enum {string} */
         UsageKind: "tokens" | "search";
         /** @enum {string} */
-        WorkActionType: "self_check" | "write" | "review" | "close_meaning" | "release";
+        WorkSubjectType: "ARTICLE" | "DIGEST" | "GLOSSARY_ENTRY";
+        /** @enum {string} */
+        WorkActionType: "self_check" | "write" | "review" | "close_meaning" | "release" | "digest_select" | "proofread" | "glossary_review";
         /** @enum {string} */
         EventType: "article.created" | "article.changed" | "action.created" | "chat.message" | "chat.delta" | "version.committed" | "article.handed_over" | "run.started" | "run.finished" | "run.failed" | "finding.decided" | "state.changed" | "exported" | "published" | "rejected" | "dictionary.changed" | "settings.changed" | "byok.key.failed";
         /** @description RFC 9457 problem+json */
@@ -841,10 +843,15 @@ export interface components {
             fullName: string;
             role?: components["schemas"]["MembershipRole"];
         };
+        /** @description Полиморфное действие; поле article убрано (трек 9.2). */
         WorkAction: {
             /** Format: uuid */
             id: string;
-            article: components["schemas"]["ArticleRef"];
+            subjectType: components["schemas"]["WorkSubjectType"];
+            /** Format: uuid */
+            subjectId: string;
+            subjectTitle: string;
+            office?: components["schemas"]["OfficeRef"];
             actionType: components["schemas"]["WorkActionType"];
             /** Format: date-time */
             createdAt: string;
@@ -1844,6 +1851,7 @@ export interface operations {
                 office?: string;
                 state?: components["schemas"]["ArticleState"];
                 deadlineBefore?: string;
+                subjectType?: components["schemas"]["WorkSubjectType"];
             };
             header?: never;
             path?: never;

@@ -7,10 +7,7 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.OfficeProcess;
 import com.digitilius.editoriallab.entity.OfficeProcessTrigger;
 import com.digitilius.editoriallab.entity.WorkSubjectType;
-import com.digitilius.editoriallab.process.ArticleCycleProcess;
-import com.digitilius.editoriallab.process.DigestCycleProcess;
-import com.digitilius.editoriallab.process.GlossaryTermApprovalProcess;
-import com.digitilius.editoriallab.process.TranslationCycleProcess;
+import com.digitilius.editoriallab.process.ProcessSubjectRegistry;
 import io.jmix.core.DataManager;
 import io.jmix.core.EntityStates;
 import io.jmix.core.event.EntitySavingEvent;
@@ -19,7 +16,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -30,13 +26,6 @@ import java.util.UUID;
 public class OfficeProcessSavingListener {
 
     private static final String IDX_OFFICE_KEY = "IDX_UNQ_EDITLAB_OFFICE_PROCESS_OFFICE_KEY";
-
-    private static final Map<String, WorkSubjectType> KNOWN_KEY_SUBJECT =
-            Map.of(
-                    ArticleCycleProcess.PROCESS_KEY, WorkSubjectType.ARTICLE,
-                    TranslationCycleProcess.PROCESS_KEY, WorkSubjectType.ARTICLE,
-                    DigestCycleProcess.PROCESS_KEY, WorkSubjectType.DIGEST,
-                    GlossaryTermApprovalProcess.PROCESS_KEY, WorkSubjectType.GLOSSARY_ENTRY);
 
     private final DataManager dataManager;
     private final EntityStates entityStates;
@@ -77,7 +66,7 @@ public class OfficeProcessSavingListener {
 
     private void validateKnownKeySubject(OfficeProcess entity) {
         String key = entity.getProcessKey().trim();
-        WorkSubjectType expected = KNOWN_KEY_SUBJECT.get(key);
+        WorkSubjectType expected = ProcessSubjectRegistry.subjectTypeOfProcessKey(key).orElse(null);
         if (expected != null && entity.getSubjectType() != expected) {
             throw new CustomValidationException(
                     "Для процесса «" + key + "» тип субъекта должен быть «" + expected.getId() + "»");

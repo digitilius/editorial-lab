@@ -3,7 +3,6 @@
 
 package com.digitilius.editoriallab.entity;
 
-import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,15 +15,18 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 /**
- * Projection of an engine user task: what a member has to do on an article. The core keeps it in sync
- * with the engine (webhooks, polling and its own actions); the engine task stays the source of truth.
+ * Projection of an engine user task on a work subject (article, digest, glossary entry, …). The core
+ * keeps it in sync with the engine (webhooks, polling and its own actions); the engine task stays the
+ * source of truth.
  */
 @JmixEntity
 @Table(name = "EDITLAB_WORK_ACTION", indexes = {
-        @Index(name = "IDX_EDITLAB_WORK_ACTION_ARTICLE", columnList = "ARTICLE_ID"),
+        @Index(name = "IDX_EDITLAB_WORK_ACTION_SUBJECT", columnList = "SUBJECT_TYPE, SUBJECT_ID"),
         @Index(name = "IDX_EDITLAB_WORK_ACTION_OFFICE", columnList = "OFFICE_ID"),
+        @Index(name = "IDX_EDITLAB_WORK_ACTION_OFFICE_SUBJECT", columnList = "OFFICE_ID, SUBJECT_TYPE"),
         @Index(name = "IDX_EDITLAB_WORK_ACTION_MEMBERSHIP", columnList = "MEMBERSHIP_ID")
 }, uniqueConstraints = {
         @UniqueConstraint(name = "IDX_EDITLAB_WORK_ACTION_TASK_UNQ", columnNames = "TASK_ID")
@@ -33,11 +35,17 @@ import java.time.OffsetDateTime;
 public class WorkAction extends BasicEntity {
 
     @NotNull
-    @JoinColumn(name = "ARTICLE_ID", nullable = false)
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    private Article article;
+    @Column(name = "SUBJECT_TYPE", nullable = false, length = 50)
+    private String subjectType;
 
-    /** Own copy of the article office for row-level isolation; kept equal to {@code article.office}. */
+    @NotNull
+    @Column(name = "SUBJECT_ID", nullable = false)
+    private UUID subjectId;
+
+    @NotNull
+    @Column(name = "SUBJECT_TITLE", nullable = false, length = 255)
+    private String subjectTitle;
+
     @NotNull
     @JoinColumn(name = "OFFICE_ID", nullable = false)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -72,12 +80,28 @@ public class WorkAction extends BasicEntity {
     @Column(name = "CLOSED_AT")
     private OffsetDateTime closedAt;
 
-    public Article getArticle() {
-        return article;
+    public WorkSubjectType getSubjectType() {
+        return subjectType == null ? null : WorkSubjectType.fromId(subjectType);
     }
 
-    public void setArticle(Article article) {
-        this.article = article;
+    public void setSubjectType(WorkSubjectType subjectType) {
+        this.subjectType = subjectType == null ? null : subjectType.getId();
+    }
+
+    public UUID getSubjectId() {
+        return subjectId;
+    }
+
+    public void setSubjectId(UUID subjectId) {
+        this.subjectId = subjectId;
+    }
+
+    public String getSubjectTitle() {
+        return subjectTitle;
+    }
+
+    public void setSubjectTitle(String subjectTitle) {
+        this.subjectTitle = subjectTitle;
     }
 
     public EditorialOffice getOffice() {
@@ -96,7 +120,6 @@ public class WorkAction extends BasicEntity {
         this.membership = membership;
     }
 
-    @InstanceName
     public WorkActionType getActionType() {
         return actionType == null ? null : WorkActionType.fromId(actionType);
     }

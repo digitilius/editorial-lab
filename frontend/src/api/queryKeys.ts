@@ -7,6 +7,7 @@ export type { FindingsFilters };
 
 export interface ActionsFilters {
   office?: string;
+  subjectType?: string;
   state?: string;
   deadlineBefore?: string;
 }

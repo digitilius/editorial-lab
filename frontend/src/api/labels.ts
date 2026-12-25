@@ -22,6 +22,9 @@ export const ACTION_TYPES: WorkActionType[] = [
   "review",
   "close_meaning",
   "release",
+  "digest_select",
+  "proofread",
+  "glossary_review",
 ];
 
 export const articleStateLabel: Record<ArticleState, string> = {
@@ -40,6 +43,9 @@ export const actionTypeLabel: Record<WorkActionType, string> = {
   review: "Приёмка и разбор смысла",
   close_meaning: "Закрытие смысла",
   release: "Выпуск",
+  digest_select: "Отбор для дайджеста",
+  proofread: "Вычитка перевода",
+  glossary_review: "Согласование термина",
 };
 
 export const articleStateColor: Record<ArticleState, string> = {

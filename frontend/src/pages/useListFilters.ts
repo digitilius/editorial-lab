@@ -21,8 +21,20 @@ function asPage(value: string | null): number {
   return Number.isInteger(n) && n >= 0 ? n : 0;
 }
 
+const SUBJECT_TYPES = new Set(["ARTICLE", "DIGEST", "GLOSSARY_ENTRY"]);
+
+export type WorkSubjectTypeFilter = "ARTICLE" | "DIGEST" | "GLOSSARY_ENTRY" | "";
+
+function asSubjectType(value: string | null): WorkSubjectTypeFilter {
+  if (value && SUBJECT_TYPES.has(value)) {
+    return value as WorkSubjectTypeFilter;
+  }
+  return "";
+}
+
 export interface ActionFilters {
   office: string;
+  subjectType: WorkSubjectTypeFilter;
   state: ArticleState | "";
   deadlineBefore: string;
 }
@@ -30,6 +42,7 @@ export interface ActionFilters {
 function readActionFilters(params: URLSearchParams): ActionFilters {
   return {
     office: params.get("office") ?? "",
+    subjectType: asSubjectType(params.get("subjectType")),
     state: asState(params.get("state")),
     deadlineBefore: params.get("deadlineBefore") ?? "",
   };

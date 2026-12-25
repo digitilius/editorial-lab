@@ -51,7 +51,9 @@
 
 ## Целевой контракт трека 9 (2026-12-25, шаг 9.0)
 
-Файл [`api/track-9/openapi-track-9.yaml`](../../../api/track-9/openapi-track-9.yaml) описывает **будущее** API bpms.ru (полиморфный `WorkAction`, дайджест, глоссарий, публикация). Он **не** проверяется job oasdiff/springdoc в CI 9.0; Redocly lint — локально или отдельным шагом. Слияние в [`api/openapi.yaml`](../../../api/openapi.yaml) — шаг 9.2 и последующие подзадачи трека 9. Описание — [`track-9-contracts.md`](../track-9-contracts.md).
+**Шаг 9.2 (#405):** в [`api/openapi.yaml`](../../../api/openapi.yaml) слиты полиморфный `WorkAction` (`subjectType`, `subjectId`, `subjectTitle`, `office`; без `article`) и query `subjectType` у `GET /actions`; в `WorkActionType` добавлены `digest_select`, `proofread`, `glossary_review`. Остальные пути track‑9 — в последующих подзадачах.
+
+Файл [`api/track-9/openapi-track-9.yaml`](../../../api/track-9/openapi-track-9.yaml) по-прежнему описывает полный целевой контракт bpms.ru; он **не** проверяется job oasdiff/springdoc в CI 9.0. Описание — [`track-9-contracts.md`](../track-9-contracts.md).
 
 ## Изменения
 - 2026-12-13, шаг 1.6.4: добавлены `GET /articles/{id}/media` (картинки материала) и `GET /media/{id}` (одна картинка). Обе отдают `Media` со свежей подписанной ссылкой `url`: ссылка живёт ограниченно, и после импорта или перезагрузки страницы её нужно перевыпустить (решение Станислава 2026-12-13). Сами файлы ядро отдаёт по подписанной HMAC-ссылке вне `/api/v1`, в контракт этот путь не входит. До реализации (шаг 1.6.5) операции отвечают 501 `NOT_IMPLEMENTED`.

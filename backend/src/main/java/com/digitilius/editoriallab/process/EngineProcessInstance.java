@@ -14,5 +14,6 @@ public record EngineProcessInstance(String id,
                                     @Nullable String businessKey,
                                     @Nullable String tenantId,
                                     @Nullable String processDefinitionId,
+                                    @Nullable String processDefinitionKey,
                                     boolean ended) {
 }
