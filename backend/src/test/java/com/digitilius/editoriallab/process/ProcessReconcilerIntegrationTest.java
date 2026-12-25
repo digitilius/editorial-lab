@@ -107,7 +107,8 @@ class ProcessReconcilerIntegrationTest extends AbstractEngineIntegrationTest {
         assertThat(actionTypes(authorActions, article)).containsExactly("self_check");
         JsonNode first = json(authorActions).get(0);
         assertThat(first.get("deadline").asString()).isEqualTo("2030-01-10");
-        assertThat(first.get("article").get("state").asString()).isEqualTo("draft");
+        assertThat(first.get("subjectType").asString()).isEqualTo("ARTICLE");
+        assertThat(first.get("subjectTitle").asString()).isEqualTo("My actions");
         assertThat(actionTypes(client.get("/api/v1/actions", editorToken), article)).isEmpty();
 
         client.postJson("/api/v1/articles/" + article.getId() + "/actions/submit", authorToken, "{}");
