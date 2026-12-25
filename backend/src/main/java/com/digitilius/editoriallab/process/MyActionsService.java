@@ -93,7 +93,7 @@ public class MyActionsService {
             }
             if (deadlineBefore != null) {
                 jpql.append(" and e.subjectType = 'ARTICLE' and exists (select a from editlab_Article a "
-                        + "where a.id = e.subjectId and a.deadline is not null and a.deadline <= :deadlineBefore)");
+                        + "where a.id = e.subjectId and a.deadline is not null and a.deadline < :deadlineBefore)");
             }
             FluentLoader.ByQuery<WorkAction> query = dataManager.load(WorkAction.class)
                     .query(jpql.toString())
