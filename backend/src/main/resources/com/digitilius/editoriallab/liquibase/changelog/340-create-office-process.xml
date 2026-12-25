@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/340-create-office-process.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_OFFICE_PROCESS">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PROCESS_KEY" type="varchar(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="SUBJECT_TYPE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TRIGGER_TYPE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CRON" type="varchar(128)"/>
+            <column name="TIME_ZONE" type="varchar(64)"/>
+            <column name="IS_DEFAULT" type="boolean" defaultValueBoolean="false"/>
+            <column name="ACTIVE" type="boolean" defaultValueBoolean="true"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_PROCESS" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_PROCESS_OFFICE"/>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_OFFICE_PROCESS_OFFICE_KEY"
+                     tableName="EDITLAB_OFFICE_PROCESS" unique="true">
+            <column name="OFFICE_ID"/>
+            <column name="PROCESS_KEY"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_OFFICE_PROCESS_OFFICE" tableName="EDITLAB_OFFICE_PROCESS">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_OFFICE_PROCESS_OFFICE_SUBJECT" tableName="EDITLAB_OFFICE_PROCESS">
+            <column name="OFFICE_ID"/>
+            <column name="SUBJECT_TYPE"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="2" author="editorial-lab" context="!cuba">
+        <sql>
+            INSERT INTO EDITLAB_OFFICE_PROCESS (ID, VERSION, OFFICE_ID, PROCESS_KEY, SUBJECT_TYPE, TRIGGER_TYPE, IS_DEFAULT, ACTIVE, CREATED_DATE)
+            SELECT o.ID, 1, o.ID, 'mvpArticleCycle', 'ARTICLE', 'MANUAL', TRUE, TRUE, CURRENT_TIMESTAMP FROM EDITLAB_EDITORIAL_OFFICE o
+            WHERE NOT EXISTS (SELECT 1 FROM EDITLAB_OFFICE_PROCESS p WHERE p.OFFICE_ID = o.ID AND p.PROCESS_KEY = 'mvpArticleCycle');
+        </sql>
+    </changeSet>
+
+    <changeSet id="3" author="editorial-lab" context="!cuba">
+        <dropForeignKeyConstraint baseTableName="EDITLAB_OFFICE_PROCESS"
+                                 constraintName="FK_EDITLAB_OFFICE_PROCESS_OFFICE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_PROCESS" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_PROCESS_OFFICE"
+                                 onDelete="CASCADE"/>
+    </changeSet>
+
+</databaseChangeLog>

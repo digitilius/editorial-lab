@@ -6,6 +6,7 @@ package com.digitilius.editoriallab.process;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
+import com.digitilius.editoriallab.service.OfficeProcessService;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.security.SystemAuthenticator;
@@ -25,50 +26,59 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Deploys the article-cycle BPMN into the engine, one deployment per office (tenant).
- *
- * <p>The deployment name carries a short hash of the BPMN content, so a deployment is idempotent: the
- * deployer first looks for a deployment of the tenant with that name and deploys only when there is
- * none. A changed BPMN gets a new name and becomes a new version of the process definition. All offices
- * are deployed when the application is ready; an office created later is deployed on its first process
- * start. A failure is logged and retried on the next call.
+ * Deploys configured BPMN processes into the engine, one deployment per office (tenant) and process key.
  */
 @Component
 public class ProcessDeployer {
 
     private static final Logger log = LoggerFactory.getLogger(ProcessDeployer.class);
 
+    private record OfficeProcessDeployKey(UUID officeId, String processKey) {
+    }
+
+    private record DeployTarget(String deploymentName, String resourceFileName, byte[] bpmn) {
+    }
+
     private final EngineClient engineClient;
     private final EngineProperties properties;
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
-    private final byte[] classpathBpmn;
-    private final String classpathDeploymentName;
-    private final Map<UUID, String> ensuredDeploymentByOffice = new ConcurrentHashMap<>();
+    private final OfficeProcessService officeProcessService;
+    private final byte[] classpathMvpBpmn;
+    private final String classpathMvpDeploymentName;
+    private final Map<OfficeProcessDeployKey, String> ensuredDeploymentByOfficeKey = new ConcurrentHashMap<>();
 
     public ProcessDeployer(EngineClient engineClient,
                            EngineProperties properties,
                            DataManager dataManager,
-                           SystemAuthenticator systemAuthenticator) {
+                           SystemAuthenticator systemAuthenticator,
+                           OfficeProcessService officeProcessService) {
         this.engineClient = engineClient;
         this.properties = properties;
         this.dataManager = dataManager;
         this.systemAuthenticator = systemAuthenticator;
-        this.classpathBpmn = readClasspathBpmn();
-        this.classpathDeploymentName = deploymentNameForClasspath(classpathBpmn);
+        this.officeProcessService = officeProcessService;
+        this.classpathMvpBpmn = readClasspathBpmn();
+        this.classpathMvpDeploymentName = deploymentNameForClasspath(classpathMvpBpmn);
     }
 
-    private record DeployTarget(String deploymentName, byte[] bpmn) {
-    }
-
-    /** Name of the deployment that holds the current BPMN (DB pointer when set, else classpath). */
+    /** Deployment name for the MVP article cycle (backward compatible). */
     public String deploymentName() {
-        DeployTarget target = resolveTarget();
-        return target != null ? target.deploymentName() : classpathDeploymentName;
+        DeployTarget target = resolveTarget(ArticleCycleProcess.PROCESS_KEY);
+        return target != null ? target.deploymentName() : classpathMvpDeploymentName;
+    }
+
+    public String deploymentName(String processKey) {
+        DeployTarget target = resolveTarget(processKey);
+        if (target == null) {
+            return null;
+        }
+        return target.deploymentName();
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -92,65 +102,87 @@ public class ProcessDeployer {
         }
     }
 
-    /**
-     * Makes sure the current BPMN is deployed for the office.
-     *
-     * @throws EngineException when the engine cannot be asked or refuses the deployment
-     */
     public void ensureDeployed(UUID officeId) {
         if (!properties.isEnabled()) {
             return;
         }
-        DeployTarget target = resolveTarget();
+        Set<String> processKeys = systemAuthenticator.withSystem(
+                () -> officeProcessService.findDistinctActiveProcessKeys(officeId));
+        // Article start still uses mvpArticleCycle, so it is deployed for every office.
+        ensureProcessDeployed(officeId, ArticleCycleProcess.PROCESS_KEY);
+        for (String processKey : processKeys) {
+            if (ArticleCycleProcess.PROCESS_KEY.equals(processKey)) {
+                continue;
+            }
+            ensureProcessDeployed(officeId, processKey);
+        }
+    }
+
+    private void ensureProcessDeployed(UUID officeId, String processKey) {
+        DeployTarget target = resolveTarget(processKey);
         if (target == null) {
-            log.warn("Skipping process deploy for office {}: could not resolve deployment target", officeId);
+            log.debug("Skipping deploy for office {} process {}: no BPMN target", officeId, processKey);
             return;
         }
-        String cachedName = ensuredDeploymentByOffice.get(officeId);
+        OfficeProcessDeployKey cacheKey = new OfficeProcessDeployKey(officeId, processKey);
+        String cachedName = ensuredDeploymentByOfficeKey.get(cacheKey);
         if (target.deploymentName().equals(cachedName)) {
             return;
         }
         ArticleCycleDeployment.Result result = ArticleCycleDeployment.deployIfAbsent(
-                engineClient, officeId, target.deploymentName(), target.bpmn());
+                engineClient,
+                officeId,
+                target.deploymentName(),
+                target.resourceFileName(),
+                target.bpmn());
         if (result.outcome() == ArticleCycleDeployment.Outcome.DEPLOYED) {
-            log.info("Deployed {} for office {}", target.deploymentName(), officeId);
+            log.info("Deployed {} for office {} ({})", target.deploymentName(), officeId, processKey);
         }
-        ensuredDeploymentByOffice.put(officeId, target.deploymentName());
+        ensuredDeploymentByOfficeKey.put(cacheKey, target.deploymentName());
     }
 
-    /** Forgets which offices are deployed, so the next call asks the engine again. */
     public void forgetDeployments() {
-        ensuredDeploymentByOffice.clear();
+        ensuredDeploymentByOfficeKey.clear();
     }
 
     @Nullable
-    private DeployTarget resolveTarget() {
+    private DeployTarget resolveTarget(String processKey) {
         return systemAuthenticator.withSystem(() -> {
             try {
                 ProcessDefinition definition = dataManager.load(ProcessDefinition.class)
                         .query("select d from editlab_ProcessDefinition d where d.key = :key")
-                        .parameter("key", ArticleCycleProcess.PROCESS_KEY)
+                        .parameter("key", processKey)
                         .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
                                 .add("deployedVersion", dv -> dv.add("bpmnXml").add("sha256")))
                         .optional()
                         .orElse(null);
 
-                if (definition == null || definition.getDeployedVersion() == null) {
-                    return new DeployTarget(classpathDeploymentName, classpathBpmn);
+                if (definition != null && definition.getDeployedVersion() != null) {
+                    ProcessVersion deployed = definition.getDeployedVersion();
+                    String bpmnXml = deployed.getBpmnXml();
+                    String sha256 = deployed.getSha256();
+                    if (bpmnXml != null && !bpmnXml.isBlank() && sha256 != null && !sha256.isBlank()) {
+                        String name = ProcessDeploymentNames.deploymentNameForSha256(processKey, sha256);
+                        return new DeployTarget(
+                                name,
+                                ProcessDeploymentNames.resourceFileName(processKey),
+                                ArticleCycleDeployment.bpmnUtf8Bytes(bpmnXml));
+                    }
+                    log.error(
+                            "Process definition {} points at missing or incomplete deployed version {}",
+                            processKey,
+                            deployed.getId());
                 }
 
-                ProcessVersion deployed = definition.getDeployedVersion();
-                String bpmnXml = deployed.getBpmnXml();
-                String sha256 = deployed.getSha256();
-                if (bpmnXml == null || bpmnXml.isBlank() || sha256 == null || sha256.isBlank()) {
-                    log.error("Process definition {} points at missing or incomplete deployed version {}",
-                            ArticleCycleProcess.PROCESS_KEY, deployed.getId());
-                    return null;
+                if (ArticleCycleProcess.PROCESS_KEY.equals(processKey)) {
+                    return new DeployTarget(
+                            classpathMvpDeploymentName,
+                            ArticleCycleProcess.RESOURCE_NAME,
+                            classpathMvpBpmn);
                 }
-                String name = ArticleCycleProcess.deploymentNameForSha256(sha256);
-                return new DeployTarget(name, ArticleCycleDeployment.bpmnUtf8Bytes(bpmnXml));
+                return null;
             } catch (RuntimeException exception) {
-                log.warn("Cannot load process deployment target from database: {}", exception.getMessage());
+                log.warn("Cannot load process deployment target for {}: {}", processKey, exception.getMessage());
                 return null;
             }
         });
@@ -165,7 +197,8 @@ public class ProcessDeployer {
     }
 
     private static String deploymentNameForClasspath(byte[] bpmn) {
-        return ArticleCycleProcess.DEPLOYMENT_PREFIX + HexFormat.of().formatHex(sha256(bpmn)).substring(0, 12);
+        return ArticleCycleProcess.DEPLOYMENT_PREFIX
+                + HexFormat.of().formatHex(sha256(bpmn)).substring(0, 12);
     }
 
     private static byte[] sha256(byte[] content) {

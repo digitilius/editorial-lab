@@ -8,8 +8,8 @@ import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.digitilius.editoriallab.process.BpmnLineDiff;
-import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
 import com.digitilius.editoriallab.process.validation.BpmnValidationResult;
+import com.digitilius.editoriallab.process.validation.ProcessBpmnValidatorRegistry;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.data.exception.UniqueConstraintViolationException;
@@ -34,11 +34,11 @@ public class ProcessVersionService {
             "IDX_UNQ_EDITLAB_PROCESS_VERSION_DEFINITION_NUMBER";
 
     private final DataManager dataManager;
-    private final ArticleCycleBpmnValidator articleCycleBpmnValidator;
+    private final ProcessBpmnValidatorRegistry bpmnValidatorRegistry;
 
-    public ProcessVersionService(DataManager dataManager, ArticleCycleBpmnValidator articleCycleBpmnValidator) {
+    public ProcessVersionService(DataManager dataManager, ProcessBpmnValidatorRegistry bpmnValidatorRegistry) {
         this.dataManager = dataManager;
-        this.articleCycleBpmnValidator = articleCycleBpmnValidator;
+        this.bpmnValidatorRegistry = bpmnValidatorRegistry;
     }
 
     public List<ProcessDefinition> listDefinitions() {
@@ -71,7 +71,7 @@ public class ProcessVersionService {
                 .optional()
                 .orElseThrow(() -> new ProcessVersionException(ProcessVersionException.Code.DEFINITION_NOT_FOUND));
 
-        BpmnValidationResult validation = articleCycleBpmnValidator.validate(bpmnXml);
+        BpmnValidationResult validation = bpmnValidatorRegistry.validate(definition.getKey(), bpmnXml);
         String sha256 = sha256Hex(bpmnXml);
         String trimmedComment = comment != null && !comment.isBlank() ? comment.trim() : null;
 

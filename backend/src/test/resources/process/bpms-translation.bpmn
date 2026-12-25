@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 Stanislav Makarov and contributors
+  SPDX-License-Identifier: AGPL-3.0-only
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:flowable="http://flowable.org/bpmn" id="defs_translation_cycle" targetNamespace="http://www.flowable.org/processdef">
+  <message id="msgRunsFinished" name="runsFinished" />
+  <collaboration id="collabTranslation">
+    <participant id="poolTranslation" name="Подготовка и публикация перевода" processRef="translationCycle" />
+  </collaboration>
+  <process id="translationCycle" name="Цикл перевода" isExecutable="true">
+    <documentation>Трек 9, контрактная диаграмма (9.0). Ключ translationCycle; business key = articleId; subjectType = ARTICLE (материал-перевод). Ядро стартует экземпляр на каждый выбранный в дайджесте кандидат. Переменные старта (строки): articleId, officeId, waveTimeout (ISO-8601 duration, как в mvpArticleCycle); опционально targetKey для publish.article при нескольких PublicationTarget. При complete: proofreadDecision (return | approve), releaseDecision (return | approve). Одна волна проверок (волны 2 MVP нет); facts отключены настройкой enabledChecks офиса/процесса. Guards обязательных находок и override — в ядре при действиях на tProofread и tRelease.</documentation>
+    <startEvent id="start" name="Перевод создан">
+      <documentation>Ядро стартует после создания Article-перевода из DigestItem; businessKey = articleId.</documentation>
+      <outgoing>f1</outgoing>
+    </startEvent>
+    <serviceTask id="stDraft" name="Черновой перевод по глоссарию" flowable:type="external-worker" flowable:topic="translation.draft">
+      <documentation>External worker topic translation.draft; агент редакции через LLM gateway.</documentation>
+      <incoming>f1</incoming>
+      <outgoing>f2</outgoing>
+    </serviceTask>
+    <serviceTask id="stWave1" name="Волна 1: поставить прогоны" flowable:type="external-worker" flowable:topic="checks.enqueue">
+      <documentation>External worker topic checks.enqueue; волна 1 по element id stWave1.</documentation>
+      <incoming>f2</incoming>
+      <incoming>fReviseDone</incoming>
+      <outgoing>f3</outgoing>
+    </serviceTask>
+    <eventBasedGateway id="evGw" name="">
+      <incoming>f3</incoming>
+      <outgoing>f6a</outgoing>
+      <outgoing>f6b</outgoing>
+    </eventBasedGateway>
+    <intermediateCatchEvent id="catchRuns1" name="Прогоны волны 1 готовы">
+      <documentation>Ядро коррелирует message runsFinished, когда все прогоны волны 1 терминальны.</documentation>
+      <incoming>f6a</incoming>
+      <outgoing>f7</outgoing>
+      <messageEventDefinition messageRef="msgRunsFinished" />
+    </intermediateCatchEvent>
+    <intermediateCatchEvent id="timer1" name="Таймаут волны 1">
+      <documentation>timeDuration ${waveTimeout}; → stExpire1 (checks.expire).</documentation>
+      <incoming>f6b</incoming>
+      <outgoing>f6c</outgoing>
+      <timerEventDefinition>
+        <timeDuration xsi:type="tFormalExpression">${waveTimeout}</timeDuration>
+      </timerEventDefinition>
+    </intermediateCatchEvent>
+    <serviceTask id="stExpire1" name="Пометить незавершённые прогоны failed" flowable:type="external-worker" flowable:topic="checks.expire">
+      <documentation>External worker topic checks.expire для волны 1.</documentation>
+      <incoming>f6c</incoming>
+      <outgoing>f6d</outgoing>
+    </serviceTask>
+    <userTask id="tProofread" name="Вычитать перевод" flowable:candidateGroups="${officeId}:editor">
+      <documentation>Редактор разбирает находки; proofreadDecision: return — на доработку, approve — к шлюзу выпуска. Тип действия proofread.</documentation>
+      <incoming>f7</incoming>
+      <incoming>f6d</incoming>
+      <incoming>fReturnRelease</incoming>
+      <outgoing>f9</outgoing>
+    </userTask>
+    <exclusiveGateway id="gwProofread" name="Вычитка?" default="fToRelease">
+      <documentation>proofreadDecision == 'return' → stRevise; default → tRelease.</documentation>
+      <incoming>f9</incoming>
+      <outgoing>fReturnRevise</outgoing>
+      <outgoing>fToRelease</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="stRevise" name="Доработать перевод" flowable:type="external-worker" flowable:topic="translation.revise">
+      <documentation>External worker topic translation.revise; после complete снова stWave1.</documentation>
+      <incoming>fReturnRevise</incoming>
+      <outgoing>fReviseDone</outgoing>
+    </serviceTask>
+    <userTask id="tRelease" name="Контрольный шлюз выпуска" flowable:candidateGroups="${officeId}:editor">
+      <documentation>Контроль обязательных находок; releaseDecision: return → tProofread, approve → публикация. Тип действия release.</documentation>
+      <incoming>fToRelease</incoming>
+      <outgoing>f13</outgoing>
+    </userTask>
+    <exclusiveGateway id="gwRelease" name="Выпуск?" default="fPublish">
+      <documentation>releaseDecision == 'return' → tProofread; default → stPublish.</documentation>
+      <incoming>f13</incoming>
+      <outgoing>fReturnRelease</outgoing>
+      <outgoing>fPublish</outgoing>
+    </exclusiveGateway>
+    <serviceTask id="stPublish" name="Опубликовать материал" flowable:type="external-worker" flowable:topic="publish.article">
+      <documentation>External worker topic publish.article; опциональная переменная targetKey выбирает PublicationTarget (adapterType на стороне ядра, не в BPMN). WordPress и другие каналы — через PublicationAdapter SPI.</documentation>
+      <incoming>fPublish</incoming>
+      <outgoing>f14</outgoing>
+    </serviceTask>
+    <serviceTask id="stGlossary" name="Обновить журнал глоссария" flowable:type="external-worker" flowable:topic="glossary.apply">
+      <documentation>External worker topic glossary.apply — решения редактора по терминам из перевода.</documentation>
+      <incoming>f14</incoming>
+      <outgoing>f15</outgoing>
+    </serviceTask>
+    <endEvent id="endPublished" name="Опубликован">
+      <documentation>Материал опубликован на целевой площадке через адаптер.</documentation>
+      <incoming>f15</incoming>
+    </endEvent>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="stDraft" />
+    <sequenceFlow id="f2" sourceRef="stDraft" targetRef="stWave1" />
+    <sequenceFlow id="f3" sourceRef="stWave1" targetRef="evGw" />
+    <sequenceFlow id="f6a" sourceRef="evGw" targetRef="catchRuns1" />
+    <sequenceFlow id="f6b" sourceRef="evGw" targetRef="timer1" />
+    <sequenceFlow id="f7" sourceRef="catchRuns1" targetRef="tProofread" />
+    <sequenceFlow id="f6c" sourceRef="timer1" targetRef="stExpire1" />
+    <sequenceFlow id="f6d" sourceRef="stExpire1" targetRef="tProofread" />
+    <sequenceFlow id="f9" sourceRef="tProofread" targetRef="gwProofread" />
+    <sequenceFlow id="fReturnRevise" name="Вернуть" sourceRef="gwProofread" targetRef="stRevise">
+      <conditionExpression xsi:type="tFormalExpression">${proofreadDecision == 'return'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fToRelease" name="Одобрить" sourceRef="gwProofread" targetRef="tRelease" />
+    <sequenceFlow id="fReviseDone" sourceRef="stRevise" targetRef="stWave1" />
+    <sequenceFlow id="f13" sourceRef="tRelease" targetRef="gwRelease" />
+    <sequenceFlow id="fReturnRelease" name="Вернуть" sourceRef="gwRelease" targetRef="tProofread">
+      <conditionExpression xsi:type="tFormalExpression">${releaseDecision == 'return'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fPublish" name="Выпустить" sourceRef="gwRelease" targetRef="stPublish" />
+    <sequenceFlow id="f14" sourceRef="stPublish" targetRef="stGlossary" />
+    <sequenceFlow id="f15" sourceRef="stGlossary" targetRef="endPublished" />
+  </process>
+  <bpmndi:BPMNDiagram id="diagramTranslation">
+    <bpmndi:BPMNPlane id="planeTranslation" bpmnElement="collabTranslation">
+      <bpmndi:BPMNShape id="poolTranslation_di" bpmnElement="poolTranslation" isHorizontal="true"><dc:Bounds x="60" y="20" width="1980" height="420" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_t_di" bpmnElement="start" bioc:fill="#e9f4ed" bioc:stroke="#529563"><dc:Bounds x="100" y="192" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stDraft_di" bpmnElement="stDraft" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="170" y="170" width="150" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stWave1_di" bpmnElement="stWave1" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="360" y="170" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="evGw_di" bpmnElement="evGw" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943"><dc:Bounds x="540" y="185" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="catchRuns1_di" bpmnElement="catchRuns1" bioc:fill="#ffffff" bioc:stroke="#434a59"><dc:Bounds x="640" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer1_di" bpmnElement="timer1" bioc:fill="#ffffff" bioc:stroke="#434a59"><dc:Bounds x="640" y="280" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stExpire1_di" bpmnElement="stExpire1" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="720" y="258" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tProofread_di" bpmnElement="tProofread" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="900" y="170" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwProofread_di" bpmnElement="gwProofread" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943"><dc:Bounds x="1080" y="185" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stRevise_di" bpmnElement="stRevise" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="1065" y="320" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tRelease_di" bpmnElement="tRelease" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="1180" y="170" width="160" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwRelease_di" bpmnElement="gwRelease" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943"><dc:Bounds x="1380" y="185" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stPublish_di" bpmnElement="stPublish" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="1480" y="170" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stGlossary_di" bpmnElement="stGlossary" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="1660" y="170" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endPublished_di" bpmnElement="endPublished" bioc:fill="#f9e9e9" bioc:stroke="#b1413c"><dc:Bounds x="1840" y="192" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_t_di" bpmnElement="f1"><di:waypoint x="136" y="210" /><di:waypoint x="170" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_t_di" bpmnElement="f2"><di:waypoint x="320" y="210" /><di:waypoint x="360" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_t_di" bpmnElement="f3"><di:waypoint x="500" y="210" /><di:waypoint x="540" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6a_t_di" bpmnElement="f6a"><di:waypoint x="565" y="185" /><di:waypoint x="565" y="118" /><di:waypoint x="640" y="118" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6b_t_di" bpmnElement="f6b"><di:waypoint x="565" y="235" /><di:waypoint x="565" y="298" /><di:waypoint x="640" y="298" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_t_di" bpmnElement="f7"><di:waypoint x="676" y="118" /><di:waypoint x="970" y="118" /><di:waypoint x="970" y="170" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6c_t_di" bpmnElement="f6c"><di:waypoint x="676" y="298" /><di:waypoint x="720" y="298" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6d_t_di" bpmnElement="f6d"><di:waypoint x="860" y="298" /><di:waypoint x="970" y="298" /><di:waypoint x="970" y="250" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_t_di" bpmnElement="f9"><di:waypoint x="1040" y="210" /><di:waypoint x="1080" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReturnRevise_di" bpmnElement="fReturnRevise"><di:waypoint x="1105" y="235" /><di:waypoint x="1105" y="360" /><di:waypoint x="1065" y="360" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fToRelease_di" bpmnElement="fToRelease"><di:waypoint x="1130" y="210" /><di:waypoint x="1180" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReviseDone_di" bpmnElement="fReviseDone"><di:waypoint x="1065" y="360" /><di:waypoint x="430" y="360" /><di:waypoint x="430" y="250" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f13_t_di" bpmnElement="f13"><di:waypoint x="1340" y="210" /><di:waypoint x="1380" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fReturnRelease_di" bpmnElement="fReturnRelease"><di:waypoint x="1405" y="185" /><di:waypoint x="1405" y="80" /><di:waypoint x="970" y="80" /><di:waypoint x="970" y="170" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fPublish_di" bpmnElement="fPublish"><di:waypoint x="1430" y="210" /><di:waypoint x="1480" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f14_di" bpmnElement="f14"><di:waypoint x="1620" y="210" /><di:waypoint x="1660" y="210" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f15_di" bpmnElement="f15"><di:waypoint x="1800" y="210" /><di:waypoint x="1840" y="210" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

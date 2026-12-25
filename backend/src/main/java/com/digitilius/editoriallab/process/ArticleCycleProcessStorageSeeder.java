@@ -6,6 +6,9 @@ package com.digitilius.editoriallab.process;
 import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
+import com.digitilius.editoriallab.process.DigestCycleProcess;
+import com.digitilius.editoriallab.process.GlossaryTermApprovalProcess;
+import com.digitilius.editoriallab.process.TranslationCycleProcess;
 import io.jmix.core.DataManager;
 import io.jmix.core.security.SystemAuthenticator;
 import io.jmix.data.exception.UniqueConstraintViolationException;
@@ -36,6 +39,9 @@ public class ArticleCycleProcessStorageSeeder {
     private static final Logger log = LoggerFactory.getLogger(ArticleCycleProcessStorageSeeder.class);
 
     static final String MVP_DEFINITION_NAME = "Цикл материала MVP";
+    private static final String DIGEST_DEFINITION_NAME = "Цикл дайджеста";
+    private static final String TRANSLATION_DEFINITION_NAME = "Цикл перевода";
+    private static final String GLOSSARY_DEFINITION_NAME = "Согласование термина";
 
     private static final String IDX_DEFINITION_KEY = "IDX_UNQ_EDITLAB_PROCESS_DEFINITION_KEY";
     private static final String IDX_VERSION_DEFINITION_NUMBER =
@@ -66,6 +72,9 @@ public class ArticleCycleProcessStorageSeeder {
         ProcessDefinition definition = findOrCreateDefinition();
         ensureFirstVersion(definition);
         repairDeployedPointer(definition.getId());
+        ensureDefinitionOnly(DigestCycleProcess.PROCESS_KEY, DIGEST_DEFINITION_NAME);
+        ensureDefinitionOnly(TranslationCycleProcess.PROCESS_KEY, TRANSLATION_DEFINITION_NAME);
+        ensureDefinitionOnly(GlossaryTermApprovalProcess.PROCESS_KEY, GLOSSARY_DEFINITION_NAME);
     }
 
     static byte[] loadClasspathBpmnBytes() {
@@ -81,6 +90,25 @@ public class ArticleCycleProcessStorageSeeder {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private void ensureDefinitionOnly(String key, String name) {
+        if (findDefinitionByKey(key) != null) {
+            return;
+        }
+        ProcessDefinition created = dataManager.create(ProcessDefinition.class);
+        created.setKey(key);
+        created.setName(name);
+        try {
+            dataManager.save(created);
+            log.info("Created process definition {}", key);
+        } catch (RuntimeException e) {
+            if (isUniqueViolation(e, IDX_DEFINITION_KEY)) {
+                log.debug("Concurrent create of process definition {}; ignoring", key);
+                return;
+            }
+            throw e;
         }
     }
 

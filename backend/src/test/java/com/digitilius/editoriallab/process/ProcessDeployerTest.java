@@ -3,9 +3,15 @@
 
 package com.digitilius.editoriallab.process;
 
+import com.digitilius.editoriallab.entity.OfficeProcess;
+import com.digitilius.editoriallab.entity.OfficeProcessTrigger;
 import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
+import com.digitilius.editoriallab.entity.WorkSubjectType;
+import com.digitilius.editoriallab.process.DigestCycleProcess;
+import com.digitilius.editoriallab.entity.EditorialOffice;
+import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.service.ProcessVersionService;
 import com.digitilius.editoriallab.test_support.AuthenticatedAsAdmin;
 import io.jmix.core.DataManager;
@@ -158,6 +164,33 @@ class ProcessDeployerTest {
         String v2Name = ArticleCycleProcess.deploymentNameForSha256(v2.getSha256());
         processDeployer.ensureDeployed(officeId);
         verify(engineClient).deploy(eq(officeId.toString()), eq(v2Name), anyString(), any());
+    }
+
+    @Test
+    void officeWithDigestKeyOnlySkipsUndeployedDigestAndStillDeploysMvpWhenConfigured() {
+        EditorialOffice office = dataManager.create(EditorialOffice.class);
+        office.setName("Multi-key office");
+        office.setSlug("pd-multi-" + System.nanoTime());
+        office.setStatus(EditorialOfficeStatus.ACTIVE);
+        office = dataManager.save(office);
+
+        OfficeProcess digest = dataManager.create(OfficeProcess.class);
+        digest.setOffice(office);
+        digest.setProcessKey(DigestCycleProcess.PROCESS_KEY);
+        digest.setSubjectType(WorkSubjectType.DIGEST);
+        digest.setTriggerType(OfficeProcessTrigger.MANUAL);
+        digest.setActive(true);
+        dataManager.save(digest);
+
+        UUID officeId = office.getId();
+        processDeployer.ensureDeployed(officeId);
+
+        verify(engineClient, never()).deploy(eq(officeId.toString()), org.mockito.ArgumentMatchers.contains("digestCycle-"), anyString(), any());
+        verify(engineClient).deploy(
+                eq(officeId.toString()), eq(classpathDeploymentName), eq(ArticleCycleProcess.RESOURCE_NAME), any());
+
+        dataManager.remove(digest);
+        dataManager.remove(office);
     }
 
     @Test

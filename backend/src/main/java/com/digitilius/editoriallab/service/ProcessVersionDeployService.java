@@ -4,19 +4,18 @@
 package com.digitilius.editoriallab.service;
 
 import com.digitilius.editoriallab.entity.EditorialOffice;
-import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.entity.ProcessDefinition;
 import com.digitilius.editoriallab.entity.ProcessVersion;
 import com.digitilius.editoriallab.entity.ProcessVersionStatus;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.process.ArticleCycleDeployment;
-import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.digitilius.editoriallab.process.EngineClient;
 import com.digitilius.editoriallab.process.EngineException;
 import com.digitilius.editoriallab.process.EngineProperties;
 import com.digitilius.editoriallab.process.ProcessDeployer;
-import com.digitilius.editoriallab.process.validation.ArticleCycleBpmnValidator;
+import com.digitilius.editoriallab.process.ProcessDeploymentNames;
 import com.digitilius.editoriallab.process.validation.BpmnValidationResult;
+import com.digitilius.editoriallab.process.validation.ProcessBpmnValidatorRegistry;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
@@ -36,21 +35,24 @@ public class ProcessVersionDeployService {
     private final EngineClient engineClient;
     private final EngineProperties engineProperties;
     private final CurrentUserService currentUserService;
-    private final ArticleCycleBpmnValidator articleCycleBpmnValidator;
+    private final ProcessBpmnValidatorRegistry bpmnValidatorRegistry;
     private final ProcessDeployer processDeployer;
+    private final OfficeProcessService officeProcessService;
 
     public ProcessVersionDeployService(DataManager dataManager,
                                        EngineClient engineClient,
                                        EngineProperties engineProperties,
                                        CurrentUserService currentUserService,
-                                       ArticleCycleBpmnValidator articleCycleBpmnValidator,
-                                       ProcessDeployer processDeployer) {
+                                       ProcessBpmnValidatorRegistry bpmnValidatorRegistry,
+                                       ProcessDeployer processDeployer,
+                                       OfficeProcessService officeProcessService) {
         this.dataManager = dataManager;
         this.engineClient = engineClient;
         this.engineProperties = engineProperties;
         this.currentUserService = currentUserService;
-        this.articleCycleBpmnValidator = articleCycleBpmnValidator;
+        this.bpmnValidatorRegistry = bpmnValidatorRegistry;
         this.processDeployer = processDeployer;
+        this.officeProcessService = officeProcessService;
     }
 
     public ProcessVersionDeployResult deployVersion(UUID versionId) {
@@ -78,35 +80,36 @@ public class ProcessVersionDeployService {
             throw new ProcessVersionDeployException(ProcessVersionDeployException.Code.ILLEGAL_STATUS);
         }
 
-        BpmnValidationResult validation = articleCycleBpmnValidator.validate(bpmnXml);
+        ProcessDefinition definition = version.getDefinition();
+        String processKey = definition.getKey();
+        BpmnValidationResult validation = bpmnValidatorRegistry.validate(processKey, bpmnXml);
         if (validation.hasErrors()) {
             throw new ProcessVersionDeployException(ProcessVersionDeployException.Code.VALIDATION_ERRORS);
         }
 
-        String deploymentName = ArticleCycleProcess.deploymentNameForSha256(sha256);
+        String deploymentName = ProcessDeploymentNames.deploymentNameForSha256(processKey, sha256);
+        String resourceFileName = ProcessDeploymentNames.resourceFileName(processKey);
         byte[] bpmnBytes = ArticleCycleDeployment.bpmnUtf8Bytes(bpmnXml);
 
-        List<EditorialOffice> activeOffices = dataManager.load(EditorialOffice.class)
-                .query("select o from editlab_EditorialOffice o where o.status = :status")
-                .parameter("status", EditorialOfficeStatus.ACTIVE.getId())
-                .list();
-
-        boolean noActiveOffices = activeOffices.isEmpty();
+        List<EditorialOffice> targetOffices = officeProcessService.findActiveOfficesUsingProcessKey(processKey);
+        boolean noActiveOffices = targetOffices.isEmpty();
         List<ProcessVersionDeployResult.OfficeDeployOutcome> outcomes = new ArrayList<>();
-        for (EditorialOffice office : activeOffices) {
-            outcomes.add(deployToOffice(office, deploymentName, bpmnBytes));
+        for (EditorialOffice office : targetOffices) {
+            outcomes.add(deployToOffice(office, deploymentName, resourceFileName, bpmnBytes));
         }
 
-        boolean anyFailed = outcomes.stream()
-                .anyMatch(o -> o.outcome() == ProcessVersionDeployResult.OfficeDeployStatus.FAILED);
-        if (anyFailed) {
-            return new ProcessVersionDeployResult(
-                    versionId,
-                    version.getVersionNo(),
-                    deploymentName,
-                    outcomes,
-                    false,
-                    noActiveOffices);
+        if (!noActiveOffices) {
+            boolean anyFailed = outcomes.stream()
+                    .anyMatch(o -> o.outcome() == ProcessVersionDeployResult.OfficeDeployStatus.FAILED);
+            if (anyFailed) {
+                return new ProcessVersionDeployResult(
+                        versionId,
+                        version.getVersionNo(),
+                        deploymentName,
+                        outcomes,
+                        false,
+                        noActiveOffices);
+            }
         }
 
         persistSuccessfulDeploy(version);
@@ -123,12 +126,13 @@ public class ProcessVersionDeployService {
 
     private ProcessVersionDeployResult.OfficeDeployOutcome deployToOffice(EditorialOffice office,
                                                                           String deploymentName,
+                                                                          String resourceFileName,
                                                                           byte[] bpmnBytes) {
         UUID officeId = office.getId();
         String officeLabel = office.getName() != null ? office.getName() : officeId.toString();
         try {
             ArticleCycleDeployment.Result result = ArticleCycleDeployment.deployIfAbsent(
-                    engineClient, officeId, deploymentName, bpmnBytes);
+                    engineClient, officeId, deploymentName, resourceFileName, bpmnBytes);
             ProcessVersionDeployResult.OfficeDeployStatus status = switch (result.outcome()) {
                 case DEPLOYED -> ProcessVersionDeployResult.OfficeDeployStatus.DEPLOYED;
                 case ALREADY_PRESENT -> ProcessVersionDeployResult.OfficeDeployStatus.ALREADY_PRESENT;
