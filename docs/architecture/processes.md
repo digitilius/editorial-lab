@@ -102,3 +102,15 @@
 8. Упавшие (failed) прогоны держат «Готов к выпуску» → **решено:** да, до перезапуска или override редактора с причиной.
 9. Где хранить override перехода → **решено:** в Event `state.changed` (payload: причина, список находок) и в `ReleaseDecision.comment`; статусы находок не трогать.
 10. Старт от брифа → **решено:** позже (брифы вне MVP); точка входа — тот же старт с `source = brief`.
+
+## Трек 9 (bpms.ru, контракт 9.0)
+
+Исполняемые диаграммы MVP — по-прежнему `mvpArticleCycle` ([`article-cycle.bpmn`](../process/article-cycle.bpmn)). Для офиса bpms.ru планируются **дополнительные ключи** (не заменяют MVP по умолчанию):
+
+| Ключ | Файл | businessKey | subjectType |
+|------|------|-------------|-------------|
+| `digestCycle` | [`bpms-digest.bpmn`](../process/bpms-digest.bpmn) | digestId | DIGEST |
+| `translationCycle` | [`bpms-translation.bpmn`](../process/bpms-translation.bpmn) | articleId | ARTICLE |
+| `glossaryTermApproval` | [`glossary-term-approval.bpmn`](../process/glossary-term-approval.bpmn) | entryId | GLOSSARY_ENTRY |
+
+External topics: `digest.collect`, `translation.draft`, `checks.enqueue`, `checks.expire`, `translation.revise`, `publish.article`, `glossary.apply`. Старт scheduled-дайджеста — db-scheduler + `OfficeProcess`; параллельные переводы — отдельные экземпляры `translationCycle`, стартуемые ядром после отбора (без call activity в BPMN). Подробно — [`track-9-contracts.md`](track-9-contracts.md).

@@ -371,6 +371,22 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 
 CheckType и FindingType раздельно: в находках есть gap и comment от человека, а одна проверка (risks) со временем может давать находки нескольких типов.
 
+## Трек 9 (план модели, шаг 9.0)
+
+План Liquibase/Jmix — в подзадаче 9.1; здесь только перечень. Не путать **OfficeProcess** (настройка процессов офиса) и **ProcessDefinition** (админка BPMN, трек 7).
+
+- **OfficeFeedSource** — URL-источники дайджеста офиса.
+- **Digest**, **DigestItem** — период, пункты, selected, translationMode, assistantNote.
+- **WorkAction** — полиморфный субъект (`subjectType`, `subjectId`, `subjectTitle`; без обязательного `article`).
+- **WorkActionType** — + `digest_select`, `proofread`, `glossary_review` (и `release` где применимо).
+- **Article** — + `translationMode`, связь `digestItem`, `sourceLanguage`; оригинал → `SourceDocument` kind=url.
+- **OfficeProcess** — processKey, subjectType, trigger, cron, timeZone, isDefault, active.
+- **GlossaryDecision** — журнал решений по терминам; **DictionaryEntry.status** в REST.
+- **PublicationTarget** (adapterType, targetKey, endpoint, credentials), **ArticlePublication** — метаданные публикации.
+- **PromptPurpose** — значение `translation`.
+
+Норматив: [`architecture/track-9-contracts.md`](../architecture/track-9-contracts.md).
+
 ### Статусы утверждений в фактчеке (2026-10-16)
 Каждое утверждение из инвентаря фактов получает ClaimStatus: **подтверждено по источнику** (источник материала), **подтверждено в вебе**, **не удалось подтвердить**, **скорее неверно** — со ссылкой (Источник: article / web). Находками становятся только «не удалось подтвердить» и «скорее неверно»; подтверждённые видны в сводке прогона (`CheckRun.report`). FactVerdict остаётся решением фактчекера по находке.
 
