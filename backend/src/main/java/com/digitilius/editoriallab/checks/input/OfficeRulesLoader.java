@@ -6,6 +6,7 @@ package com.digitilius.editoriallab.checks.input;
 import com.digitilius.editoriallab.checks.model.DictionaryEntrySnapshot;
 import com.digitilius.editoriallab.checks.model.DictionarySnapshot;
 import com.digitilius.editoriallab.checks.model.OfficeRules;
+import com.digitilius.editoriallab.checks.model.PendingGlossaryEntrySnapshot;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.DictionaryEntryStatus;
@@ -53,7 +54,8 @@ public class OfficeRulesLoader {
         List<DictionarySnapshot> dictionaries =
                 systemAuthenticator.withSystem(() -> loadDictionarySnapshots(settings, officeId));
         Set<String> suppressedFingerprints = loadSuppressedFingerprints(officeId, articleId);
-        return new OfficeRules(typographyRules, dictionaries, suppressedFingerprints);
+        List<PendingGlossaryEntrySnapshot> pendingGlossary = loadPendingGlossaryEntries(settings, officeId);
+        return new OfficeRules(typographyRules, dictionaries, suppressedFingerprints, pendingGlossary);
     }
 
     private List<DictionarySnapshot> loadDictionarySnapshots(OfficeSettings settings, UUID officeId) {
@@ -120,6 +122,36 @@ public class OfficeRulesLoader {
                 .toList();
         return new DictionarySnapshot(
                 dictionary.getKind(), dictionary.getId(), dictionary.getName(), entrySnapshots);
+    }
+
+    private List<PendingGlossaryEntrySnapshot> loadPendingGlossaryEntries(OfficeSettings settings, UUID officeId) {
+        LinkedHashSet<UUID> glossaryDictionaryIds = new LinkedHashSet<>();
+        if (settings != null && settings.getGlossary() != null && settings.getGlossary().getId() != null) {
+            glossaryDictionaryIds.add(settings.getGlossary().getId());
+        }
+        if (settings != null && settings.getDictionaries() != null) {
+            for (Dictionary dictionary : settings.getDictionaries()) {
+                if (dictionary != null
+                        && dictionary.getKind() == DictionaryKind.GLOSSARY
+                        && dictionary.getId() != null) {
+                    glossaryDictionaryIds.add(dictionary.getId());
+                }
+            }
+        }
+        if (glossaryDictionaryIds.isEmpty()) {
+            return List.of();
+        }
+        String pending = DictionaryEntryStatus.PENDING_REVIEW.getId();
+        List<DictionaryEntry> entries = dataManager.load(DictionaryEntry.class)
+                .query("select e from editlab_DictionaryEntry e where e.dictionary.id in :dictionaryIds "
+                        + "and e.status = :pending order by e.term")
+                .parameter("dictionaryIds", glossaryDictionaryIds)
+                .parameter("pending", pending)
+                .list();
+        return entries.stream()
+                .map(e -> new PendingGlossaryEntrySnapshot(
+                        e.getId(), e.getTerm(), e.getVariants(), e.getPreferred(), e.getRule()))
+                .toList();
     }
 
     private Set<String> loadSuppressedFingerprints(UUID officeId, UUID articleId) {

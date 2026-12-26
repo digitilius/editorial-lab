@@ -12,6 +12,7 @@ import com.digitilius.editoriallab.checks.model.DictionaryEntrySnapshot;
 import com.digitilius.editoriallab.checks.model.DictionarySnapshot;
 import com.digitilius.editoriallab.checks.model.FindingDraft;
 import com.digitilius.editoriallab.checks.model.OfficeRules;
+import com.digitilius.editoriallab.checks.model.PendingGlossaryEntrySnapshot;
 import com.digitilius.editoriallab.checks.model.TextBlock;
 import com.digitilius.editoriallab.checks.spi.BlockContext;
 import com.digitilius.editoriallab.entity.DictionaryKind;
@@ -34,6 +35,19 @@ class Step316GlossaryDictionaryCheckBlockTest {
     private static final String BLOCK_ID = "b_p1a0000002";
     private static final UUID GLOSSARY_DICT_ID = UUID.fromString("00000000-0000-4000-8000-000000000010");
     private static final GlossaryDictionaryCheckBlock BLOCK = new GlossaryDictionaryCheckBlock();
+
+    @Test
+    void pendingReviewTermEmitsAdvisoryFindingWithEntryId() {
+        UUID entryId = UUID.fromString("00000000-0000-4000-8000-000000000099");
+        PendingGlossaryEntrySnapshot pending =
+                new PendingGlossaryEntrySnapshot(entryId, "PendingTerm", null, "Утверждённый термин", null);
+        OfficeRules rules = new OfficeRules(null, List.of(), Set.of(), List.of(pending));
+        FindingDraft finding = singleFinding("В тексте PendingTerm встречается", rules);
+        assertThat(finding.severity()).isEqualTo(FindingSeverity.ADVISORY);
+        assertThat(finding.glossaryEntryId()).isEqualTo(entryId);
+        assertThat(finding.title()).isEqualTo("Спорный термин: PendingTerm");
+        assertThat(finding.autoFix()).isFalse();
+    }
 
     @Test
     void kafkaReplacementAutoFix() {

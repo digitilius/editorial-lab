@@ -79,7 +79,13 @@ public class ArticleCycleProcessStorageSeeder {
             ensureFirstVersion(translationDefinition, TranslationCycleProcess.PROCESS_KEY, TranslationCycleProcess.RESOURCE);
             repairDeployedPointer(translationDefinition.getId(), TranslationCycleProcess.PROCESS_KEY);
         }
-        ensureDefinitionOnly(GlossaryTermApprovalProcess.PROCESS_KEY, GLOSSARY_DEFINITION_NAME);
+        ProcessDefinition glossaryDefinition =
+                ensureDefinitionOnly(GlossaryTermApprovalProcess.PROCESS_KEY, GLOSSARY_DEFINITION_NAME);
+        if (glossaryDefinition != null) {
+            ensureFirstVersion(
+                    glossaryDefinition, GlossaryTermApprovalProcess.PROCESS_KEY, GlossaryTermApprovalProcess.RESOURCE);
+            repairDeployedPointer(glossaryDefinition.getId(), GlossaryTermApprovalProcess.PROCESS_KEY);
+        }
     }
 
     static byte[] loadClasspathBpmnBytes() {

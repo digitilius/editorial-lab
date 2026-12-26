@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.Digest;
+import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.WorkSubjectType;
 import com.digitilius.editoriallab.service.OfficeProcessService;
 import io.jmix.core.DataManager;
@@ -121,6 +122,14 @@ public class ProcessInstanceSubjectResolver {
                 }
             } else if (subjectType == WorkSubjectType.DIGEST) {
                 Optional<Digest> byId = dataManager.load(Digest.class)
+                        .id(subjectId)
+                        .fetchPlan(builder -> builder.add("office"))
+                        .optional();
+                if (byId.isEmpty() || !byId.get().getOffice().getId().equals(officeId)) {
+                    return Optional.empty();
+                }
+            } else if (subjectType == WorkSubjectType.GLOSSARY_ENTRY) {
+                Optional<DictionaryEntry> byId = dataManager.load(DictionaryEntry.class)
                         .id(subjectId)
                         .fetchPlan(builder -> builder.add("office"))
                         .optional();

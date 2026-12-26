@@ -130,6 +130,10 @@ public class FindingWriter {
         finding.setStatus(FindingStatus.OPEN);
         finding.setSuggestion(serializeSuggestion(draft.suggestion()));
         finding.setCreatedByMembership(null);
+        if (draft.glossaryEntryId() != null) {
+            finding.setGlossaryEntry(dataManager.getReference(
+                    com.digitilius.editoriallab.entity.DictionaryEntry.class, draft.glossaryEntryId()));
+        }
         return finding;
     }
 

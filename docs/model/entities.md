@@ -382,7 +382,9 @@ CheckType и FindingType раздельно: в находках есть gap и
 - **WorkActionType** — + `digest_select`, `proofread`, `glossary_review` (и `release` где применимо).
 - **Article** — + `translationMode`, связь `digestItem` (FK `onDelete SET NULL`, уникальный индекс), `sourceLanguage`; для материала из дайджеста `source` может быть `null`; оригинал → `SourceDocument` kind=url.
 - **OfficeProcess** (Jmix `editlab_OfficeProcess`, таблица `EDITLAB_OFFICE_PROCESS`) — привязка редакции к ключу Flowable: `office`, `processKey`, `subjectType` (`ARTICLE` \| `DIGEST` \| `GLOSSARY_ENTRY`), `triggerType` (`MANUAL` \| `SCHEDULED`), опционально `cron` и `timeZone`, флаги `isDefault` и `active` (boolean с дефолтами, не обязательны), опциональный `lastTriggeredAt` (якорь планировщика: `null` до первого тика, иначе слоты ≤ этого момента считаются обработанными). Уникальность `(office, processKey)`; один default на пару `(office, subjectType)`. Существующие редакции получают default `mvpArticleCycle` для `ARTICLE`; новые — автоматически при создании офиса.
-- **GlossaryDecision** — журнал решений по терминам; **DictionaryEntry.status** в REST.
+- **GlossaryDecision** (`editlab_GlossaryDecision`, `EDITLAB_GLOSSARY_DECISION`) — журнал решений редактора по термину: `office`, `entry` (FK, CASCADE), опциональный `article`, `decision` (`approve` \| `reject`), `rationale`, `decidedBy` (FK Membership, nullable), `decidedAt`, опциональный `sourceTaskId` (BPMN task id). REST: `GET|POST /offices/{id}/glossary-decisions`; поля API `decidedAt`, `decidedBy`, `sourceTaskId`.
+- **DictionaryEntry.status** — в REST (`APPROVED` \| `PENDING_REVIEW` \| `ARCHIVED`); create/patch; при активном `glossaryTermApproval` прямое изменение терминального статуса из `PENDING_REVIEW` блокируется (409).
+- **Finding.glossaryEntryId** — опционально для находок спорного термина (`PENDING_REVIEW` в тексте); тип находки `glossary`, severity `advisory`.
 - **PublicationTarget** (adapterType, targetKey, endpoint, credentials), **ArticlePublication** — метаданные публикации.
 - **PromptPurpose** — значение `translation`.
 
