@@ -11,6 +11,7 @@ import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.entity.PublicationTarget;
 import com.digitilius.editoriallab.entity.UsageRecord;
 import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.security.model.EntityPolicyAction;
@@ -52,6 +53,10 @@ public interface EditorRole extends MemberRole {
     @EntityPolicy(entityClass = ModelConnection.class, actions = {
             EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
     @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = PublicationTarget.class, actions = {
+            EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    @EntityAttributePolicy(entityClass = PublicationTarget.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = OfficeSettings.class, attributes = "llmTraceEnabled",
             action = EntityAttributePolicyAction.VIEW)

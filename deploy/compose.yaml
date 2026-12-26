@@ -176,8 +176,44 @@ services:
       retries: 12
       start_period: 60s
 
+  wordpress-db:
+    profiles: [wordpress]
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${WORDPRESS_DB_PASSWORD:-wordpress-dev-password}
+      MARIADB_ROOT_PASSWORD: ${WORDPRESS_DB_ROOT_PASSWORD:-wordpress-root-dev-password}
+    volumes:
+      - wordpress-dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  wordpress:
+    profiles: [wordpress]
+    image: wordpress:6
+    depends_on:
+      wordpress-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WORDPRESS_PORT:-8092}:80"
+    environment:
+      WORDPRESS_DB_HOST: wordpress-db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD:-wordpress-dev-password}
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_ENVIRONMENT_TYPE', 'local');
+    volumes:
+      - wordpress-data:/var/www/html
+
 volumes:
   app-pgdata:
   app-files:
   engine-pgdata:
   flowset-control-pgdata:
+  wordpress-dbdata:
+  wordpress-data:

@@ -3,22 +3,17 @@
 
 package com.digitilius.editoriallab.process.worker;
 
-import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.process.TranslationCycleProcess;
-import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.digitilius.editoriallab.publication.PublishExternalWorker;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PublishArticleHandler implements ExternalJobHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(PublishArticleHandler.class);
+    private final PublishExternalWorker publishExternalWorker;
 
-    private final TranslationJobSupport translationJobSupport;
-
-    PublishArticleHandler(TranslationJobSupport translationJobSupport) {
-        this.translationJobSupport = translationJobSupport;
+    PublishArticleHandler(PublishExternalWorker publishExternalWorker) {
+        this.publishExternalWorker = publishExternalWorker;
     }
 
     @Override
@@ -28,11 +23,6 @@ public class PublishArticleHandler implements ExternalJobHandler {
 
     @Override
     public ExternalJobResult handle(ExternalJobContext context) throws Exception {
-        translationJobSupport.requireElementId(context, "stPublish");
-        UUID officeId = context.officeId();
-        UUID articleId = translationJobSupport.resolveArticleId(context);
-        Article article = translationJobSupport.loadArticleForOffice(articleId, officeId);
-        log.info("publish.article stub completed for article {} in office {}", article.getId(), officeId);
-        return ExternalJobResult.EMPTY;
+        return publishExternalWorker.publish(context);
     }
 }

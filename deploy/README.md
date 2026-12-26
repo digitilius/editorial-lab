@@ -86,6 +86,16 @@ The check blocks `style.stamps` (wave 1), `requirements.coverage` and `facts.sou
 
 Without a resolvable connection, LLM blocks fail with a clear block error. Wave 2 failed runs block «ready to release» until an editor override with a reason; a failed `style.stamps` block still leaves the wave 1 STYLE run done. Platform check prompts (`check.style_stamps`, `check.requirements`, `check.facts_inventory`, `check.facts_sources`) are seeded automatically on application start (`PlatformCheckPromptSeeder`); no manual prompt setup is required for the default check blocks.
 
+## Optional WordPress 6.x (publication adapter manual test)
+
+Profile `wordpress` adds MariaDB and WordPress 6 on **`127.0.0.1:8092`** (override with `WORDPRESS_PORT`). From `deploy/`:
+
+```bash
+docker compose --profile wordpress up -d
+```
+
+Create an Application Password in the WP admin, then add a **Publication target** in Jmix pointing at `http://127.0.0.1:8092` (use the host-mapped URL, not the Docker service name). Credentials are synthetic dev placeholders in `.env.example` only.
+
 ## Flowset Control
 
 Flowset Control is a web console for inspecting and operating the Flowable engine. It is optional for everyday application development but completes the local operations story for Track 5.

@@ -96,6 +96,11 @@ public class PandocRunner {
         return runText(List.of("--sandbox", "-f", "json", "-t", "gfm", "--wrap=none"), astJson);
     }
 
+    /** Converts the Pandoc JSON AST to HTML5 (sandboxed). */
+    public String astToHtml(String astJson) {
+        return runText(List.of("--sandbox", "-f", "json", "-t", "html"), astJson);
+    }
+
     /**
      * Writes the Pandoc JSON AST as a docx file. Image targets must be relative paths inside
      * {@code resourceDir}, which is also the working directory of the run.

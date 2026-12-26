@@ -38,6 +38,13 @@ public class DocumentExportConverter {
         return pandocRunner.astToMarkdown(ast.toString());
     }
 
+    /** Converts a document to HTML5 through the Pandoc AST (sandboxed). */
+    public String toHtml(JsonNode document, Function<UUID, String> imageTarget) {
+        JsonNode ast = new DocumentAstWriter(objectMapper, DocumentAstWriter.Target.MARKDOWN, imageTarget)
+                .write(document);
+        return pandocRunner.astToHtml(ast.toString());
+    }
+
     /**
      * Writes a docx file. Image targets must be relative paths of files inside {@code resourceDir}.
      *

@@ -38,6 +38,7 @@ class ArticlePublicationPersistenceTest {
             UUID officeId = office.getId();
             removeAll(ArticlePublication.class, "editlab_ArticlePublication", officeId);
             removeAll(Article.class, "editlab_Article", officeId);
+            removeAll(PublicationTarget.class, "editlab_PublicationTarget", officeId);
             removeAll(Membership.class, "editlab_Membership", officeId);
             removeEntity(office);
             office = null;
@@ -80,6 +81,49 @@ class ArticlePublicationPersistenceTest {
 
         removeEntity(article);
         assertThat(dataManager.load(ArticlePublication.class).id(saved.getId()).optional()).isEmpty();
+    }
+
+    @Test
+    void externalIdAndTargetReferencePersist() {
+        User admin = (User) userRepository.loadUserByUsername("admin");
+        office = dataManager.create(EditorialOffice.class);
+        office.setName("Publication FK office");
+        office.setSlug("pub-fk-" + System.nanoTime());
+        office = dataManager.save(office);
+
+        Membership editor = dataManager.create(Membership.class);
+        editor.setUser(admin);
+        editor.setOffice(office);
+        editor.setRole(MembershipRole.EDITOR);
+        editor.setActive(true);
+        editor = dataManager.save(editor);
+
+        PublicationTarget target = dataManager.create(PublicationTarget.class);
+        target.setOffice(office);
+        target.setAdapterType("wordpress");
+        target.setTargetKey("main");
+        target.setEndpoint("https://example.com");
+        target.setActive(true);
+        target = dataManager.save(target);
+
+        article = dataManager.create(Article.class);
+        article.setOffice(office);
+        article.setTitle("Pub FK article");
+        article.setState(ArticleState.DRAFT);
+        article.setAuthor(editor);
+        article = dataManager.save(article);
+
+        ArticlePublication publication = dataManager.create(ArticlePublication.class);
+        publication.setOffice(office);
+        publication.setArticle(article);
+        publication.setTargetId(target.getId());
+        publication.setExternalId("remote-post-99");
+        publication.setExternalUrl("https://example.com/posts/99");
+        ArticlePublication saved = dataManager.save(publication);
+
+        ArticlePublication loaded = dataManager.load(ArticlePublication.class).id(saved.getId()).one();
+        assertThat(loaded.getTargetId()).isEqualTo(target.getId());
+        assertThat(loaded.getExternalId()).isEqualTo("remote-post-99");
     }
 
     private void removeEntity(Object entity) {

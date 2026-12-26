@@ -1420,6 +1420,53 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /offices/{id}/publication-targets:
+    get:
+      operationId: listPublicationTargets
+      tags:
+      - office
+      summary: Цели публикации
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicationTarget'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: createPublicationTarget
+      tags:
+      - office
+      summary: Добавить цель публикации
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicationTargetCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationTarget'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
   /offices/{id}/memory:
     get:
       operationId: listMemory
@@ -3321,6 +3368,55 @@ components:
       - APPROVED
       - PENDING_REVIEW
       - ARCHIVED
+    PublicationAdapterType:
+      type: string
+      enum:
+      - wordpress
+      description: Расширяется адаптерами; ядро не знает WordPress — только adapterType + SPI.
+    PublicationTarget:
+      type: object
+      description: Учётные данные не возвращаются в API.
+      properties:
+        id:
+          type: string
+          format: uuid
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        adapterType:
+          $ref: '#/components/schemas/PublicationAdapterType'
+        targetKey:
+          type: string
+          description: Логический ключ цели в офисе (для publish.article targetKey)
+        endpoint:
+          type: string
+          format: uri
+        active:
+          type: boolean
+      required:
+      - id
+      - adapterType
+      - targetKey
+    PublicationTargetCreate:
+      type: object
+      properties:
+        adapterType:
+          $ref: '#/components/schemas/PublicationAdapterType'
+        targetKey:
+          type: string
+        endpoint:
+          type: string
+          format: uri
+        credentials:
+          type: object
+          writeOnly: true
+          additionalProperties:
+            type: string
+        active:
+          type: boolean
+      required:
+      - adapterType
+      - targetKey
+      - endpoint
     GlossaryDecisionValue:
       type: string
       enum:

@@ -36,6 +36,7 @@ public final class TranslationCycleProcess {
     public static final String VAR_WAVE_TIMEOUT = "waveTimeout";
     public static final String VAR_PROOFREAD_DECISION = "proofreadDecision";
     public static final String VAR_RELEASE_DECISION = "releaseDecision";
+    public static final String VAR_TARGET_KEY = "targetKey";
 
     public static final String ELEMENT_ST_DRAFT = "stDraft";
     public static final String ELEMENT_ST_REVISE = "stRevise";

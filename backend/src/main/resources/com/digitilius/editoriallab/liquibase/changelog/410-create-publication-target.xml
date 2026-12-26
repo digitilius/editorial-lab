@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/410-create-publication-target.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_PUBLICATION_TARGET">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ADAPTER_TYPE" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TARGET_KEY" type="varchar(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ENDPOINT" type="varchar(2048)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREDENTIALS_ENCRYPTED" type="clob"/>
+            <column name="ACTIVE" type="boolean"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_PUBLICATION_TARGET" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 onDelete="CASCADE"
+                                 constraintName="FK_EDITLAB_PUBLICATION_TARGET_OFFICE"/>
+
+        <createIndex indexName="IDX_EDITLAB_PUBLICATION_TARGET_OFFICE" tableName="EDITLAB_PUBLICATION_TARGET">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <addUniqueConstraint tableName="EDITLAB_PUBLICATION_TARGET"
+                             columnNames="OFFICE_ID, TARGET_KEY"
+                             constraintName="IDX_EDITLAB_PUBLICATION_TARGET_OFFICE_KEY_UNQ"/>
+    </changeSet>
+</databaseChangeLog>

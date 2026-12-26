@@ -18,6 +18,7 @@ import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
 import com.digitilius.editoriallab.entity.ArticlePublication;
+import com.digitilius.editoriallab.entity.PublicationTarget;
 import com.digitilius.editoriallab.entity.GlossaryDecision;
 import com.digitilius.editoriallab.entity.ReleaseDecision;
 import com.digitilius.editoriallab.entity.WorkAction;
@@ -159,6 +160,11 @@ public interface IsolationRole {
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
     void articlePublicationRead();
+
+    @JpqlRowLevelPolicy(entityClass = PublicationTarget.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void publicationTargetRead();
 
     @JpqlRowLevelPolicy(entityClass = CheckRun.class,
             join = OFFICE_JOIN,
@@ -398,6 +404,13 @@ public interface IsolationRole {
     default RowLevelBiPredicate<ArticlePublication, ApplicationContext> articlePublicationWrite() {
         return (publication, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(publication.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = PublicationTarget.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<PublicationTarget, ApplicationContext> publicationTargetWrite() {
+        return (target, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(target.getOffice());
     }
 
     @PredicateRowLevelPolicy(entityClass = Event.class,
