@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://OfficeFeedSourceListView.title"
+      focusComponent="officeFeedSourcesDataGrid">
+    <data>
+        <collection id="officeFeedSourcesDc"
+                    class="com.digitilius.editoriallab.entity.OfficeFeedSource">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="officeFeedSourcesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select fs from editlab_OfficeFeedSource fs
+                        order by fs.office.name, fs.title, fs.url
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter" opened="false"
+                       dataLoader="officeFeedSourcesDl">
+            <properties include="office,title,url,kind,active"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="officeFeedSourcesDataGrid.createAction"/>
+                <button id="editButton" action="officeFeedSourcesDataGrid.editAction"/>
+                <button id="removeButton" action="officeFeedSourcesDataGrid.removeAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="officeFeedSourcesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="officeFeedSourcesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="officeFeedSourcesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="office"/>
+                <column property="title"/>
+                <column property="url"/>
+                <column property="kind"/>
+                <column property="active"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

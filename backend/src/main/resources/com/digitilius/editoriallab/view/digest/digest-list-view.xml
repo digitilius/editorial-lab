@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://DigestListView.title"
+      focusComponent="digestsDataGrid">
+    <data>
+        <collection id="digestsDc"
+                    class="com.digitilius.editoriallab.entity.Digest">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="digestsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select d from editlab_Digest d
+                        order by d.office.name, d.createdDate desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter" opened="false"
+                       dataLoader="digestsDl">
+            <properties include="office,processKey,status,periodStart,periodEnd,createdDate"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="digestsDataGrid.createAction"/>
+                <button id="editButton" action="digestsDataGrid.editAction"/>
+                <button id="removeButton" action="digestsDataGrid.removeAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="digestsDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="digestsDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="digestsDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="office"/>
+                <column property="processKey"/>
+                <column property="status"/>
+                <column property="periodStart"/>
+                <column property="periodEnd"/>
+                <column property="createdDate"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>
