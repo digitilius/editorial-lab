@@ -1776,6 +1776,7 @@ components:
       - reject
       - return
       - take-over
+      - approve
     CheckType:
       type: string
       enum:

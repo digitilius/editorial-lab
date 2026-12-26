@@ -804,7 +804,7 @@ export interface components {
         /** @enum {string} */
         MembershipRole: "editor" | "author";
         /** @enum {string} */
-        PanelAction: "submit" | "close-meaning" | "ready" | "publish" | "reject" | "return" | "take-over";
+        PanelAction: "submit" | "close-meaning" | "ready" | "publish" | "reject" | "return" | "take-over" | "approve";
         /** @enum {string} */
         CheckType: "typography" | "style" | "glossary" | "requirements" | "facts" | "risks" | "ai_signal";
         /** @enum {string} */

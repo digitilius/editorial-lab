@@ -18,6 +18,8 @@ import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.VersionReason;
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
 import com.digitilius.editoriallab.process.EngineClient;
+import com.digitilius.editoriallab.process.EngineProcessInstance;
+import com.digitilius.editoriallab.process.TranslationCycleProcess;
 import com.digitilius.editoriallab.process.EngineExternalJob;
 import com.digitilius.editoriallab.process.EngineProperties;
 import com.digitilius.editoriallab.process.MessageCorrelationResult;
@@ -34,6 +36,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -101,6 +105,17 @@ class ChecksEnqueueHandlerTest {
     Article article;
     TextVersion version1;
 
+    void stubMvpProcessInstance() {
+        when(engineClient.getProcessInstance(anyString()))
+                .thenReturn(Optional.of(new EngineProcessInstance(
+                        "pi-1",
+                        article.getId().toString(),
+                        office.getId().toString(),
+                        "mvpArticleCycle:1:abc",
+                        ArticleCycleProcess.PROCESS_KEY,
+                        false)));
+    }
+
     @BeforeEach
     void seed() throws Exception {
         engineProperties.setEnabled(true);
@@ -131,6 +146,7 @@ class ChecksEnqueueHandlerTest {
 
         version1 = saveVersion(article, 1, loadExampleDocument());
         linkCurrentVersion(version1);
+        stubMvpProcessInstance();
     }
 
     @AfterEach
@@ -167,7 +183,36 @@ class ChecksEnqueueHandlerTest {
     }
 
     @Test
+    void translationWave1IncludesRequirementsAndOmitsFactsWhenDisabled() throws Exception {
+        when(engineClient.getProcessInstance(anyString()))
+                .thenReturn(Optional.of(new EngineProcessInstance(
+                        "pi-1",
+                        article.getId().toString(),
+                        office.getId().toString(),
+                        "translationCycle:1:abc",
+                        TranslationCycleProcess.PROCESS_KEY,
+                        false)));
+        OfficeSettings settings = dataManager.create(OfficeSettings.class);
+        settings.setOffice(office);
+        settings.setEnabledChecks("typography,style,glossary,requirements");
+        dataManager.save(settings);
+
+        handler.handle(context(TranslationCycleProcess.ELEMENT_ST_WAVE1));
+
+        List<CheckRun> runs = runsForArticle();
+        assertThat(runs).hasSize(4);
+        assertThat(runs).extracting(CheckRun::getCheckType)
+                .containsExactlyInAnyOrder(
+                        CheckType.TYPOGRAPHY,
+                        CheckType.GLOSSARY,
+                        CheckType.STYLE,
+                        CheckType.REQUIREMENTS);
+        assertThat(runs).extracting(CheckRun::getCheckType).doesNotContain(CheckType.FACTS);
+    }
+
+    @Test
     void wave1CreatesMvpTypesOnceEach() throws Exception {
+        stubMvpProcessInstance();
         handler.handle(context(ArticleCycleProcess.ELEMENT_ST_WAVE1));
 
         List<CheckRun> runs = runsForArticle();

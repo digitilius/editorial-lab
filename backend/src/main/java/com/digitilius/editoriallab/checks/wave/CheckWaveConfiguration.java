@@ -6,6 +6,8 @@ package com.digitilius.editoriallab.checks.wave;
 import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
 import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.OfficeSettings;
+import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.TranslationCycleProcess;
 import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -65,6 +67,25 @@ public class CheckWaveConfiguration {
     }
 
     public List<CheckType> configuredTypesForWave(int wave) {
+        return configuredTypesForWave(ArticleCycleProcess.PROCESS_KEY, wave);
+    }
+
+    public List<CheckType> configuredTypesForWave(String processDefinitionKey, int wave) {
+        if (TranslationCycleProcess.PROCESS_KEY.equals(processDefinitionKey)) {
+            if (wave != 1) {
+                throw new IllegalArgumentException(
+                        "Translation cycle has only wave 1, got: " + wave);
+            }
+            String propertyKey = TranslationCycleProcess.PROCESS_KEY + ".1";
+            List<CheckType> configured = configuredWaves.get(propertyKey);
+            if (configured != null) {
+                return configured;
+            }
+            return CheckWaveDefaults.TRANSLATION_WAVE_1;
+        }
+        if (!ArticleCycleProcess.PROCESS_KEY.equals(processDefinitionKey)) {
+            throw new IllegalArgumentException("Unsupported process definition key: " + processDefinitionKey);
+        }
         String key = String.valueOf(wave);
         if (wave != 1 && wave != 2) {
             throw new IllegalArgumentException("Wave must be 1 or 2, got: " + wave);
@@ -96,7 +117,12 @@ public class CheckWaveConfiguration {
     }
 
     public List<CheckType> effectiveTypesForWave(int wave, @Nullable OfficeSettings settings) {
-        List<CheckType> waveTypes = configuredTypesForWave(wave);
+        return effectiveTypesForWave(ArticleCycleProcess.PROCESS_KEY, wave, settings);
+    }
+
+    public List<CheckType> effectiveTypesForWave(
+            String processDefinitionKey, int wave, @Nullable OfficeSettings settings) {
+        List<CheckType> waveTypes = configuredTypesForWave(processDefinitionKey, wave);
         LinkedHashSet<CheckType> enabled = new LinkedHashSet<>(effectiveEnabledTypes(settings));
         List<CheckType> intersection = new ArrayList<>();
         for (CheckType type : waveTypes) {

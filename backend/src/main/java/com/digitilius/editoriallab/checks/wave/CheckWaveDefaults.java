@@ -15,6 +15,9 @@ public final class CheckWaveDefaults {
 
     public static final List<CheckType> WAVE_2 = List.of(CheckType.REQUIREMENTS, CheckType.FACTS);
 
+    public static final List<CheckType> TRANSLATION_WAVE_1 =
+            List.of(CheckType.TYPOGRAPHY, CheckType.GLOSSARY, CheckType.STYLE, CheckType.REQUIREMENTS);
+
     public static final List<CheckType> MVP_ENABLED_WHEN_UNSET;
 
     static {
@@ -30,6 +33,7 @@ public final class CheckWaveDefaults {
         return switch (waveKey) {
             case "1" -> WAVE_1;
             case "2" -> WAVE_2;
+            case "translationCycle.1" -> TRANSLATION_WAVE_1;
             default -> throw new IllegalArgumentException("Unsupported wave key: " + waveKey);
         };
     }

@@ -3,8 +3,10 @@
 
 package com.digitilius.editoriallab.process.validation;
 
+import com.digitilius.editoriallab.process.TranslationCycleProcess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +29,18 @@ class TranslationCycleBpmnValidatorTest {
     @Test
     void contractBpmnPasses() {
         assertThat(validator.validate(goldenXml).errors()).isEmpty();
+    }
+
+    @Test
+    void mainResourceMatchesContractCopy() throws IOException {
+        byte[] contract = new ClassPathResource("process/bpms-translation.bpmn")
+                .getInputStream()
+                .readAllBytes();
+        byte[] main = new ClassPathResource(TranslationCycleProcess.RESOURCE)
+                .getInputStream()
+                .readAllBytes();
+        assertThat(main).isEqualTo(contract);
+        assertThat(validator.validate(new String(main, StandardCharsets.UTF_8)).errors()).isEmpty();
     }
 
     @Test

@@ -167,6 +167,47 @@ class ProcessDeployerTest {
     }
 
     @Test
+    void officeWithTranslationProcessDeploysTranslationBpmnFromStorage() throws Exception {
+        ProcessDefinition definition = dataManager.load(ProcessDefinition.class)
+                .query("select d from editlab_ProcessDefinition d where d.key = :key")
+                .parameter("key", TranslationCycleProcess.PROCESS_KEY)
+                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("deployedVersion", FetchPlan.BASE))
+                .one();
+        ProcessVersion deployed = definition.getDeployedVersion();
+        assertThat(deployed).isNotNull();
+        byte[] expectedBytes = deployed.getBpmnXml().getBytes(StandardCharsets.UTF_8);
+        String deploymentName = TranslationCycleProcess.deploymentNameForSha256(deployed.getSha256());
+
+        EditorialOffice office = dataManager.create(EditorialOffice.class);
+        office.setName("Translation deploy office");
+        office.setSlug("pd-translation-" + System.nanoTime());
+        office.setStatus(EditorialOfficeStatus.ACTIVE);
+        office = dataManager.save(office);
+
+        OfficeProcess translation = dataManager.create(OfficeProcess.class);
+        translation.setOffice(office);
+        translation.setProcessKey(TranslationCycleProcess.PROCESS_KEY);
+        translation.setSubjectType(WorkSubjectType.ARTICLE);
+        translation.setTriggerType(OfficeProcessTrigger.MANUAL);
+        translation.setActive(true);
+        dataManager.save(translation);
+
+        UUID officeId = office.getId();
+        processDeployer.ensureDeployed(officeId);
+
+        ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);
+        verify(engineClient).deploy(
+                eq(officeId.toString()),
+                eq(deploymentName),
+                eq(TranslationCycleProcess.RESOURCE_NAME),
+                bytes.capture());
+        assertThat(bytes.getValue()).isEqualTo(expectedBytes);
+
+        dataManager.remove(translation);
+        dataManager.remove(office);
+    }
+
+    @Test
     void officeWithDigestKeyOnlySkipsUndeployedDigestAndStillDeploysMvpWhenConfigured() {
         EditorialOffice office = dataManager.create(EditorialOffice.class);
         office.setName("Multi-key office");

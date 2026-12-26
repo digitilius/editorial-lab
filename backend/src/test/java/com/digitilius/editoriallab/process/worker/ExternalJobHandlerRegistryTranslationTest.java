@@ -25,6 +25,8 @@ class ExternalJobHandlerRegistryTranslationTest {
         assertThat(registry.topics())
                 .contains(
                         TranslationCycleProcess.TOPIC_TRANSLATION_DRAFT,
-                        TranslationCycleProcess.TOPIC_TRANSLATION_REVISE);
+                        TranslationCycleProcess.TOPIC_TRANSLATION_REVISE,
+                        TranslationCycleProcess.TOPIC_PUBLISH_ARTICLE,
+                        TranslationCycleProcess.TOPIC_GLOSSARY_APPLY);
     }
 }

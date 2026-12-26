@@ -187,8 +187,8 @@ public class TaskProjection {
             activeTaskIds.add(task.id());
             Membership assignee = assigneeForTask(processKey, article, subject.officeId(), task);
             upsertOpenAction(subject, office, subjectTitle, task, type.get(), assignee, now);
-            if (ArticleCycleProcess.PROCESS_KEY.equals(processKey) && article != null) {
-                int priority = taskStagePriority(task.taskDefinitionKey());
+            if (article != null) {
+                int priority = taskStagePriority(processKey, task.taskDefinitionKey());
                 if (priority > currentPriority) {
                     current = task;
                     currentPriority = priority;
@@ -211,28 +211,38 @@ public class TaskProjection {
                     });
         }
 
-        if (article == null || !ArticleCycleProcess.PROCESS_KEY.equals(processKey)) {
+        if (article == null
+                || (!ArticleCycleProcess.PROCESS_KEY.equals(processKey)
+                        && !TranslationCycleProcess.PROCESS_KEY.equals(processKey))) {
             return article == null ? null : article.getState();
         }
 
+        boolean translationCycle = TranslationCycleProcess.PROCESS_KEY.equals(processKey);
         ArticleState newState = article.getState();
         Membership newAssignee = article.getCurrentAssignee();
         if (current != null) {
-            newState = ArticleCycleProcess.stateOfActiveTask(current.taskDefinitionKey()).orElse(newState);
+            newState = stateOfActiveTask(processKey, current.taskDefinitionKey()).orElse(newState);
             newAssignee = assigneeForTask(processKey, article, subject.officeId(), current);
         } else if (finished) {
-            Optional<ArticleState> endState = ArticleCycleProcess.stateOfEndEvent(endActivityId);
+            Optional<ArticleState> endState = stateOfEndEvent(processKey, endActivityId);
             if (endState.isEmpty()) {
                 log.warn("Article {} finished with unknown end activity {}", subject.subjectId(), endActivityId);
             } else {
                 newState = endState.get();
             }
+        } else if (translationCycle) {
+            newState = ArticleState.DRAFT;
         }
 
         ArticleState oldState = article.getState();
         boolean stateChanged = newState != oldState;
         boolean assigneeChanged = !Objects.equals(idOf(newAssignee), idOf(article.getCurrentAssignee()));
-        if (stateChanged || assigneeChanged) {
+        boolean becomingPublished =
+                translationCycle && stateChanged && newState == ArticleState.PUBLISHED;
+        if (stateChanged || assigneeChanged || (becomingPublished && article.getPublishedAt() == null)) {
+            if (becomingPublished && article.getPublishedAt() == null) {
+                article.setPublishedAt(timeSource.now().toOffsetDateTime());
+            }
             article.setState(newState);
             article.setCurrentAssignee(newAssignee);
             Article saved = dataManager.save(article);
@@ -242,19 +252,46 @@ public class TaskProjection {
                 payload.put("to", newState == null ? null : newState.getId());
                 eventLog.append(EventType.STATE_CHANGED, saved.getOffice(), saved, null, null, null, payload);
             }
+            if (becomingPublished) {
+                eventLog.append(EventType.PUBLISHED, saved.getOffice(), saved, null, null, null, null);
+            }
             domainEventSsePublisher.publishArticleChanged(saved.getOffice(), saved);
         }
         return newState;
     }
 
-    private static int taskStagePriority(String taskDefinitionKey) {
+    private static Optional<ArticleState> stateOfActiveTask(String processKey, String taskDefinitionKey) {
+        if (TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+            return TranslationCycleProcess.stateOfActiveTask(taskDefinitionKey);
+        }
+        return ArticleCycleProcess.stateOfActiveTask(taskDefinitionKey);
+    }
+
+    private static Optional<ArticleState> stateOfEndEvent(String processKey, @Nullable String endActivityId) {
+        if (TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+            return TranslationCycleProcess.stateOfEndEvent(endActivityId);
+        }
+        return ArticleCycleProcess.stateOfEndEvent(endActivityId);
+    }
+
+    private static int taskStagePriority(String processKey, String taskDefinitionKey) {
+        if (TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+            return switch (taskDefinitionKey) {
+                case TranslationCycleProcess.TASK_RELEASE -> 2;
+                case TranslationCycleProcess.TASK_PROOFREAD -> 1;
+                default -> -1;
+            };
+        }
+        if (!ArticleCycleProcess.PROCESS_KEY.equals(processKey)) {
+            return -1;
+        }
         return switch (taskDefinitionKey) {
             case ArticleCycleProcess.TASK_RELEASE -> 4;
             case ArticleCycleProcess.TASK_VERIFY -> 3;
             case ArticleCycleProcess.TASK_REVIEW -> 2;
             case ArticleCycleProcess.TASK_DRAFT -> 1;
             case ArticleCycleProcess.TASK_WRITER -> 0;
-            default -> 0;
+            default -> -1;
         };
     }
 

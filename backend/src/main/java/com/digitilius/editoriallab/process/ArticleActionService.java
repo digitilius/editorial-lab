@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.AuthorKind;
 import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
@@ -60,6 +61,7 @@ public class ArticleActionService {
     public static final String PUBLISH = "publish";
     public static final String REJECT = "reject";
     public static final String TAKE_OVER = "take-over";
+    public static final String APPROVE = "approve";
 
     private static final Logger log = LoggerFactory.getLogger(ArticleActionService.class);
 
@@ -91,6 +93,7 @@ public class ArticleActionService {
     private final EventLog eventLog;
     private final TimeSource timeSource;
     private final WriterTaskService writerTaskService;
+    private final ProcessDefinitionKeyResolver processDefinitionKeyResolver;
 
     public ArticleActionService(ArticleService articleService,
                                 MembershipService membershipService,
@@ -102,7 +105,8 @@ public class ArticleActionService {
                                 FindingGuard findingGuard,
                                 EventLog eventLog,
                                 TimeSource timeSource,
-                                WriterTaskService writerTaskService) {
+                                WriterTaskService writerTaskService,
+                                ProcessDefinitionKeyResolver processDefinitionKeyResolver) {
         this.articleService = articleService;
         this.membershipService = membershipService;
         this.versionService = versionService;
@@ -114,6 +118,7 @@ public class ArticleActionService {
         this.eventLog = eventLog;
         this.timeSource = timeSource;
         this.writerTaskService = writerTaskService;
+        this.processDefinitionKeyResolver = processDefinitionKeyResolver;
     }
 
   /**
@@ -126,7 +131,7 @@ public class ArticleActionService {
         Optional<Membership> caller = membershipService.findActiveMembership(userId, article.getOffice().getId());
         WorkAction open = openAction(articleId).orElse(null);
         Article fresh = loadArticle(articleId);
-        GuardResult guard = guardForOpenTask(open, articleId);
+        GuardResult guard = guardForOpenTask(fresh, open, articleId);
         return new Panel(
                 fresh,
                 open,
@@ -165,7 +170,9 @@ public class ArticleActionService {
         ArticleState stateBefore = article.getState();
         List<Blocker> overrideBlockers = List.of();
         boolean overrideUsed = false;
-        Optional<GuardedTransition> transition = GuardedTransition.forPerform(action, task.taskDefinitionKey());
+        String processKey = resolveProcessDefinitionKeyQuiet(article).orElse(ArticleCycleProcess.PROCESS_KEY);
+        Optional<GuardedTransition> transition =
+                GuardedTransition.forPerform(processKey, action, task.taskDefinitionKey());
         switch (action) {
             case SUBMIT -> {
                 requireTask(task, ArticleCycleProcess.TASK_DRAFT, action);
@@ -176,7 +183,27 @@ public class ArticleActionService {
                 commitHandedOverText(article, comment);
                 complete(task, Map.of());
             }
-            case CLOSE_MEANING, RETURN -> {
+            case RETURN -> {
+                if (TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+                    performTranslationReturn(article, task, caller, callerId, userId, officeId, comment);
+                    break;
+                }
+                requireTask(task, ArticleCycleProcess.TASK_REVIEW, action);
+                membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
+                if (transition.isPresent()) {
+                    overrideUsed = enforceGuardOrOverride(
+                            transition.get(), articleId, userId, officeId, caller, reason, overrideRequested);
+                    if (overrideUsed) {
+                        overrideBlockers = findingGuard.evaluate(articleId, transition.get()).blockers();
+                    }
+                }
+                if (claimIfFree(task, callerId)) {
+                    recordHandoverToEditor(article, caller, null);
+                }
+                complete(task, Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "return"));
+                recordHandoverToAuthor(article, caller, comment);
+            }
+            case CLOSE_MEANING -> {
                 requireTask(task, ArticleCycleProcess.TASK_REVIEW, action);
                 membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
                 if (transition.isPresent()) {
@@ -189,10 +216,47 @@ public class ArticleActionService {
                 if (claimIfFree(task, callerId)) {
                     recordHandoverToEditor(article, caller, RETURN.equals(action) ? null : comment);
                 }
-                complete(task, Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION,
-                        CLOSE_MEANING.equals(action) ? "closeMeaning" : "return"));
-                if (RETURN.equals(action)) {
-                    recordHandoverToAuthor(article, caller, comment);
+                complete(task, Map.of(ArticleCycleProcess.VAR_REVIEW_DECISION, "closeMeaning"));
+            }
+            case APPROVE -> {
+                if (!TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+                    throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                            "Action " + action + " is not available in this process");
+                }
+                membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
+                if (TranslationCycleProcess.TASK_PROOFREAD.equals(task.taskDefinitionKey())) {
+                    overrideUsed = enforceGuardOrOverride(
+                            GuardedTransition.PROOFREAD_APPROVE,
+                            articleId,
+                            userId,
+                            officeId,
+                            caller,
+                            reason,
+                            overrideRequested);
+                    if (overrideUsed) {
+                        overrideBlockers =
+                                findingGuard.evaluate(articleId, GuardedTransition.PROOFREAD_APPROVE).blockers();
+                    }
+                    claimIfFree(task, callerId);
+                    complete(task, Map.of(TranslationCycleProcess.VAR_PROOFREAD_DECISION, "approve"));
+                } else if (TranslationCycleProcess.TASK_RELEASE.equals(task.taskDefinitionKey())) {
+                    overrideUsed = enforceGuardOrOverride(
+                            GuardedTransition.RELEASE_APPROVE,
+                            articleId,
+                            userId,
+                            officeId,
+                            caller,
+                            reason,
+                            overrideRequested);
+                    if (overrideUsed) {
+                        overrideBlockers =
+                                findingGuard.evaluate(articleId, GuardedTransition.RELEASE_APPROVE).blockers();
+                    }
+                    claimIfFree(task, callerId);
+                    complete(task, Map.of(TranslationCycleProcess.VAR_RELEASE_DECISION, "approve"));
+                } else {
+                    throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                            "Action " + action + " is not available in the current step");
                 }
             }
             case READY -> {
@@ -208,6 +272,10 @@ public class ArticleActionService {
                 recordReleaseDecision(article, caller, overrideUsed ? reason : comment);
             }
             case PUBLISH -> {
+                if (TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+                    throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                            "Action " + action + " is not available in this process");
+                }
                 requireTask(task, ArticleCycleProcess.TASK_RELEASE, action);
                 membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
                 enforceGuardOrOverride(
@@ -381,13 +449,123 @@ public class ArticleActionService {
         }
     }
 
-    private GuardResult guardForOpenTask(@Nullable WorkAction open, UUID articleId) {
+    private GuardResult guardForOpenTask(Article article, @Nullable WorkAction open, UUID articleId) {
         if (open == null || open.getTaskDefinitionKey() == null) {
             return GuardResult.empty();
         }
-        return GuardedTransition.forOpenTask(open.getTaskDefinitionKey())
+        String processKey =
+                resolveProcessDefinitionKeyQuiet(article).orElse(ArticleCycleProcess.PROCESS_KEY);
+        return GuardedTransition.forOpenTask(processKey, open.getTaskDefinitionKey())
                 .map(transition -> findingGuard.evaluate(articleId, transition))
                 .orElse(GuardResult.empty());
+    }
+
+    private void performTranslationReturn(
+            Article article,
+            EngineTask task,
+            Membership caller,
+            String callerId,
+            UUID userId,
+            UUID officeId,
+            @Nullable String comment) {
+        membershipService.requireRole(userId, officeId, MembershipRole.EDITOR);
+        if (TranslationCycleProcess.TASK_PROOFREAD.equals(task.taskDefinitionKey())) {
+            claimIfFree(task, callerId);
+            // Store the editor note before completing: translation.revise may start right after complete.
+            recordEditorReturnToAuthor(article, caller, comment);
+            complete(task, Map.of(TranslationCycleProcess.VAR_PROOFREAD_DECISION, "return"));
+        } else if (TranslationCycleProcess.TASK_RELEASE.equals(task.taskDefinitionKey())) {
+            claimIfFree(task, callerId);
+            if (comment != null && !comment.isBlank()) {
+                recordEditorReturnToAuthor(article, caller, comment);
+            }
+            complete(task, Map.of(TranslationCycleProcess.VAR_RELEASE_DECISION, "return"));
+        } else {
+            throw new ProcessActionException(ProcessActionException.Reason.NOT_AVAILABLE,
+                    "Action return is not available in the current step");
+        }
+    }
+
+    /**
+     * Records the editor's return note as a HUMAN HANDOVER {@link TextVersion} so that
+     * {@code translation.revise} can read it. Unlike {@code VersionService.commitHandover}, this copies the
+     * current committed version (not the working draft, which may still be the empty initial document for a
+     * translation) and attributes the version to the acting editor membership rather than the security
+     * principal. The current version pointer is left unchanged so wave check runs stay attached to it.
+     */
+    private void recordEditorReturnToAuthor(Article article, Membership editor, @Nullable String comment) {
+        if (comment == null || comment.isBlank()) {
+            return;
+        }
+        String note = comment.strip();
+        if (note.length() > 255) {
+            note = note.substring(0, 255);
+        }
+        String storedNote = note;
+        systemAuthenticator.withSystem(() -> {
+            Article fresh = dataManager.load(Article.class)
+                    .id(article.getId())
+                    .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE)
+                            .add("office", FetchPlan.BASE)
+                            .add("author", FetchPlan.BASE)
+                            .add("currentVersion", FetchPlan.BASE))
+                    .one();
+            TextVersion current = fresh.getCurrentVersion();
+            String document;
+            String plainText;
+            String hash;
+            if (current != null) {
+                document = current.getDocument();
+                plainText = current.getPlainText();
+                hash = current.getHash();
+            } else {
+                document = fresh.getWorkingDraft();
+                if (document == null || document.isBlank()) {
+                    return null;
+                }
+                plainText = "";
+                hash = "0".repeat(64);
+            }
+            Integer maxNumber = dataManager.loadValue(
+                            "select max(v.number) from editlab_TextVersion v where v.article.id = :id",
+                            Integer.class)
+                    .parameter("id", fresh.getId())
+                    .optional()
+                    .orElse(null);
+            TextVersion version = dataManager.create(TextVersion.class);
+            version.setArticle(fresh);
+            version.setOffice(fresh.getOffice());
+            version.setNumber(maxNumber == null ? 1 : maxNumber + 1);
+            version.setDocument(document);
+            version.setPlainText(plainText == null ? "" : plainText);
+            version.setHash(hash);
+            version.setReason(VersionReason.HANDOVER);
+            version.setAuthorKind(AuthorKind.HUMAN);
+            version.setCommittedBy(editor);
+            version.setHandoverFrom(editor);
+            if (fresh.getAuthor() != null) {
+                version.setHandoverTo(fresh.getAuthor());
+            }
+            version.setComment(storedNote);
+            dataManager.save(version);
+            return null;
+        });
+    }
+
+    private Optional<String> resolveProcessDefinitionKeyQuiet(Article article) {
+        String processInstanceId = article.getProcessInstanceId();
+        if (processInstanceId == null || processInstanceId.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return processDefinitionKeyResolver.resolve(processInstanceId);
+        } catch (EngineException e) {
+            log.warn(
+                    "Cannot resolve process definition key for article {}: {}",
+                    article.getId(),
+                    e.getMessage());
+            return Optional.empty();
+        }
     }
 
     private void commitHandedOverText(Article article, @Nullable String comment) {
@@ -498,6 +676,10 @@ public class ArticleActionService {
         if (open == null || caller == null) {
             return buttons;
         }
+        Optional<String> processKey = resolveProcessDefinitionKeyQuiet(article);
+        if (processKey.isPresent() && TranslationCycleProcess.PROCESS_KEY.equals(processKey.get())) {
+            return translationButtons(open, caller, guard);
+        }
         UUID holder = open.getMembership() == null ? null : open.getMembership().getId();
         boolean editor = caller.getRole() == MembershipRole.EDITOR;
         boolean free = holder == null || holder.equals(caller.getId());
@@ -530,6 +712,31 @@ public class ArticleActionService {
         } else if (article.getState() == ArticleState.READY_TO_RELEASE
                 && open.getActionType() == WorkActionType.RELEASE) {
             buttons.add(new Button(PUBLISH, "Опубликовать", editor && free, false, false));
+        }
+        return buttons;
+    }
+
+    private List<Button> translationButtons(WorkAction open, Membership caller, GuardResult guard) {
+        List<Button> buttons = new ArrayList<>();
+        UUID holder = open.getMembership() == null ? null : open.getMembership().getId();
+        boolean editor = caller.getRole() == MembershipRole.EDITOR;
+        boolean free = holder == null || holder.equals(caller.getId());
+        if (open.getActionType() == WorkActionType.PROOFREAD) {
+            buttons.add(new Button(
+                    APPROVE,
+                    "К выпуску",
+                    editor && free,
+                    false,
+                    GuardOverride.canOverride(GuardedTransition.PROOFREAD_APPROVE, caller.getRole(), guard)));
+            buttons.add(new Button(RETURN, "На доработку", editor && free, false, false));
+        } else if (open.getActionType() == WorkActionType.RELEASE) {
+            buttons.add(new Button(
+                    APPROVE,
+                    "Опубликовать",
+                    editor && free,
+                    false,
+                    GuardOverride.canOverride(GuardedTransition.RELEASE_APPROVE, caller.getRole(), guard)));
+            buttons.add(new Button(RETURN, "На вычитку", editor && free, false, false));
         }
         return buttons;
     }
