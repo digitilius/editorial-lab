@@ -6,6 +6,9 @@ package com.digitilius.editoriallab.checks.glossary;
 import com.digitilius.editoriallab.checks.glossary.GlossaryDictionaryEngine.GlossaryIndex;
 import com.digitilius.editoriallab.checks.model.AnchorDraft;
 import com.digitilius.editoriallab.checks.model.BlockDescriptor;
+import com.digitilius.editoriallab.checks.model.DictionaryEntrySnapshot;
+import com.digitilius.editoriallab.checks.model.DictionarySnapshot;
+import com.digitilius.editoriallab.checks.model.PendingGlossaryEntrySnapshot;
 import com.digitilius.editoriallab.checks.model.BlockEngine;
 import com.digitilius.editoriallab.checks.model.BlockResult;
 import com.digitilius.editoriallab.checks.model.BlockScope;
@@ -16,6 +19,8 @@ import com.digitilius.editoriallab.checks.model.TextBlock;
 import com.digitilius.editoriallab.checks.spi.BlockContext;
 import com.digitilius.editoriallab.checks.spi.CheckBlock;
 import com.digitilius.editoriallab.entity.CheckType;
+import com.digitilius.editoriallab.entity.DictionaryKind;
+import com.digitilius.editoriallab.entity.FindingSeverity;
 import com.digitilius.editoriallab.entity.FindingType;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -86,8 +91,10 @@ public class GlossaryDictionaryCheckBlock implements CheckBlock {
                         GlossaryFingerprint.build(hit.kind(), hit.entryTerm(), hit.matchedSpan()),
                         null,
                         null,
-                        List.of()));
+                        List.of(),
+                        null));
             }
+            addPendingGlossaryFindings(input, block, findings, findingsByKind);
         }
 
         long ms = Math.max(0, (System.nanoTime() - started) / 1_000_000L);
@@ -97,5 +104,34 @@ public class GlossaryDictionaryCheckBlock implements CheckBlock {
         Map<String, Number> metrics =
                 Map.of("blocksScanned", blocksScanned, "findings", findings.size(), "ms", ms);
         return new BlockResult(findings, report, metrics);
+    }
+
+    private static void addPendingGlossaryFindings(
+            CheckInput input,
+            TextBlock block,
+            List<FindingDraft> findings,
+            Map<String, Number> findingsByKind) {
+        for (PendingGlossaryEntrySnapshot pending : input.rules().pendingGlossaryEntries()) {
+            DictionaryEntrySnapshot snap = new DictionaryEntrySnapshot(
+                    pending.term(), pending.variants(), pending.preferred(), pending.rule(), null, null);
+            GlossaryIndex index = GlossaryDictionaryEngine.compile(List.of(new DictionarySnapshot(
+                    DictionaryKind.GLOSSARY, pending.entryId(), pending.term(), List.of(snap))));
+            for (GlossaryHit hit : GlossaryDictionaryEngine.scan(block.text(), index)) {
+                findingsByKind.merge("glossary", 1, (a, b) -> a.intValue() + b.intValue());
+                findings.add(new FindingDraft(
+                        FindingType.GLOSSARY,
+                        FindingSeverity.ADVISORY,
+                        "Спорный термин: " + pending.term(),
+                        "Термин ожидает решения редактора.",
+                        List.of(new AnchorDraft.ByOffsets(block.blockId(), hit.start(), hit.end())),
+                        null,
+                        false,
+                        GlossaryFingerprint.buildPending(pending.entryId(), hit.matchedSpan()),
+                        null,
+                        null,
+                        List.of(),
+                        pending.entryId()));
+            }
+        }
     }
 }

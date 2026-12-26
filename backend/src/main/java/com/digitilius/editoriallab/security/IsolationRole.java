@@ -17,6 +17,7 @@ import com.digitilius.editoriallab.entity.SourceDocument;
 import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
+import com.digitilius.editoriallab.entity.GlossaryDecision;
 import com.digitilius.editoriallab.entity.ReleaseDecision;
 import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
@@ -147,6 +148,11 @@ public interface IsolationRole {
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
     void releaseDecisionRead();
+
+    @JpqlRowLevelPolicy(entityClass = GlossaryDecision.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void glossaryDecisionRead();
 
     @JpqlRowLevelPolicy(entityClass = CheckRun.class,
             join = OFFICE_JOIN,
@@ -370,6 +376,13 @@ public interface IsolationRole {
     @PredicateRowLevelPolicy(entityClass = ReleaseDecision.class,
             actions = {RowLevelPolicyAction.CREATE})
     default RowLevelBiPredicate<ReleaseDecision, ApplicationContext> releaseDecisionCreate() {
+        return (decision, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(decision.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = GlossaryDecision.class,
+            actions = {RowLevelPolicyAction.CREATE})
+    default RowLevelBiPredicate<GlossaryDecision, ApplicationContext> glossaryDecisionCreate() {
         return (decision, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(decision.getOffice());
     }

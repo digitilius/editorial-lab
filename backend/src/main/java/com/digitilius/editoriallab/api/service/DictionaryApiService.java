@@ -9,6 +9,7 @@ import com.digitilius.editoriallab.api.generated.model.Dictionary;
 import com.digitilius.editoriallab.api.generated.model.DictionaryEntry;
 import com.digitilius.editoriallab.api.generated.model.DictionaryKind;
 import com.digitilius.editoriallab.api.generated.model.FindingSeverity;
+import com.digitilius.editoriallab.process.GlossaryTermApprovalCoordinator;
 import com.digitilius.editoriallab.api.mapper.ApiMapperSupport;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EventType;
@@ -30,13 +31,19 @@ public class DictionaryApiService {
     private final DataManager dataManager;
     private final OfficeAccessService officeAccessService;
     private final EventLog eventLog;
+    private final GlossaryDecisionsApiService glossaryDecisionsApiService;
+    private final GlossaryTermApprovalCoordinator glossaryTermApprovalCoordinator;
 
     public DictionaryApiService(DataManager dataManager,
                                 OfficeAccessService officeAccessService,
-                                EventLog eventLog) {
+                                EventLog eventLog,
+                                GlossaryDecisionsApiService glossaryDecisionsApiService,
+                                GlossaryTermApprovalCoordinator glossaryTermApprovalCoordinator) {
         this.dataManager = dataManager;
         this.officeAccessService = officeAccessService;
         this.eventLog = eventLog;
+        this.glossaryDecisionsApiService = glossaryDecisionsApiService;
+        this.glossaryTermApprovalCoordinator = glossaryTermApprovalCoordinator;
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +131,9 @@ public class DictionaryApiService {
         applyEntryBody(entry, body);
         entry = dataManager.save(entry);
         appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "created", entry.getId());
+        if (entry.getStatus() == com.digitilius.editoriallab.entity.DictionaryEntryStatus.PENDING_REVIEW) {
+            glossaryTermApprovalCoordinator.afterEntrySaved(entry.getId());
+        }
         return toEntry(entry);
     }
 
@@ -134,9 +144,18 @@ public class DictionaryApiService {
         com.digitilius.editoriallab.entity.Dictionary dictionary = requireDictionaryInOffice(dictionaryId, officeId);
         com.digitilius.editoriallab.entity.DictionaryEntry entry =
                 requireEntryInDictionary(entryId, dictionaryId, officeId);
+        com.digitilius.editoriallab.entity.DictionaryEntryStatus previousStatus = entry.getStatus();
+        com.digitilius.editoriallab.entity.DictionaryEntryStatus requestedStatus = body.getStatus() == null
+                ? null
+                : com.digitilius.editoriallab.entity.DictionaryEntryStatus.fromId(body.getStatus().getValue());
+        glossaryDecisionsApiService.refuseStatusBypassIfBpmnActive(officeId, previousStatus, requestedStatus);
         applyEntryBody(entry, body);
         entry.setOffice(dictionary.getOffice());
         entry = dataManager.save(entry);
+        if (entry.getStatus() == com.digitilius.editoriallab.entity.DictionaryEntryStatus.PENDING_REVIEW
+                && previousStatus != com.digitilius.editoriallab.entity.DictionaryEntryStatus.PENDING_REVIEW) {
+            glossaryTermApprovalCoordinator.afterEntrySaved(entry.getId());
+        }
         appendDictionaryChangedEvent(dictionary.getOffice(), dictionary.getId(), "updated", entry.getId());
         return toEntry(entry);
     }
@@ -216,6 +235,9 @@ public class DictionaryApiService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION, exception.getMessage());
             }
         }
+        if (body.getStatus() != null) {
+            entry.setStatus(com.digitilius.editoriallab.entity.DictionaryEntryStatus.fromId(body.getStatus().getValue()));
+        }
     }
 
     private Dictionary toDictionary(com.digitilius.editoriallab.entity.Dictionary dictionary) {
@@ -240,6 +262,8 @@ public class DictionaryApiService {
         if (severity != null) {
             model.setSeverity(FindingSeverity.fromValue(severity));
         }
+        model.setStatus(com.digitilius.editoriallab.api.generated.model.DictionaryEntryStatus.fromValue(
+                entry.getStatus().getId()));
         return model;
     }
 

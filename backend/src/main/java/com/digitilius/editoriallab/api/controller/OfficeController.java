@@ -14,7 +14,10 @@ import com.digitilius.editoriallab.api.generated.model.ModelConnectionPut;
 import com.digitilius.editoriallab.api.generated.model.OfficeSettings;
 import com.digitilius.editoriallab.api.generated.model.UsageSummary;
 import com.digitilius.editoriallab.api.service.DictionaryApiService;
+import com.digitilius.editoriallab.api.service.GlossaryDecisionsApiService;
 import com.digitilius.editoriallab.api.service.MemoryApiService;
+import com.digitilius.editoriallab.api.generated.model.GlossaryDecision;
+import com.digitilius.editoriallab.api.generated.model.GlossaryDecisionCreate;
 import com.digitilius.editoriallab.api.service.OfficeSettingsApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
@@ -31,17 +34,20 @@ public class OfficeController implements OfficeApi {
     private final DictionaryApiService dictionaryApiService;
     private final MemoryApiService memoryApiService;
     private final ModelConnectionApiService modelConnectionApiService;
+    private final GlossaryDecisionsApiService glossaryDecisionsApiService;
 
     public OfficeController(CurrentUserService currentUserService,
                             OfficeSettingsApiService officeSettingsApiService,
                             DictionaryApiService dictionaryApiService,
                             MemoryApiService memoryApiService,
-                            ModelConnectionApiService modelConnectionApiService) {
+                            ModelConnectionApiService modelConnectionApiService,
+                            GlossaryDecisionsApiService glossaryDecisionsApiService) {
         this.currentUserService = currentUserService;
         this.officeSettingsApiService = officeSettingsApiService;
         this.dictionaryApiService = dictionaryApiService;
         this.memoryApiService = memoryApiService;
         this.modelConnectionApiService = modelConnectionApiService;
+        this.glossaryDecisionsApiService = glossaryDecisionsApiService;
     }
 
     @Override
@@ -118,5 +124,15 @@ public class OfficeController implements OfficeApi {
     @Override
     public OfficeSettings putSettings(UUID id, OfficeSettings officeSettings) {
         return officeSettingsApiService.putSettings(currentUserService.requireUserId(), id, officeSettings);
+    }
+
+    @Override
+    public List<GlossaryDecision> listGlossaryDecisions(UUID id, @Nullable UUID entryId, @Nullable UUID articleId) {
+        return glossaryDecisionsApiService.list(currentUserService.requireUserId(), id, entryId, articleId);
+    }
+
+    @Override
+    public GlossaryDecision createGlossaryDecision(UUID id, GlossaryDecisionCreate glossaryDecisionCreate) {
+        return glossaryDecisionsApiService.create(currentUserService.requireUserId(), id, glossaryDecisionCreate);
     }
 }

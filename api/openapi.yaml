@@ -34,6 +34,8 @@ tags:
   description: лог и SSE
 - name: digests
   description: дайджест и отбор кандидатов
+- name: glossary
+  description: термины глоссария и журнал решений
 paths:
   /me:
     get:
@@ -1295,6 +1297,67 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
+  /offices/{id}/glossary-decisions:
+    get:
+      operationId: listGlossaryDecisions
+      tags:
+      - office
+      summary: Журнал решений по терминам
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: entryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: articleId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GlossaryDecision'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: createGlossaryDecision
+      tags:
+      - office
+      summary: Прямое решение по термину (без BPMN)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GlossaryDecisionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlossaryDecision'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /offices/{id}/memory:
     get:
       operationId: listMemory
@@ -1599,6 +1662,46 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /glossary-entries/{entryId}/actions/{action}:
+    post:
+      operationId: doGlossaryEntryAction
+      tags:
+      - glossary
+      - process
+      summary: Действие согласования термина
+      parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/GlossaryPanelAction'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlossaryActionPanel'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /events:
@@ -2975,6 +3078,12 @@ components:
           oneOf:
           - $ref: '#/components/schemas/MemberRef'
           - type: 'null'
+        glossaryEntryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Для находок спорного термина (запись глоссария в статусе PENDING_REVIEW, найденная в тексте); группа PENDING_REVIEW в UI.
       required:
       - id
       - type
@@ -3117,8 +3226,113 @@ components:
           type: string
         severity:
           $ref: '#/components/schemas/FindingSeverity'
+        status:
+          $ref: '#/components/schemas/DictionaryEntryStatus'
       required:
       - term
+    DictionaryEntryStatus:
+      type: string
+      enum:
+      - APPROVED
+      - PENDING_REVIEW
+      - ARCHIVED
+    GlossaryDecisionValue:
+      type: string
+      enum:
+      - approve
+      - reject
+    GlossaryDecision:
+      type: object
+      properties:
+        id: *id005
+        entryId:
+          type: string
+          format: uuid
+        articleId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decision:
+          $ref: '#/components/schemas/GlossaryDecisionValue'
+        rationale:
+          type: string
+        decidedBy:
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        decidedAt: *id006
+        sourceTaskId:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - entryId
+      - decision
+      - decidedAt
+    GlossaryDecisionCreate:
+      type: object
+      properties:
+        entryId:
+          type: string
+          format: uuid
+        articleId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        decision:
+          $ref: '#/components/schemas/GlossaryDecisionValue'
+        rationale:
+          type: string
+      required:
+      - entryId
+      - decision
+    GlossaryPanelAction:
+      type: string
+      enum:
+      - approve
+      - reject
+    GlossaryActionButton:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/GlossaryPanelAction'
+        label:
+          type: string
+        enabled:
+          type: boolean
+        requiresReason:
+          type: boolean
+        canOverride:
+          type: boolean
+      required:
+      - action
+      - label
+    GlossaryActionPanel:
+      type: object
+      properties:
+        entryId: *id005
+        status:
+          $ref: '#/components/schemas/DictionaryEntryStatus'
+        currentAction:
+          type:
+          - string
+          - 'null'
+        buttons:
+          type: array
+          items:
+            $ref: '#/components/schemas/GlossaryActionButton'
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Blocker'
+      required:
+      - entryId
+      - status
+      - buttons
+      - blockers
     EditorialMemory:
       type: object
       properties:

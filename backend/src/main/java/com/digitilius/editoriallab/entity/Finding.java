@@ -113,6 +113,10 @@ public class Finding extends BasicEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     private Membership createdByMembership;
 
+    @JoinColumn(name = "GLOSSARY_ENTRY_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private DictionaryEntry glossaryEntry;
+
     public Article getArticle() {
         return article;
     }
@@ -272,5 +276,13 @@ public class Finding extends BasicEntity {
 
     public void setCreatedByMembership(Membership createdByMembership) {
         this.createdByMembership = createdByMembership;
+    }
+
+    public DictionaryEntry getGlossaryEntry() {
+        return glossaryEntry;
+    }
+
+    public void setGlossaryEntry(DictionaryEntry glossaryEntry) {
+        this.glossaryEntry = glossaryEntry;
     }
 }

@@ -601,6 +601,24 @@ export interface paths {
         patch: operations["patchEntry"];
         trace?: never;
     };
+    "/offices/{id}/glossary-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Журнал решений по терминам */
+        get: operations["listGlossaryDecisions"];
+        put?: never;
+        /** Прямое решение по термину (без BPMN) */
+        post: operations["createGlossaryDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/offices/{id}/memory": {
         parameters: {
             query?: never;
@@ -767,6 +785,23 @@ export interface paths {
         put?: never;
         /** Действие панели дайджеста */
         post: operations["doDigestAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/glossary-entries/{entryId}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Действие согласования термина */
+        post: operations["doGlossaryEntryAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1322,6 +1357,11 @@ export interface components {
             decidedAt?: string | null;
             decisionComment?: string | null;
             createdBy?: components["schemas"]["MemberRef"] | null;
+            /**
+             * Format: uuid
+             * @description Для находок спорного термина (запись глоссария в статусе PENDING_REVIEW, найденная в тексте); группа PENDING_REVIEW в UI.
+             */
+            glossaryEntryId?: string | null;
         };
         FindingCreate: {
             /** @enum {string} */
@@ -1379,6 +1419,50 @@ export interface components {
             preferred?: string;
             rule?: string;
             severity?: components["schemas"]["FindingSeverity"];
+            status?: components["schemas"]["DictionaryEntryStatus"];
+        };
+        /** @enum {string} */
+        DictionaryEntryStatus: "APPROVED" | "PENDING_REVIEW" | "ARCHIVED";
+        /** @enum {string} */
+        GlossaryDecisionValue: "approve" | "reject";
+        GlossaryDecision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entryId: string;
+            /** Format: uuid */
+            articleId?: string | null;
+            decision: components["schemas"]["GlossaryDecisionValue"];
+            rationale?: string;
+            decidedBy?: components["schemas"]["MemberRef"] | null;
+            /** Format: date-time */
+            decidedAt: string;
+            sourceTaskId?: string | null;
+        };
+        GlossaryDecisionCreate: {
+            /** Format: uuid */
+            entryId: string;
+            /** Format: uuid */
+            articleId?: string | null;
+            decision: components["schemas"]["GlossaryDecisionValue"];
+            rationale?: string;
+        };
+        /** @enum {string} */
+        GlossaryPanelAction: "approve" | "reject";
+        GlossaryActionButton: {
+            action: components["schemas"]["GlossaryPanelAction"];
+            label: string;
+            enabled?: boolean;
+            requiresReason?: boolean;
+            canOverride?: boolean;
+        };
+        GlossaryActionPanel: {
+            /** Format: uuid */
+            entryId: string;
+            status: components["schemas"]["DictionaryEntryStatus"];
+            currentAction?: string | null;
+            buttons: components["schemas"]["GlossaryActionButton"][];
+            blockers: components["schemas"]["Blocker"][];
         };
         EditorialMemory: {
             /** Format: uuid */
@@ -3435,6 +3519,69 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listGlossaryDecisions: {
+        parameters: {
+            query?: {
+                entryId?: string;
+                articleId?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryDecision"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createGlossaryDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GlossaryDecisionCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryDecision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     listMemory: {
         parameters: {
             query?: never;
@@ -3798,6 +3945,39 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    doGlossaryEntryAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                action: components["schemas"]["GlossaryPanelAction"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryActionPanel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

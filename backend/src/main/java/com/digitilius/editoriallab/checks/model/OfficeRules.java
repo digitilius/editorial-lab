@@ -10,10 +10,16 @@ import java.util.Set;
 public record OfficeRules(
         String typographyRules,
         List<DictionarySnapshot> dictionaries,
-        Set<String> suppressedFingerprints) {
+        Set<String> suppressedFingerprints,
+        List<PendingGlossaryEntrySnapshot> pendingGlossaryEntries) {
+
+    public OfficeRules(String typographyRules, List<DictionarySnapshot> dictionaries, Set<String> suppressedFingerprints) {
+        this(typographyRules, dictionaries, suppressedFingerprints, List.of());
+    }
 
     public OfficeRules {
         dictionaries = dictionaries == null ? List.of() : List.copyOf(dictionaries);
         suppressedFingerprints = suppressedFingerprints == null ? Set.of() : Set.copyOf(suppressedFingerprints);
+        pendingGlossaryEntries = pendingGlossaryEntries == null ? List.of() : List.copyOf(pendingGlossaryEntries);
     }
 }

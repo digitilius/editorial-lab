@@ -110,6 +110,10 @@ public class FindingApiMapper {
             model.setCreatedBy(JsonNullable.of(articleApiMapper.toMemberRef(createdBy)));
         }
 
+        if (entity.getGlossaryEntry() != null) {
+            model.setGlossaryEntryId(JsonNullable.of(entity.getGlossaryEntry().getId()));
+        }
+
         return model;
     }
 

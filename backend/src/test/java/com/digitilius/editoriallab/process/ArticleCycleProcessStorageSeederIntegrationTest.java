@@ -44,6 +44,22 @@ class ArticleCycleProcessStorageSeederIntegrationTest {
     DataManager dataManager;
 
     @Test
+    void applicationStartupSeedsGlossaryTermApprovalDeployedV1() {
+        ProcessDefinition definition = dataManager.load(ProcessDefinition.class)
+                .query("select d from editlab_ProcessDefinition d where d.key = :key")
+                .parameter("key", GlossaryTermApprovalProcess.PROCESS_KEY)
+                .one();
+        List<ProcessVersion> versions = loadVersions(definition.getId());
+        assertThat(versions).hasSize(1);
+        ProcessVersion v1 = versions.getFirst();
+        assertThat(v1.getStatus()).isEqualTo(ProcessVersionStatus.DEPLOYED);
+        byte[] bytes = ArticleCycleProcessStorageSeeder.loadClasspathBpmnBytes(GlossaryTermApprovalProcess.RESOURCE);
+        assertThat(v1.getSha256()).isEqualTo(ArticleCycleProcessStorageSeeder.sha256Hex(bytes));
+        byte[] docs = ArticleCycleProcessStorageSeeder.loadClasspathBpmnBytes(GlossaryTermApprovalProcess.RESOURCE);
+        assertThat(v1.getSha256()).isEqualTo(ArticleCycleProcessStorageSeeder.sha256Hex(docs));
+    }
+
+    @Test
     void applicationStartupSeedsTranslationCycleDeployedV1() {
         ProcessDefinition definition = dataManager.load(ProcessDefinition.class)
                 .query("select d from editlab_ProcessDefinition d where d.key = :key")

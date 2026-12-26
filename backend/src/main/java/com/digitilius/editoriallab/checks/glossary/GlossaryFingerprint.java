@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.checks.glossary;
 
 import com.digitilius.editoriallab.entity.DictionaryKind;
+import java.util.UUID;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -13,9 +14,19 @@ import java.util.HexFormat;
 public final class GlossaryFingerprint {
 
     static final String DESCRIPTOR_PREFIX = "glossary.dictionary|";
+    static final String PENDING_PREFIX = "glossary.pending|";
     private static final int MAX_LENGTH = 255;
 
     private GlossaryFingerprint() {}
+
+    public static String buildPending(UUID entryId, String matchedSpan) {
+        String normalized = normalizeQuote(matchedSpan);
+        String body = PENDING_PREFIX + entryId + "|" + normalized;
+        if (body.length() <= MAX_LENGTH) {
+            return body;
+        }
+        return PENDING_PREFIX + entryId + "|sha256:" + sha256Hex(entryId + "|" + normalized);
+    }
 
     public static String build(DictionaryKind kind, String entryTerm, String matchedSpan) {
         String normalized = normalizeQuote(matchedSpan);

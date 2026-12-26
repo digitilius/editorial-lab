@@ -5,6 +5,8 @@ package com.digitilius.editoriallab.service;
 
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
+import com.digitilius.editoriallab.entity.DictionaryEntryStatus;
+import com.digitilius.editoriallab.process.GlossaryTermApprovalCoordinator;
 import com.digitilius.editoriallab.service.dictionary.DictionaryEntryOfficeSync;
 import com.digitilius.editoriallab.service.dictionary.DictionaryTermNormalization;
 import com.digitilius.editoriallab.view.dictionary.DictionarySpreadsheetIo;
@@ -24,9 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class DictionaryEntryImportService {
 
     private final DataManager dataManager;
+    private final GlossaryTermApprovalCoordinator glossaryTermApprovalCoordinator;
 
-    public DictionaryEntryImportService(DataManager dataManager) {
+    public DictionaryEntryImportService(DataManager dataManager,
+                                        GlossaryTermApprovalCoordinator glossaryTermApprovalCoordinator) {
         this.dataManager = dataManager;
+        this.glossaryTermApprovalCoordinator = glossaryTermApprovalCoordinator;
     }
 
     public record ImportResult(int inserted, int updated, int skipped) {}
@@ -51,6 +56,7 @@ public class DictionaryEntryImportService {
 
         Map<String, DictionaryEntry> existing = loadExistingByKey(dictionary);
         SaveContext saveContext = new SaveContext();
+        List<DictionaryEntry> savedEntries = new java.util.ArrayList<>();
         int inserted = 0;
         int updated = 0;
         for (Map.Entry<String, ParsedRow> entry : deduped.entrySet()) {
@@ -73,8 +79,13 @@ public class DictionaryEntryImportService {
             }
             applyRow(entity, row);
             saveContext.saving(entity);
+            savedEntries.add(entity);
         }
         dataManager.save(saveContext);
+        savedEntries.stream()
+                .filter(e -> e.getStatus() == DictionaryEntryStatus.PENDING_REVIEW)
+                .map(DictionaryEntry::getId)
+                .forEach(glossaryTermApprovalCoordinator::afterEntrySaved);
         return new ImportResult(inserted, updated, skipped);
     }
 
