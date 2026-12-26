@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.DigestCycleProcess;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,6 +28,7 @@ class ExternalWorkerContextSmokeTest {
         assertThat(runner).isNotNull();
         assertThat(registry).isNotNull();
         assertThat(registry.isEmpty()).isFalse();
-        assertThat(registry.topics()).contains(ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE);
+        assertThat(registry.topics())
+                .contains(ArticleCycleProcess.TOPIC_CHECKS_ENQUEUE, DigestCycleProcess.TOPIC_DIGEST_COLLECT);
     }
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN" "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+<rss version="2.0">
+  <channel>
+    <title>With DOCTYPE</title>
+    <item>
+      <title>Still parses</title>
+      <link>https://example.com/doctype-item</link>
+    </item>
+  </channel>
+</rss>

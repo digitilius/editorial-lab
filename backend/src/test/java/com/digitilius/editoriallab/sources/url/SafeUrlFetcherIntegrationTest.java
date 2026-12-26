@@ -59,6 +59,15 @@ class SafeUrlFetcherIntegrationTest {
         server.createContext("/huge", SafeUrlFetcherIntegrationTest::hugeBody);
         server.createContext("/chunked-huge", SafeUrlFetcherIntegrationTest::chunkedHuge);
         server.createContext("/gzip", SafeUrlFetcherIntegrationTest::gzipBody);
+        server.createContext("/rss", exchange -> {
+            String xml = """
+                    <?xml version="1.0"?><rss version="2.0"><channel><title>t</title></channel></rss>""";
+            byte[] bytes = xml.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/rss+xml; charset=utf-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
         server.createContext("/pdf", exchange -> {
             exchange.getResponseHeaders().add("Content-Type", "application/pdf");
             exchange.sendResponseHeaders(200, 4);
@@ -130,6 +139,13 @@ class SafeUrlFetcherIntegrationTest {
         assertThat(textExtractor.extract(testUrl("/missing")).failureReason()).isEqualTo(UrlFetchFailureReason.HTTP_ERROR);
         assertThat(safeUrlFetcher.fetch(testUrl("/loop"))).isInstanceOf(UrlFetchResult.Failure.class);
         assertThat(textExtractor.extract(testUrl("/slow")).failureReason()).isEqualTo(UrlFetchFailureReason.TIMEOUT);
+    }
+
+    @Test
+    void rssContentTypeAccepted() {
+        UrlFetchResult result = safeUrlFetcher.fetch(testUrl("/rss"));
+        assertThat(result).isInstanceOf(UrlFetchResult.Success.class);
+        assertThat(((UrlFetchResult.Success) result).contentType()).contains("application/rss+xml");
     }
 
     @Test

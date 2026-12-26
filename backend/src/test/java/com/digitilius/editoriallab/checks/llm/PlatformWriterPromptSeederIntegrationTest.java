@@ -209,8 +209,12 @@ class PlatformWriterPromptSeederIntegrationTest {
     }
 
     private List<Prompt> loadWriterChatPlatformPrompts() {
+        Set<String> writerChatCodes =
+                PlatformWriterPromptCatalog.ALL.stream()
+                        .map(PlatformWriterPromptDefinition::code)
+                        .collect(Collectors.toSet());
         return loadAllPlatformPrompts().stream()
-                .filter(p -> p.getPurpose() == PromptPurpose.WRITER || p.getPurpose() == PromptPurpose.CHAT)
+                .filter(p -> writerChatCodes.contains(p.getCode()))
                 .toList();
     }
 
