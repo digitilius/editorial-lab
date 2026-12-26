@@ -492,6 +492,7 @@ class ArticleActionRejectTest {
                         article.getId().toString(),
                         office.getId().toString(),
                         ArticleCycleProcess.PROCESS_KEY,
+                        null,
                         Instant.parse("2026-12-20T12:00:00Z"),
                         ArticleCycleProcess.END_REJECTED,
                         null)));

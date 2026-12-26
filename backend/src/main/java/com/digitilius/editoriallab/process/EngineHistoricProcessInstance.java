@@ -16,6 +16,7 @@ public record EngineHistoricProcessInstance(String id,
                                             @Nullable String businessKey,
                                             @Nullable String tenantId,
                                             @Nullable String processDefinitionKey,
+                                            @Nullable String processDefinitionId,
                                             @Nullable Instant endTime,
                                             @Nullable String endActivityId,
                                             @Nullable String deleteReason) {
