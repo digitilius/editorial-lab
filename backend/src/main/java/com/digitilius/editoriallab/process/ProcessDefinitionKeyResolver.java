@@ -59,7 +59,11 @@ public class ProcessDefinitionKeyResolver {
     }
 
     private static Optional<String> keyFromHistoric(EngineHistoricProcessInstance instance) {
-        return normalizeKey(instance.processDefinitionKey());
+        Optional<String> key = normalizeKey(instance.processDefinitionKey());
+        if (key.isPresent()) {
+            return key;
+        }
+        return keyFromDefinitionId(instance.processDefinitionId());
     }
 
     private static Optional<String> keyFromDefinitionId(@Nullable String processDefinitionId) {

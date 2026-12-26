@@ -27,15 +27,18 @@ public class ProcessInstanceSubjectResolver {
     private final DataManager dataManager;
     private final OfficeProcessService officeProcessService;
     private final SystemAuthenticator systemAuthenticator;
+    private final ProcessDefinitionKeyResolver processDefinitionKeyResolver;
 
     public ProcessInstanceSubjectResolver(EngineClient engineClient,
                                           DataManager dataManager,
                                           OfficeProcessService officeProcessService,
-                                          SystemAuthenticator systemAuthenticator) {
+                                          SystemAuthenticator systemAuthenticator,
+                                          ProcessDefinitionKeyResolver processDefinitionKeyResolver) {
         this.engineClient = engineClient;
         this.dataManager = dataManager;
         this.officeProcessService = officeProcessService;
         this.systemAuthenticator = systemAuthenticator;
+        this.processDefinitionKeyResolver = processDefinitionKeyResolver;
     }
 
     /**
@@ -131,7 +134,12 @@ public class ProcessInstanceSubjectResolver {
         });
     }
 
+    /**
+     * The Flowable REST API returns {@code processDefinitionId} ({@code key:version:id}) but no
+     * {@code processDefinitionKey}, so the key is derived through {@link ProcessDefinitionKeyResolver}.
+     */
     private EngineMetadata readEngineMetadata(String processInstanceId) {
+        String processDefinitionKey = processDefinitionKeyResolver.resolve(processInstanceId).orElse(null);
         Optional<EngineProcessInstance> runtime = engineClient.getProcessInstance(processInstanceId);
         if (runtime.isPresent()) {
             EngineProcessInstance instance = runtime.get();
@@ -139,12 +147,17 @@ public class ProcessInstanceSubjectResolver {
                     || instance.businessKey() != null
                     || instance.tenantId() != null) {
                 return new EngineMetadata(
-                        instance.processDefinitionKey(), instance.businessKey(), instance.tenantId());
+                        processDefinitionKey != null ? processDefinitionKey : instance.processDefinitionKey(),
+                        instance.businessKey(),
+                        instance.tenantId());
             }
         }
         return engineClient.getHistoricProcessInstance(processInstanceId)
-                .map(h -> new EngineMetadata(h.processDefinitionKey(), h.businessKey(), h.tenantId()))
-                .orElse(new EngineMetadata(null, null, null));
+                .map(h -> new EngineMetadata(
+                        processDefinitionKey != null ? processDefinitionKey : h.processDefinitionKey(),
+                        h.businessKey(),
+                        h.tenantId()))
+                .orElse(new EngineMetadata(processDefinitionKey, null, null));
     }
 
     @Nullable
