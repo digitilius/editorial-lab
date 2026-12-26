@@ -10,7 +10,8 @@ public enum PromptPurpose implements EnumClass<String> {
 
     CHECK("check"),
     WRITER("writer"),
-    CHAT("chat");
+    CHAT("chat"),
+    TRANSLATION("translation");
 
     private final String id;
 
