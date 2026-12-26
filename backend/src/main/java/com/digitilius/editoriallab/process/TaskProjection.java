@@ -5,6 +5,8 @@ package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleState;
+import com.digitilius.editoriallab.entity.Digest;
+import com.digitilius.editoriallab.entity.DigestStatus;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EventType;
 import com.digitilius.editoriallab.entity.Membership;
@@ -194,6 +196,20 @@ public class TaskProjection {
             }
         }
         closeFinishedActions(subject.subjectType(), subject.subjectId(), activeTaskIds, now);
+
+        if (DigestCycleProcess.PROCESS_KEY.equals(processKey)
+                && subject.subjectType() == WorkSubjectType.DIGEST
+                && finished) {
+            dataManager.load(Digest.class)
+                    .id(subject.subjectId())
+                    .optional()
+                    .ifPresent(digest -> {
+                        if (digest.getStatus() != DigestStatus.COMPLETED) {
+                            digest.setStatus(DigestStatus.COMPLETED);
+                            dataManager.save(digest);
+                        }
+                    });
+        }
 
         if (article == null || !ArticleCycleProcess.PROCESS_KEY.equals(processKey)) {
             return article == null ? null : article.getState();

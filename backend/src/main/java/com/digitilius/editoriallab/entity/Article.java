@@ -68,9 +68,18 @@ public class Article extends BasicEntity {
     @Column(name = "DEADLINE")
     private LocalDate deadline;
 
-    @NotNull
-    @Column(name = "SOURCE", nullable = false, length = 50)
+    @Column(name = "SOURCE", length = 50)
     private String source;
+
+    @JoinColumn(name = "DIGEST_ITEM_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private DigestItem digestItem;
+
+    @Column(name = "TRANSLATION_MODE", length = 50)
+    private String translationMode;
+
+    @Column(name = "SOURCE_LANGUAGE", length = 16)
+    private String sourceLanguage;
 
     @JoinColumn(name = "CURRENT_VERSION_ID")
     @ManyToOne(fetch = FetchType.LAZY)
@@ -266,5 +275,29 @@ public class Article extends BasicEntity {
 
     public void setRejectedBy(Membership rejectedBy) {
         this.rejectedBy = rejectedBy;
+    }
+
+    public DigestItem getDigestItem() {
+        return digestItem;
+    }
+
+    public void setDigestItem(DigestItem digestItem) {
+        this.digestItem = digestItem;
+    }
+
+    public TranslationMode getTranslationMode() {
+        return translationMode == null ? null : TranslationMode.fromId(translationMode);
+    }
+
+    public void setTranslationMode(TranslationMode translationMode) {
+        this.translationMode = translationMode == null ? null : translationMode.getId();
+    }
+
+    public String getSourceLanguage() {
+        return sourceLanguage;
+    }
+
+    public void setSourceLanguage(String sourceLanguage) {
+        this.sourceLanguage = sourceLanguage;
     }
 }

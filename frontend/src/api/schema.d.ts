@@ -704,6 +704,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/offices/{id}/digests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Список дайджестов */
+        get: operations["listDigests"];
+        put?: never;
+        /** Запустить дайджест вручную (редактор) */
+        post: operations["startDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offices/{id}/digests/{digestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Дайджест с пунктами */
+        get: operations["getDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offices/{id}/digests/{digestId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Отметить кандидатов, translationMode, assistantNote */
+        patch: operations["patchDigestItems"];
+        trace?: never;
+    };
+    "/digests/{digestId}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Действие панели дайджеста */
+        post: operations["doDigestAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -876,7 +945,8 @@ export interface components {
             office: components["schemas"]["OfficeRef"];
             title: string;
             state: components["schemas"]["ArticleState"];
-            source: components["schemas"]["ArticleSource"];
+            /** @description null для материала перевода, созданного из пункта дайджеста (9.6) */
+            source: components["schemas"]["ArticleSource"] | null;
             author: components["schemas"]["MemberRef"];
             currentAssignee?: components["schemas"]["MemberRef"];
             requirementsText?: string | null;
@@ -959,6 +1029,80 @@ export interface components {
              */
             override: boolean;
             comment?: string;
+        };
+        /** @enum {string} */
+        DigestStatus: "COLLECTING" | "SELECTION" | "COMPLETED";
+        /** @enum {string} */
+        TranslationMode: "full" | "summary";
+        /** @enum {string} */
+        DigestPanelAction: "complete-selection";
+        DigestSummary: {
+            /** Format: uuid */
+            id: string;
+            office?: components["schemas"]["OfficeRef"];
+            status?: components["schemas"]["DigestStatus"];
+            /** Format: date-time */
+            periodStart?: string;
+            /** Format: date-time */
+            periodEnd?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DigestItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            summary?: string;
+            /** Format: uri */
+            sourceUrl?: string;
+            recommendation?: string;
+            selected?: boolean;
+            translationMode?: components["schemas"]["TranslationMode"];
+            assistantNote?: string;
+            /**
+             * Format: uuid
+             * @description материал перевода, созданный при завершении отбора
+             */
+            createdArticleId?: string | null;
+        };
+        Digest: {
+            /** Format: uuid */
+            id: string;
+            office?: components["schemas"]["OfficeRef"];
+            status?: components["schemas"]["DigestStatus"];
+            items: components["schemas"]["DigestItem"][];
+            /** Format: date-time */
+            periodStart?: string;
+            /** Format: date-time */
+            periodEnd?: string;
+        };
+        DigestItemsPatch: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                selected?: boolean;
+                translationMode?: components["schemas"]["TranslationMode"];
+                assistantNote?: string | null;
+            }[];
+        };
+        DigestActionButton: {
+            action: components["schemas"]["DigestPanelAction"];
+            label: string;
+            enabled?: boolean;
+            requiresReason?: boolean;
+            canOverride?: boolean;
+        };
+        DigestActionPanel: {
+            /** Format: uuid */
+            digestId: string;
+            status: components["schemas"]["DigestStatus"];
+            currentAction?: string | null;
+            buttons: components["schemas"]["DigestActionButton"][];
+            blockers: components["schemas"]["Blocker"][];
+        };
+        StartDigestRequest: {
+            /** @description ключ OfficeProcess (DIGEST); по умолчанию — активный digestCycle офиса (предпочтительно isDefault) */
+            processKey?: string;
         };
         ProseMirrorDoc: components["schemas"]["document.schema"];
         Draft: {
@@ -1784,6 +1928,8 @@ export interface components {
         e: string;
         /** @description ID записи памяти */
         m: string;
+        /** @description ID дайджеста */
+        digestId: string;
         page: number;
         size: number;
     };
@@ -3490,6 +3636,165 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listDigests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestSummary"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartDigestRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+                /** @description ID дайджеста */
+                digestId: components["parameters"]["digestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Digest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchDigestItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+                /** @description ID дайджеста */
+                digestId: components["parameters"]["digestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DigestItemsPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Digest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    doDigestAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID дайджеста */
+                digestId: components["parameters"]["digestId"];
+                action: components["schemas"]["DigestPanelAction"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestActionPanel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     streamEvents: {

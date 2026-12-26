@@ -13,6 +13,10 @@ public final class TranslationCycleProcess {
     public static final String TASK_PROOFREAD = "tProofread";
     public static final String TASK_RELEASE = "tRelease";
 
+    public static final String VAR_ARTICLE_ID = "articleId";
+    public static final String VAR_OFFICE_ID = "officeId";
+    public static final String VAR_WAVE_TIMEOUT = "waveTimeout";
+
     private TranslationCycleProcess() {
     }
 
