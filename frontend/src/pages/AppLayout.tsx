@@ -36,8 +36,11 @@ export function AppLayout() {
   const connectionState = useLiveEvents();
   const { data: me } = useMe();
   const digestsOfficeId = firstActiveOfficeId(me);
+  const glossaryOfficeId = firstActiveOfficeId(me);
   const digestsActive =
     location.pathname.startsWith("/offices/") && location.pathname.includes("/digests");
+  const glossaryActive =
+    location.pathname.startsWith("/offices/") && location.pathname.includes("/glossary");
 
   return (
     <AppShell header={{ height: 56 }} navbar={{ width: 220, breakpoint: "sm" }} padding="md">
@@ -65,6 +68,14 @@ export function AppLayout() {
                 to={`/offices/${digestsOfficeId}/digests`}
                 label="Дайджесты"
                 active={digestsActive}
+              />
+            ) : null}
+            {glossaryOfficeId ? (
+              <NavLink
+                component={Link}
+                to={`/offices/${glossaryOfficeId}/glossary`}
+                label="Глоссарий"
+                active={glossaryActive}
               />
             ) : null}
           </Stack>

@@ -185,6 +185,28 @@ describe("MyActionsPage", () => {
     expect(screen.getByRole("table")).toHaveTextContent("Дайджест");
   });
 
+  it("links GLOSSARY_ENTRY actions to review page with badge", async () => {
+    getMock.mockResolvedValue(
+      ok([
+        {
+          id: "g-action",
+          subjectType: "GLOSSARY_ENTRY",
+          subjectId: "entry-1",
+          subjectTitle: "Термин API",
+          office: { id: "o1", name: "Main" },
+          actionType: "glossary_review",
+          createdAt: "2026-10-12T10:00:00Z",
+          deadline: null,
+        },
+      ]),
+    );
+
+    renderPage();
+    const link = await screen.findByRole("link", { name: /Термин API/ });
+    expect(link).toHaveAttribute("href", "/glossary-entries/entry-1/review");
+    expect(screen.getByRole("table")).toHaveTextContent("Термин");
+  });
+
   it("renders DIGEST without office as plain text", async () => {
     getMock.mockResolvedValue(
       ok([

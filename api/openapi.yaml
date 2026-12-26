@@ -1664,6 +1664,29 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /glossary-entries/{entryId}:
+    get:
+      operationId: getGlossaryEntry
+      tags:
+      - glossary
+      summary: Термин глоссария для карточки решения
+      parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlossaryEntryDetail'
+        '401': *id002
+        '403': *id003
+        '404': *id004
   /glossary-entries/{entryId}/actions/{action}:
     post:
       operationId: doGlossaryEntryAction
@@ -3310,6 +3333,26 @@ components:
       required:
       - action
       - label
+    GlossaryEntryDetail:
+      type: object
+      properties:
+        entry:
+          $ref: '#/components/schemas/DictionaryEntry'
+        officeId:
+          type: string
+          format: uuid
+        dictionaryId:
+          type: string
+          format: uuid
+        actionPanel:
+          $ref: '#/components/schemas/GlossaryActionPanel'
+        directDecisionAllowed:
+          type: boolean
+      required:
+      - entry
+      - officeId
+      - dictionaryId
+      - actionPanel
     GlossaryActionPanel:
       type: object
       properties:

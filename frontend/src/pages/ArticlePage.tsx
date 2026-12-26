@@ -54,6 +54,7 @@ import { activateFindingInEditor, isFindingNavigable } from "../findings/finding
 import { applyBatchAutoFixes, planBatchAutoFixes } from "../findings/autoFix";
 import { CreateFindingModal } from "../findings/CreateFindingModal";
 import { extractSelectionAnchor } from "../findings/selectionAnchor";
+import { GlossaryFindingFooter } from "../glossary/GlossaryFindingFooter";
 import { FindingAutoFixControl } from "../findings/FindingAutoFixControl";
 import { FindingDecisionControls } from "../findings/FindingDecisionControls";
 import { FindingDiscussionThread } from "../findings/FindingDiscussionThread";
@@ -380,6 +381,17 @@ function ArticleWorkspace({
     mode: layoutMode as "flow" | "aligned",
     renderCardFooter: (finding: Finding) => (
       <Stack gap="xs">
+        {finding.glossaryEntryId && isFindingOpenForDecision(finding) ? (
+          <GlossaryFindingFooter
+            articleId={articleId}
+            officeId={article.office.id}
+            finding={finding}
+            editor={editor}
+            tracked={tracked}
+            findings={allFindings}
+            canEdit={article.canEdit}
+          />
+        ) : null}
         {article.canEdit && editor != null ? (
           <FindingAutoFixControl
             articleId={articleId}
