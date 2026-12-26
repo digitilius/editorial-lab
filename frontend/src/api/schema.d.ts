@@ -654,6 +654,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/offices/{id}/publication-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Цели публикации */
+        get: operations["listPublicationTargets"];
+        put?: never;
+        /** Добавить цель публикации */
+        post: operations["createPublicationTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/offices/{id}/memory": {
         parameters: {
             query?: never;
@@ -1475,6 +1493,33 @@ export interface components {
         };
         /** @enum {string} */
         DictionaryEntryStatus: "APPROVED" | "PENDING_REVIEW" | "ARCHIVED";
+        /**
+         * @description Расширяется адаптерами; ядро не знает WordPress — только adapterType + SPI.
+         * @enum {string}
+         */
+        PublicationAdapterType: "wordpress";
+        /** @description Учётные данные не возвращаются в API. */
+        PublicationTarget: {
+            /** Format: uuid */
+            id: string;
+            office?: components["schemas"]["OfficeRef"];
+            adapterType: components["schemas"]["PublicationAdapterType"];
+            /** @description Логический ключ цели в офисе (для publish.article targetKey) */
+            targetKey: string;
+            /** Format: uri */
+            endpoint?: string;
+            active?: boolean;
+        };
+        PublicationTargetCreate: {
+            adapterType: components["schemas"]["PublicationAdapterType"];
+            targetKey: string;
+            /** Format: uri */
+            endpoint: string;
+            credentials?: {
+                [key: string]: string;
+            };
+            active?: boolean;
+        };
         /** @enum {string} */
         GlossaryDecisionValue: "approve" | "reject";
         ArticlePublication: {
@@ -3780,6 +3825,65 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listPublicationTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationTarget"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createPublicationTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationTargetCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationTarget"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listMemory: {

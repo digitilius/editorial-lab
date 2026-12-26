@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PublicationTargetDetailView.title"
+      focusComponent="officeField">
+    <data>
+        <instance id="publicationTargetDc"
+                  class="com.digitilius.editoriallab.entity.PublicationTarget">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="publicationTargetDl"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="publicationTargetForm" dataContainer="publicationTargetDc">
+            <entityPicker id="officeField" property="office">
+                <actions>
+                    <action id="lookupAction" type="entity_lookup"/>
+                    <action id="clearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <comboBox id="adapterTypeField" property="adapterType" required="true"/>
+            <textField id="targetKeyField" property="targetKey" required="true"/>
+            <textField id="endpointField" property="endpoint" required="true"/>
+            <textField id="credentialsUsernameField"
+                       label="msg://com.digitilius.editoriallab.entity/PublicationTarget.credentialsUsername"/>
+            <passwordField id="applicationPasswordField"
+                           label="msg://com.digitilius.editoriallab.entity/PublicationTarget.applicationPassword"/>
+            <span id="credentialsHint"
+                  text="msg://PublicationTargetDetailView.credentialsHint"
+                  visible="false"/>
+            <checkbox id="activeField" property="active"/>
+        </formLayout>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

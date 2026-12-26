@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PublicationTargetListView.title"
+      focusComponent="publicationTargetsDataGrid">
+    <data>
+        <collection id="publicationTargetsDc"
+                    class="com.digitilius.editoriallab.entity.PublicationTarget">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="publicationTargetsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select t from editlab_PublicationTarget t
+                        order by t.office.name, t.targetKey
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <genericFilter component="genericFilter"/>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <genericFilter id="genericFilter" opened="false"
+                       dataLoader="publicationTargetsDl">
+            <properties include="office,adapterType,targetKey,endpoint,active"/>
+        </genericFilter>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="publicationTargetsDataGrid.createAction"/>
+                <button id="editButton" action="publicationTargetsDataGrid.editAction"/>
+                <button id="removeButton" action="publicationTargetsDataGrid.removeAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="publicationTargetsDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="publicationTargetsDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="publicationTargetsDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="office"/>
+                <column property="adapterType"/>
+                <column property="targetKey"/>
+                <column property="endpoint"/>
+                <column property="active"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

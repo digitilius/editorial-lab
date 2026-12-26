@@ -16,6 +16,9 @@ import com.digitilius.editoriallab.api.generated.model.UsageSummary;
 import com.digitilius.editoriallab.api.service.DictionaryApiService;
 import com.digitilius.editoriallab.api.service.GlossaryDecisionsApiService;
 import com.digitilius.editoriallab.api.service.MemoryApiService;
+import com.digitilius.editoriallab.api.service.PublicationTargetsApiService;
+import com.digitilius.editoriallab.api.generated.model.PublicationTarget;
+import com.digitilius.editoriallab.api.generated.model.PublicationTargetCreate;
 import com.digitilius.editoriallab.api.generated.model.GlossaryDecision;
 import com.digitilius.editoriallab.api.generated.model.GlossaryDecisionCreate;
 import com.digitilius.editoriallab.api.service.OfficeSettingsApiService;
@@ -35,19 +38,22 @@ public class OfficeController implements OfficeApi {
     private final MemoryApiService memoryApiService;
     private final ModelConnectionApiService modelConnectionApiService;
     private final GlossaryDecisionsApiService glossaryDecisionsApiService;
+    private final PublicationTargetsApiService publicationTargetsApiService;
 
     public OfficeController(CurrentUserService currentUserService,
                             OfficeSettingsApiService officeSettingsApiService,
                             DictionaryApiService dictionaryApiService,
                             MemoryApiService memoryApiService,
                             ModelConnectionApiService modelConnectionApiService,
-                            GlossaryDecisionsApiService glossaryDecisionsApiService) {
+                            GlossaryDecisionsApiService glossaryDecisionsApiService,
+                            PublicationTargetsApiService publicationTargetsApiService) {
         this.currentUserService = currentUserService;
         this.officeSettingsApiService = officeSettingsApiService;
         this.dictionaryApiService = dictionaryApiService;
         this.memoryApiService = memoryApiService;
         this.modelConnectionApiService = modelConnectionApiService;
         this.glossaryDecisionsApiService = glossaryDecisionsApiService;
+        this.publicationTargetsApiService = publicationTargetsApiService;
     }
 
     @Override
@@ -134,5 +140,15 @@ public class OfficeController implements OfficeApi {
     @Override
     public GlossaryDecision createGlossaryDecision(UUID id, GlossaryDecisionCreate glossaryDecisionCreate) {
         return glossaryDecisionsApiService.create(currentUserService.requireUserId(), id, glossaryDecisionCreate);
+    }
+
+    @Override
+    public List<PublicationTarget> listPublicationTargets(UUID id) {
+        return publicationTargetsApiService.list(currentUserService.requireUserId(), id);
+    }
+
+    @Override
+    public PublicationTarget createPublicationTarget(UUID id, PublicationTargetCreate publicationTargetCreate) {
+        return publicationTargetsApiService.create(currentUserService.requireUserId(), id, publicationTargetCreate);
     }
 }

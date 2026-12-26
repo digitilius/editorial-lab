@@ -62,6 +62,9 @@ public class ArticlePublication extends BasicEntity {
     @Column(name = "EXTERNAL_URL", length = 2048)
     private String externalUrl;
 
+    @Column(name = "EXTERNAL_ID", length = 255)
+    private String externalId;
+
     public EditorialOffice getOffice() {
         return office;
     }
@@ -140,5 +143,13 @@ public class ArticlePublication extends BasicEntity {
 
     public void setExternalUrl(String externalUrl) {
         this.externalUrl = externalUrl;
+    }
+
+    public String getExternalId() {
+        return externalId;
+    }
+
+    public void setExternalId(String externalId) {
+        this.externalId = externalId;
     }
 }
