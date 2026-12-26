@@ -2190,7 +2190,6 @@ components:
       - office
       - title
       - state
-      - source
       - author
       - workingDraftDirty
       - canEdit

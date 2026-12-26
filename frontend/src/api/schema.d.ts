@@ -946,7 +946,7 @@ export interface components {
             title: string;
             state: components["schemas"]["ArticleState"];
             /** @description null для материала перевода, созданного из пункта дайджеста (9.6) */
-            source: components["schemas"]["ArticleSource"] | null;
+            source?: components["schemas"]["ArticleSource"] | null;
             author: components["schemas"]["MemberRef"];
             currentAssignee?: components["schemas"]["MemberRef"];
             requirementsText?: string | null;

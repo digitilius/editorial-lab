@@ -51,10 +51,11 @@ public class ArticleApiMapper {
                 toOfficeRef(office),
                 article.getTitle(),
                 toApiState(article.getState()),
-                toApiSource(article.getSource()),
                 toMemberRef(article.getAuthor()),
                 article.getWorkingDraftDirty(),
                 canEdit(article, currentUserId));
+        // Null for translation articles created from digest selection (9.6).
+        model.setSource(JsonNullable.of(toApiSource(article.getSource())));
         model.setNumber(article.getNumber());
         model.setCurrentAssignee(toMemberRef(article.getCurrentAssignee()));
         if (article.getRequirementsText() != null) {
