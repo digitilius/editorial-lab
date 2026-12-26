@@ -17,6 +17,12 @@ public final class TranslationCycleProcess {
     public static final String VAR_OFFICE_ID = "officeId";
     public static final String VAR_WAVE_TIMEOUT = "waveTimeout";
 
+    public static final String ELEMENT_ST_DRAFT = "stDraft";
+    public static final String ELEMENT_ST_REVISE = "stRevise";
+
+    public static final String TOPIC_TRANSLATION_DRAFT = "translation.draft";
+    public static final String TOPIC_TRANSLATION_REVISE = "translation.revise";
+
     private TranslationCycleProcess() {
     }
 

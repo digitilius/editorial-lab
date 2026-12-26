@@ -17,6 +17,7 @@ import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.UserKind;
 import com.digitilius.editoriallab.entity.VersionReason;
+import com.digitilius.editoriallab.translation.TranslationReviseJobIdempotency;
 import io.jmix.core.DataManager;
 import io.jmix.core.SaveContext;
 import io.jmix.core.Sort;
@@ -249,6 +250,243 @@ public class VersionService {
                 Map.of("fields", List.of("currentVersion")));
 
         return version;
+    }
+
+    /**
+     * Commits agent text version 1 for a translation article (digest or explicit translation mode).
+     * Idempotent when a version already exists.
+     */
+    @Transactional
+    public TextVersion commitAgentFirstTranslationVersion(
+            UUID articleId,
+            String normalizedDocumentJson,
+            @Nullable String model,
+            @Nullable UUID promptVersionId,
+            UUID agentMembershipId) {
+        Article article = dataManager.load(Article.class)
+                .id(articleId)
+                .lockMode(LockModeType.PESSIMISTIC_WRITE)
+                .optional()
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+
+        if (!isTranslationArticle(article)) {
+            throw new IllegalStateException("Article is not a translation: " + articleId);
+        }
+        TextVersion existing = article.getCurrentVersion();
+        if (existing != null) {
+            return existing;
+        }
+
+        return saveAgentTranslationVersion(
+                article,
+                normalizedDocumentJson,
+                model,
+                promptVersionId,
+                agentMembershipId,
+                1,
+                null);
+    }
+
+    /**
+     * Commits the next agent translation revision. Idempotent per external job id recorded on the version event.
+     */
+    @Transactional
+    public TextVersion commitAgentTranslationRevision(
+            UUID articleId,
+            String normalizedDocumentJson,
+            @Nullable String model,
+            @Nullable UUID promptVersionId,
+            UUID agentMembershipId,
+            String externalJobId) {
+        Article article = dataManager.load(Article.class)
+                .id(articleId)
+                .lockMode(LockModeType.PESSIMISTIC_WRITE)
+                .optional()
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+
+        if (!isTranslationArticle(article)) {
+            throw new IllegalStateException("Article is not a translation: " + articleId);
+        }
+        TextVersion current = article.getCurrentVersion();
+        if (current == null) {
+            throw new IllegalStateException("Article has no committed version: " + articleId);
+        }
+        if (revisionAlreadyCommittedForJob(articleId, externalJobId)) {
+            return current;
+        }
+
+        int nextNumber = nextVersionNumber(article);
+        return saveAgentTranslationVersion(
+                article,
+                normalizedDocumentJson,
+                model,
+                promptVersionId,
+                agentMembershipId,
+                nextNumber,
+                externalJobId);
+    }
+
+    private TextVersion saveAgentTranslationVersion(
+            Article article,
+            String normalizedDocumentJson,
+            @Nullable String model,
+            @Nullable UUID promptVersionId,
+            UUID agentMembershipId,
+            int versionNumber,
+            @Nullable String externalJobId) {
+        NormalizedDocument normalized = documentProcessor.normalize(normalizedDocumentJson);
+        String canonicalDocument = documentProcessor.canonicalJson().canonicalize(normalized.document());
+        String hash = documentProcessor.canonicalJson().sha256Hex(normalized.document());
+
+        Membership agentMembership = loadOfficeMembership(agentMembershipId, article);
+
+        TextVersion previousVersion = article.getCurrentVersion();
+
+        TextVersion version = dataManager.create(TextVersion.class);
+        version.setArticle(article);
+        version.setOffice(article.getOffice());
+        version.setNumber(versionNumber);
+        version.setDocument(canonicalDocument);
+        version.setPlainText(normalized.plainText());
+        version.setHash(hash);
+        version.setReason(VersionReason.MANUAL);
+        version.setCommittedBy(agentMembership);
+        version.setAuthorKind(AuthorKind.AGENT);
+        version.setModel(model);
+        if (promptVersionId != null) {
+            dataManager.load(PromptVersion.class).id(promptVersionId).optional().ifPresent(version::setPromptVersion);
+        }
+
+        article.setCurrentVersion(version);
+        article.setWorkingDraft(canonicalDocument);
+        article.setWorkingDraftDirty(false);
+
+        applyTitleFromDocument(article, normalized.document());
+
+        dataManager.save(new SaveContext().saving(version, article));
+
+        if (previousVersion != null) {
+            findingReanchorService.reanchorOnCommit(article, previousVersion, version);
+        }
+
+        Map<String, Object> versionPayload = new HashMap<>();
+        versionPayload.put("number", version.getNumber());
+        versionPayload.put("reason", VersionReason.MANUAL.getId());
+        if (externalJobId != null && !externalJobId.isBlank()) {
+            versionPayload.put(TranslationReviseJobIdempotency.PAYLOAD_EXTERNAL_JOB_ID, externalJobId);
+        }
+        eventLog.append(
+                EventType.VERSION_COMMITTED,
+                article.getOffice(),
+                article,
+                agentMembership,
+                "TextVersion",
+                version.getId(),
+                versionPayload);
+        eventLog.append(
+                EventType.ARTICLE_CHANGED,
+                article.getOffice(),
+                article,
+                agentMembership,
+                null,
+                null,
+                Map.of("fields", List.of("currentVersion")));
+
+        return version;
+    }
+
+    private boolean revisionAlreadyCommittedForJob(UUID articleId, String externalJobId) {
+        List<com.digitilius.editoriallab.entity.Event> events = dataManager.load(com.digitilius.editoriallab.entity.Event.class)
+                .query("select e from editlab_Event e where e.article.id = :articleId and e.type = :type "
+                        + "order by e.at desc")
+                .parameter("articleId", articleId)
+                .parameter("type", EventType.VERSION_COMMITTED.getId())
+                .list();
+        for (com.digitilius.editoriallab.entity.Event event : events) {
+            if (eventPayloadMatchesJob(event.getPayload(), externalJobId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean eventPayloadMatchesJob(@Nullable String payload, String externalJobId) {
+        if (payload == null || payload.isBlank()) {
+            return false;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(payload);
+            JsonNode job = node.get(TranslationReviseJobIdempotency.PAYLOAD_EXTERNAL_JOB_ID);
+            return job != null && job.isString() && externalJobId.equals(job.asString());
+        } catch (JacksonException e) {
+            return false;
+        }
+    }
+
+    private static boolean isTranslationArticle(Article article) {
+        return article.getTranslationMode() != null || article.getDigestItem() != null;
+    }
+
+    private void applyTitleFromDocument(Article article, JsonNode documentRoot) {
+        String title = firstLevelOneHeadingText(documentRoot);
+        if (title == null || title.isBlank()) {
+            return;
+        }
+        String trimmed = title.strip();
+        if (trimmed.length() > 255) {
+            trimmed = trimmed.substring(0, 255);
+        }
+        article.setTitle(trimmed);
+    }
+
+    @Nullable
+    private static String firstLevelOneHeadingText(JsonNode documentRoot) {
+        JsonNode content = documentRoot.get("content");
+        if (content == null || !content.isArray()) {
+            return null;
+        }
+        for (JsonNode block : content) {
+            if (block == null || !block.isObject()) {
+                continue;
+            }
+            if (!"heading".equals(block.path("type").asString(null))) {
+                continue;
+            }
+            JsonNode attrs = block.get("attrs");
+            int level = attrs != null && attrs.has("level") ? attrs.get("level").asInt(1) : 1;
+            if (level != 1) {
+                continue;
+            }
+            String text = inlineText(block);
+            if (text != null && !text.isBlank()) {
+                return text;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static String inlineText(JsonNode block) {
+        StringBuilder out = new StringBuilder();
+        appendInlineText(block.get("content"), out);
+        return out.isEmpty() ? null : out.toString();
+    }
+
+    private static void appendInlineText(@Nullable JsonNode nodes, StringBuilder out) {
+        if (nodes == null || !nodes.isArray()) {
+            return;
+        }
+        for (JsonNode node : nodes) {
+            if (node == null || !node.isObject()) {
+                continue;
+            }
+            String type = node.path("type").asString(null);
+            if ("text".equals(type)) {
+                out.append(node.path("text").asString(""));
+            } else {
+                appendInlineText(node.get("content"), out);
+            }
+        }
     }
 
     @Transactional(readOnly = true)
