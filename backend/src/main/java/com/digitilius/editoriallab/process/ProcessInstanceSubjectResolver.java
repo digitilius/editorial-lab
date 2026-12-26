@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.process;
 
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.Digest;
 import com.digitilius.editoriallab.entity.WorkSubjectType;
 import com.digitilius.editoriallab.service.OfficeProcessService;
 import io.jmix.core.DataManager;
@@ -67,6 +68,26 @@ public class ProcessInstanceSubjectResolver {
                         processDefinitionKey));
             }
 
+            Optional<Digest> digestByProcess = dataManager.load(Digest.class)
+                    .query("select d from editlab_Digest d where d.processInstanceId = :pid")
+                    .parameter("pid", processInstanceId)
+                    .fetchPlan(builder -> builder.addFetchPlan(FetchPlan.BASE).add("office", FetchPlan.BASE))
+                    .optional();
+            if (digestByProcess.isPresent()) {
+                Digest digest = digestByProcess.get();
+                UUID officeId = digest.getOffice().getId();
+                EngineMetadata metadata = readEngineMetadata(processInstanceId);
+                String processDefinitionKey = metadata.processDefinitionKey() != null
+                        ? metadata.processDefinitionKey()
+                        : digest.getProcessKey();
+                return Optional.of(new WorkSubjectRef(
+                        WorkSubjectType.DIGEST,
+                        digest.getId(),
+                        officeId,
+                        businessKey != null ? businessKey : digest.getId().toString(),
+                        processDefinitionKey));
+            }
+
             EngineMetadata metadata = readEngineMetadata(processInstanceId);
             String resolvedBusinessKey = firstNonBlank(businessKey, metadata.businessKey());
             String resolvedTenantId = firstNonBlank(tenantId, metadata.tenantId());
@@ -89,6 +110,14 @@ public class ProcessInstanceSubjectResolver {
             }
             if (subjectType == WorkSubjectType.ARTICLE) {
                 Optional<Article> byId = dataManager.load(Article.class)
+                        .id(subjectId)
+                        .fetchPlan(builder -> builder.add("office"))
+                        .optional();
+                if (byId.isEmpty() || !byId.get().getOffice().getId().equals(officeId)) {
+                    return Optional.empty();
+                }
+            } else if (subjectType == WorkSubjectType.DIGEST) {
+                Optional<Digest> byId = dataManager.load(Digest.class)
                         .id(subjectId)
                         .fetchPlan(builder -> builder.add("office"))
                         .optional();

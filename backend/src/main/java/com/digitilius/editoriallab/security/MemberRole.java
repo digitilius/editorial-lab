@@ -7,6 +7,8 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.entity.Event;
+import com.digitilius.editoriallab.entity.Digest;
+import com.digitilius.editoriallab.entity.DigestItem;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
@@ -25,6 +27,7 @@ import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.OfficeProcess;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.User;
 import io.jmix.security.model.EntityAttributePolicyAction;
@@ -86,6 +89,15 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = Export.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = Digest.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = Digest.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = DigestItem.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = DigestItem.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
+    @EntityPolicy(entityClass = OfficeProcess.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = OfficeProcess.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = WorkAction.class, actions = {EntityPolicyAction.READ})
     @EntityAttributePolicy(entityClass = WorkAction.class, attributes = "*",
             action = EntityAttributePolicyAction.VIEW)

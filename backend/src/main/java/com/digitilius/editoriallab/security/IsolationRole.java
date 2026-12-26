@@ -22,10 +22,13 @@ import com.digitilius.editoriallab.entity.WorkAction;
 import com.digitilius.editoriallab.entity.Import;
 import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.TextVersion;
+import com.digitilius.editoriallab.entity.Digest;
+import com.digitilius.editoriallab.entity.DigestItem;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.OfficeProcess;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.User;
 import io.jmix.security.model.RowLevelBiPredicate;
@@ -99,6 +102,21 @@ public interface IsolationRole {
             join = OFFICE_JOIN,
             where = ACTIVE_MEMBERSHIP_WHERE)
     void articleRead();
+
+    @JpqlRowLevelPolicy(entityClass = Digest.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void digestRead();
+
+    @JpqlRowLevelPolicy(entityClass = DigestItem.class,
+            where = "{E}.digest.office.id in (select iso_membership.office.id from editlab_Membership iso_membership "
+                    + "where iso_membership.user.id = :current_user_id and iso_membership.active = true)")
+    void digestItemRead();
+
+    @JpqlRowLevelPolicy(entityClass = OfficeProcess.class,
+            join = OFFICE_JOIN,
+            where = ACTIVE_MEMBERSHIP_WHERE)
+    void officeProcessRead();
 
     @JpqlRowLevelPolicy(entityClass = TextVersion.class,
             join = OFFICE_JOIN,
@@ -242,6 +260,20 @@ public interface IsolationRole {
     default RowLevelBiPredicate<Article, ApplicationContext> articleWrite() {
         return (article, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
                 .hasActiveMembership(article.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = Digest.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<Digest, ApplicationContext> digestWrite() {
+        return (digest, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(digest.getOffice());
+    }
+
+    @PredicateRowLevelPolicy(entityClass = DigestItem.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<DigestItem, ApplicationContext> digestItemWrite() {
+        return (item, applicationContext) -> applicationContext.getBean(OfficeMembershipGuard.class)
+                .hasActiveMembership(item.getDigest().getOffice());
     }
 
     @PredicateRowLevelPolicy(entityClass = TextVersion.class,

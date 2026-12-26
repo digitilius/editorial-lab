@@ -62,6 +62,10 @@ public class DigestItem extends BasicEntity {
     @Column(name = "ASSISTANT_NOTE")
     private String assistantNote;
 
+    @JoinColumn(name = "CREATED_ARTICLE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Article createdArticle;
+
     public Digest getDigest() {
         return digest;
     }
@@ -140,6 +144,14 @@ public class DigestItem extends BasicEntity {
 
     public void setAssistantNote(String assistantNote) {
         this.assistantNote = assistantNote;
+    }
+
+    public Article getCreatedArticle() {
+        return createdArticle;
+    }
+
+    public void setCreatedArticle(Article createdArticle) {
+        this.createdArticle = createdArticle;
     }
 
     @InstanceName

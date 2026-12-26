@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/380-article-translation-from-digest.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <dropNotNullConstraint tableName="EDITLAB_ARTICLE" columnName="SOURCE" columnDataType="varchar(50)"/>
+
+        <addColumn tableName="EDITLAB_ARTICLE">
+            <column name="DIGEST_ITEM_ID" type="${uuid.type}"/>
+            <column name="TRANSLATION_MODE" type="varchar(50)"/>
+            <column name="SOURCE_LANGUAGE" type="varchar(16)"/>
+        </addColumn>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE"
+                                 baseColumnNames="DIGEST_ITEM_ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_DIGEST_ITEM"
+                                 referencedTableName="EDITLAB_DIGEST_ITEM"
+                                 referencedColumnNames="ID"
+                                 onDelete="SET NULL"/>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_ARTICLE_DIGEST_ITEM"
+                     tableName="EDITLAB_ARTICLE"
+                     unique="true">
+            <column name="DIGEST_ITEM_ID"/>
+        </createIndex>
+
+        <addColumn tableName="EDITLAB_DIGEST_ITEM">
+            <column name="CREATED_ARTICLE_ID" type="${uuid.type}"/>
+        </addColumn>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_DIGEST_ITEM"
+                                 baseColumnNames="CREATED_ARTICLE_ID"
+                                 constraintName="FK_EDITLAB_DIGEST_ITEM_CREATED_ARTICLE"
+                                 referencedTableName="EDITLAB_ARTICLE"
+                                 referencedColumnNames="ID"
+                                 onDelete="SET NULL"/>
+    </changeSet>
+
+</databaseChangeLog>

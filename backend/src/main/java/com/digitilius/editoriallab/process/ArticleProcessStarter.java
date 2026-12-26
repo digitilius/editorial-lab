@@ -126,6 +126,12 @@ public class ArticleProcessStarter {
             if (article.getProcessInstanceId() != null) {
                 return article.getProcessInstanceId();
             }
+            if (article.getDigestItem() != null) {
+                if (article.getProcessInstanceId() != null) {
+                    return article.getProcessInstanceId();
+                }
+                throw new IllegalStateException("Translation articles must not start mvpArticleCycle");
+            }
             UUID officeId = article.getOffice().getId();
             String tenantId = officeId.toString();
             String businessKey = articleId.toString();

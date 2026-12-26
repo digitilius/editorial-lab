@@ -32,6 +32,8 @@ tags:
   description: настройки и справочники редакции
 - name: events
   description: лог и SSE
+- name: digests
+  description: дайджест и отбор кандидатов
 paths:
   /me:
     get:
@@ -1463,6 +1465,142 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
+  /offices/{id}/digests:
+    get:
+      operationId: listDigests
+      tags:
+      - digests
+      summary: Список дайджестов
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DigestSummary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    post:
+      operationId: startDigest
+      tags:
+      - digests
+      summary: Запустить дайджест вручную (редактор)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartDigestRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigestSummary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /offices/{id}/digests/{digestId}:
+    get:
+      operationId: getDigest
+      tags:
+      - digests
+      summary: Дайджест с пунктами
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/digestId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Digest'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /offices/{id}/digests/{digestId}/items:
+    patch:
+      operationId: patchDigestItems
+      tags:
+      - digests
+      summary: Отметить кандидатов, translationMode, assistantNote
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/digestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DigestItemsPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Digest'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /digests/{digestId}/actions/{action}:
+    post:
+      operationId: doDigestAction
+      tags:
+      - digests
+      - process
+      summary: Действие панели дайджеста
+      parameters:
+      - $ref: '#/components/parameters/digestId'
+      - name: action
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DigestPanelAction'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigestActionPanel'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /events:
     get:
       operationId: streamEvents
@@ -1526,6 +1664,12 @@ components:
       required: true
       schema: *id005
       description: ID записи памяти
+    digestId:
+      name: digestId
+      in: path
+      required: true
+      schema: *id005
+      description: ID дайджеста
     page:
       name: page
       in: query
@@ -2001,7 +2145,10 @@ components:
         state:
           $ref: '#/components/schemas/ArticleState'
         source:
-          $ref: '#/components/schemas/ArticleSource'
+          description: null для материала перевода, созданного из пункта дайджеста (9.6)
+          oneOf:
+          - $ref: '#/components/schemas/ArticleSource'
+          - type: 'null'
         author:
           $ref: '#/components/schemas/MemberRef'
         currentAssignee:
@@ -2184,6 +2331,156 @@ components:
           description: пройти при блокирующих находках (только editor), причина обязательна
         comment:
           type: string
+    DigestStatus:
+      type: string
+      enum:
+      - COLLECTING
+      - SELECTION
+      - COMPLETED
+    TranslationMode:
+      type: string
+      enum:
+      - full
+      - summary
+    DigestPanelAction:
+      type: string
+      enum:
+      - complete-selection
+    DigestSummary:
+      type: object
+      properties:
+        id: *id005
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        status:
+          $ref: '#/components/schemas/DigestStatus'
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - createdAt
+    DigestItem:
+      type: object
+      properties:
+        id: *id005
+        title:
+          type: string
+        summary:
+          type: string
+        sourceUrl:
+          type: string
+          format: uri
+        recommendation:
+          type: string
+        selected:
+          type: boolean
+        translationMode:
+          $ref: '#/components/schemas/TranslationMode'
+        assistantNote:
+          type: string
+        createdArticleId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: материал перевода, созданный при завершении отбора
+      required:
+      - id
+      - title
+    Digest:
+      type: object
+      properties:
+        id: *id005
+        office:
+          $ref: '#/components/schemas/OfficeRef'
+        status:
+          $ref: '#/components/schemas/DigestStatus'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigestItem'
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+      required:
+      - id
+      - items
+    DigestItemsPatch:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: *id005
+              selected:
+                type: boolean
+              translationMode:
+                $ref: '#/components/schemas/TranslationMode'
+              assistantNote:
+                type:
+                - string
+                - 'null'
+            required:
+            - id
+      required:
+      - items
+    DigestActionButton:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/DigestPanelAction'
+        label:
+          type: string
+        enabled:
+          type: boolean
+        requiresReason:
+          type: boolean
+        canOverride:
+          type: boolean
+      required:
+      - action
+      - label
+    DigestActionPanel:
+      type: object
+      properties:
+        digestId: *id005
+        status:
+          $ref: '#/components/schemas/DigestStatus'
+        currentAction:
+          type:
+          - string
+          - 'null'
+        buttons:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigestActionButton'
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Blocker'
+      required:
+      - digestId
+      - status
+      - buttons
+      - blockers
+    StartDigestRequest:
+      type: object
+      properties:
+        processKey:
+          type: string
+          description: ключ OfficeProcess (DIGEST); по умолчанию — активный digestCycle офиса (предпочтительно isDefault)
     ProseMirrorDoc:
       $ref: document.schema.json
     Draft:

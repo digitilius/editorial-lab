@@ -15,6 +15,7 @@ public final class DigestCycleProcess {
     public static final String VAR_DIGEST_ID = "digestId";
     public static final String VAR_OFFICE_ID = "officeId";
     public static final String VAR_AGENT_ID = "agentId";
+    public static final String VAR_HAS_CANDIDATES = "hasCandidates";
 
     public static final String ELEMENT_ST_COLLECT = "stCollect";
 

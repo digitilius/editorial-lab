@@ -80,6 +80,14 @@
 | GET/PUT | `/offices/{id}/model-connection` | BYOK; ключ только на запись |
 | GET | `/offices/{id}/usage` | расход токенов за месяц по целям; квота — `null` (деньги позже) |
 
+## Дайджест (трек 9.6)
+
+- `GET /offices/{id}/digests` — список дайджестов редакции (`DigestSummary`, поле `status`).
+- `POST /offices/{id}/digests` — ручной запуск дайджеста (редактор); тело `{ "processKey"?: string }`.
+- `GET /offices/{id}/digests/{digestId}` — дайджест с пунктами (`Digest`, `DigestItem.createdArticleId`).
+- `PATCH /offices/{id}/digests/{digestId}/items` — отметки кандидатов (`selected`, `translationMode`, `assistantNote`), только при `status=SELECTION`.
+- `POST /digests/{digestId}/actions/complete-selection` — завершение отбора, ответ `DigestActionPanel`.
+
 ## Лог событий
 | Метод | Путь | Что |
 |---|---|---|

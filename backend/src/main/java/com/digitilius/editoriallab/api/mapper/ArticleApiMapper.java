@@ -234,7 +234,7 @@ public class ArticleApiMapper {
         return AuthorKind.fromValue(authorKind.getId());
     }
 
-    private OfficeRef toOfficeRef(@Nullable EditorialOffice office) {
+    public OfficeRef toOfficeRef(@Nullable EditorialOffice office) {
         if (office == null) {
             return null;
         }
