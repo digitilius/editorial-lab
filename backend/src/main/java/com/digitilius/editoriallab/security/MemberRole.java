@@ -21,6 +21,7 @@ import com.digitilius.editoriallab.entity.SourceDocument;
 import com.digitilius.editoriallab.entity.ChatMessage;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.Source;
+import com.digitilius.editoriallab.entity.ArticlePublication;
 import com.digitilius.editoriallab.entity.GlossaryDecision;
 import com.digitilius.editoriallab.entity.ReleaseDecision;
 import com.digitilius.editoriallab.entity.WorkAction;
@@ -108,6 +109,9 @@ public interface MemberRole {
             action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = ReleaseDecision.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
+    @EntityPolicy(entityClass = ArticlePublication.class, actions = {EntityPolicyAction.READ})
+    @EntityAttributePolicy(entityClass = ArticlePublication.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     @EntityPolicy(entityClass = GlossaryDecision.class, actions = {
             EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     @EntityAttributePolicy(entityClass = GlossaryDecision.class, attributes = "*",

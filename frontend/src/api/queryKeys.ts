@@ -27,6 +27,9 @@ export const queryKeys = {
   articlesAll: ["articles"] as const,
   articles: (filters: ArticlesFilters) => ["articles", filters] as const,
   article: (id: string) => ["article", id] as const,
+  articlePanel: (id: string) => ["article", id, "panel"] as const,
+  articlePublication: (id: string) => ["article", id, "publication"] as const,
+  releaseGate: (id: string) => ["article", id, "release-gate"] as const,
   findingsPrefix: ["findings"] as const,
   findingsAll: (articleId: string) => ["findings", articleId] as const,
   findings: (articleId: string, filters: FindingsFilters = {}) =>

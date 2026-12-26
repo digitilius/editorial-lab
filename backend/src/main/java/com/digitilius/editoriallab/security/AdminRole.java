@@ -23,6 +23,7 @@ import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
+import com.digitilius.editoriallab.entity.ArticlePublication;
 import com.digitilius.editoriallab.entity.Digest;
 import com.digitilius.editoriallab.entity.DigestItem;
 import com.digitilius.editoriallab.entity.OfficeFeedSource;
@@ -53,6 +54,7 @@ public interface AdminRole {
     @EntityPolicy(entityClass = Membership.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = OfficeProcess.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = OfficeFeedSource.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = ArticlePublication.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Digest.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = DigestItem.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = OfficeSettings.class, actions = {EntityPolicyAction.ALL})
@@ -80,6 +82,8 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = OfficeProcess.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = OfficeFeedSource.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = ArticlePublication.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Digest.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)

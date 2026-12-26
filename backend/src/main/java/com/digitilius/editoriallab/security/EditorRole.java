@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.security;
 
+import com.digitilius.editoriallab.entity.ArticlePublication;
 import com.digitilius.editoriallab.entity.Digest;
 import com.digitilius.editoriallab.entity.DigestItem;
 import com.digitilius.editoriallab.entity.Dictionary;
@@ -30,6 +31,10 @@ public interface EditorRole extends MemberRole {
 
     String CODE = "editor";
 
+    @EntityPolicy(entityClass = ArticlePublication.class, actions = {
+            EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE})
+    @EntityAttributePolicy(entityClass = ArticlePublication.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = Digest.class, actions = {EntityPolicyAction.UPDATE})
     @EntityAttributePolicy(entityClass = Digest.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)

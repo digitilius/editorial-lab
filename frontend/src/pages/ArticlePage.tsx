@@ -34,6 +34,7 @@ import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
+import { ReleaseGateLink } from "../articles/ReleaseGateLink";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
 import { isTranslationArticle } from "../articles/isTranslationArticle";
 import { TranslationOriginalColumn } from "../articles/TranslationOriginalColumn";
@@ -496,10 +497,13 @@ function ArticleWorkspace({
     );
 
   const translationActionPanel = translationArticle ? (
-      <ActionPanelHeader
-        articleId={articleId}
-        flush={article.canEdit ? autosave.flush : undefined}
-      />
+      <Stack gap={4} align="flex-end">
+        <ReleaseGateLink articleId={articleId} />
+        <ActionPanelHeader
+          articleId={articleId}
+          flush={article.canEdit ? autosave.flush : undefined}
+        />
+      </Stack>
     ) : null;
 
   const originalColumnShowButton =

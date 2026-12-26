@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/400-create-article-publication.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_ARTICLE_PUBLICATION">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ARTICLE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TARGET_ID" type="${uuid.type}"/>
+            <column name="CATEGORIES_JSON" type="clob"/>
+            <column name="TAGS_JSON" type="clob"/>
+            <column name="ATTRIBUTION" type="clob"/>
+            <column name="ORIGINAL_PUBLISHED_AT" type="timestamp with time zone"/>
+            <column name="EDITOR_NOTE" type="clob"/>
+            <column name="AI_DISCLOSURE" type="boolean"/>
+            <column name="EXTERNAL_URL" type="varchar(2048)"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE_PUBLICATION" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_ARTICLE_PUBLICATION_OFFICE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_ARTICLE_PUBLICATION" baseColumnNames="ARTICLE_ID"
+                                 referencedTableName="EDITLAB_ARTICLE" referencedColumnNames="ID"
+                                 onDelete="CASCADE"
+                                 constraintName="FK_EDITLAB_ARTICLE_PUBLICATION_ARTICLE"/>
+
+        <createIndex indexName="IDX_EDITLAB_ARTICLE_PUBLICATION_OFFICE" tableName="EDITLAB_ARTICLE_PUBLICATION">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <addUniqueConstraint tableName="EDITLAB_ARTICLE_PUBLICATION"
+                             columnNames="ARTICLE_ID"
+                             constraintName="IDX_EDITLAB_ARTICLE_PUBLICATION_ARTICLE_UNQ"/>
+    </changeSet>
+</databaseChangeLog>

@@ -126,6 +126,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/articles/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Метаданные публикации */
+        get: operations["getArticlePublication"];
+        /** Сохранить метаданные публикации */
+        put: operations["putArticlePublication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/articles/{id}/release-gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Шлюз выпуска — чек-лист стандартов и предпросмотр */
+        get: operations["getReleaseGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/articles/{id}/actions/{action}": {
         parameters: {
             query?: never;
@@ -1442,6 +1477,60 @@ export interface components {
         DictionaryEntryStatus: "APPROVED" | "PENDING_REVIEW" | "ARCHIVED";
         /** @enum {string} */
         GlossaryDecisionValue: "approve" | "reject";
+        ArticlePublication: {
+            /** Format: uuid */
+            articleId: string;
+            /** Format: uuid */
+            targetId?: string | null;
+            categories?: string[];
+            tags?: string[];
+            attribution?: string;
+            /** Format: date-time */
+            originalPublishedAt?: string | null;
+            editorNote?: string;
+            aiDisclosure?: boolean;
+            /** Format: uri */
+            externalUrl?: string | null;
+        };
+        /** @enum {string} */
+        ReleaseGateChecklistItemId: "attribution" | "originalDate" | "editorNote" | "aiDisclosure" | "categories" | "tags" | "mandatoryFindings";
+        /** @enum {string} */
+        ReleaseGateChecklistItemStatus: "passed" | "blocking";
+        ReleaseGateChecklistItem: {
+            id: components["schemas"]["ReleaseGateChecklistItemId"];
+            title: string;
+            status: components["schemas"]["ReleaseGateChecklistItemStatus"];
+            summary: string;
+            detail?: string | null;
+        };
+        ReleaseGateChecklist: {
+            passedCount: number;
+            blockingCount: number;
+            items: components["schemas"]["ReleaseGateChecklistItem"][];
+        };
+        ReleaseGatePreview: {
+            title: string;
+            byline: string;
+            editorNote?: string | null;
+            body?: components["schemas"]["document.schema"] | null;
+            aiDisclosureText?: string | null;
+            tags: string[];
+            originalLabel?: string | null;
+            translationMode?: components["schemas"]["TranslationMode"] | null;
+        };
+        ReleaseGate: {
+            /** Format: uuid */
+            articleId: string;
+            title: string;
+            textVersionNumber: number;
+            /** Format: date-time */
+            proofreadCompletedAt?: string | null;
+            proofreadEditor?: components["schemas"]["MemberRef"] | null;
+            publication: components["schemas"]["ArticlePublication"];
+            checklist: components["schemas"]["ReleaseGateChecklist"];
+            preview: components["schemas"]["ReleaseGatePreview"];
+            mandatoryOpenFindingsCount: number;
+        };
         GlossaryDecision: {
             /** Format: uuid */
             id: string;
@@ -2331,6 +2420,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionPanel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getArticlePublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticlePublication"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putArticlePublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticlePublication"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticlePublication"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReleaseGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseGate"];
                 };
             };
             400: components["responses"]["BadRequest"];
