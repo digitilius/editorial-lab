@@ -295,6 +295,68 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
+  /articles/{id}/publication:
+    get:
+      operationId: getArticlePublication
+      tags:
+      - articles
+      summary: Метаданные публикации
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticlePublication'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+    put:
+      operationId: putArticlePublication
+      tags:
+      - articles
+      summary: Сохранить метаданные публикации
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticlePublication'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticlePublication'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+  /articles/{id}/release-gate:
+    get:
+      operationId: getReleaseGate
+      tags:
+      - articles
+      summary: Шлюз выпуска — чек-лист стандартов и предпросмотр
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseGate'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
   /articles/{id}/actions/{action}:
     post:
       operationId: doAction
@@ -3264,6 +3326,163 @@ components:
       enum:
       - approve
       - reject
+    ArticlePublication:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        targetId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        categories:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        attribution:
+          type: string
+        originalPublishedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        editorNote:
+          type: string
+        aiDisclosure:
+          type: boolean
+        externalUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+      required:
+      - articleId
+    ReleaseGateChecklistItemId:
+      type: string
+      enum:
+      - attribution
+      - originalDate
+      - editorNote
+      - aiDisclosure
+      - categories
+      - tags
+      - mandatoryFindings
+    ReleaseGateChecklistItemStatus:
+      type: string
+      enum:
+      - passed
+      - blocking
+    ReleaseGateChecklistItem:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/ReleaseGateChecklistItemId'
+        title:
+          type: string
+        status:
+          $ref: '#/components/schemas/ReleaseGateChecklistItemStatus'
+        summary:
+          type: string
+        detail:
+          type:
+          - string
+          - 'null'
+      required:
+      - id
+      - title
+      - status
+      - summary
+    ReleaseGateChecklist:
+      type: object
+      properties:
+        passedCount:
+          type: integer
+        blockingCount:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReleaseGateChecklistItem'
+      required:
+      - passedCount
+      - blockingCount
+      - items
+    ReleaseGatePreview:
+      type: object
+      properties:
+        title:
+          type: string
+        byline:
+          type: string
+        editorNote:
+          type:
+          - string
+          - 'null'
+        body:
+          oneOf:
+          - $ref: '#/components/schemas/ProseMirrorDoc'
+          - type: 'null'
+        aiDisclosureText:
+          type:
+          - string
+          - 'null'
+        tags:
+          type: array
+          items:
+            type: string
+        originalLabel:
+          type:
+          - string
+          - 'null'
+        translationMode:
+          oneOf:
+          - $ref: '#/components/schemas/TranslationMode'
+          - type: 'null'
+      required:
+      - title
+      - byline
+      - tags
+    ReleaseGate:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        textVersionNumber:
+          type: integer
+        proofreadCompletedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        proofreadEditor:
+          oneOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        publication:
+          $ref: '#/components/schemas/ArticlePublication'
+        checklist:
+          $ref: '#/components/schemas/ReleaseGateChecklist'
+        preview:
+          $ref: '#/components/schemas/ReleaseGatePreview'
+        mandatoryOpenFindingsCount:
+          type: integer
+      required:
+      - articleId
+      - title
+      - textVersionNumber
+      - publication
+      - checklist
+      - preview
+      - mandatoryOpenFindingsCount
     GlossaryDecision:
       type: object
       properties:

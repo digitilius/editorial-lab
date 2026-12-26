@@ -23,6 +23,7 @@ import { GlossaryEntryReviewPage } from "./pages/GlossaryEntryReviewPage";
 import { GlossaryJournalPage } from "./pages/GlossaryJournalPage";
 import { GlossaryWorkspacePage } from "./pages/GlossaryWorkspacePage";
 import { MyActionsPage } from "./pages/MyActionsPage";
+import { ReleaseGatePage } from "./pages/ReleaseGatePage";
 import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
 
@@ -68,6 +69,7 @@ export function App() {
             <Route path="/articles" element={<ArticlesPage />} />
             <Route path="/articles/new" element={<NewArticlePage />} />
             <Route path="/articles/:id" element={<ArticlePage />} />
+            <Route path="/articles/:id/release-gate" element={<ReleaseGatePage />} />
             <Route path="/offices/:officeId/digests" element={<DigestsListPage />} />
             <Route
               path="/offices/:officeId/digests/:digestId"

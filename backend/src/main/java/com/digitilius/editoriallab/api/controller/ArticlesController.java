@@ -13,6 +13,9 @@ import com.digitilius.editoriallab.api.generated.model.ModelImport;
 import com.digitilius.editoriallab.api.generated.model.WorkAction;
 import com.digitilius.editoriallab.api.generated.model.WorkSubjectType;
 import com.digitilius.editoriallab.api.service.ActionsApiService;
+import com.digitilius.editoriallab.api.generated.model.ArticlePublication;
+import com.digitilius.editoriallab.api.generated.model.ReleaseGate;
+import com.digitilius.editoriallab.api.service.ArticlePublicationApiService;
 import com.digitilius.editoriallab.api.service.ArticlesApiService;
 import com.digitilius.editoriallab.api.service.ImportApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
@@ -31,15 +34,18 @@ public class ArticlesController implements ArticlesApi {
     private final ArticlesApiService articlesApiService;
     private final ImportApiService importApiService;
     private final ActionsApiService actionsApiService;
+    private final ArticlePublicationApiService articlePublicationApiService;
 
     public ArticlesController(CurrentUserService currentUserService,
                               ArticlesApiService articlesApiService,
                               ImportApiService importApiService,
-                              ActionsApiService actionsApiService) {
+                              ActionsApiService actionsApiService,
+                              ArticlePublicationApiService articlePublicationApiService) {
         this.importApiService = importApiService;
         this.actionsApiService = actionsApiService;
         this.currentUserService = currentUserService;
         this.articlesApiService = articlesApiService;
+        this.articlePublicationApiService = articlePublicationApiService;
     }
 
     @Override
@@ -68,6 +74,24 @@ public class ArticlesController implements ArticlesApi {
     public Article patchArticle(UUID id, ArticlePatch articlePatch) {
         UUID userId = currentUserService.requireUserId();
         return articlesApiService.patchArticle(userId, id, articlePatch);
+    }
+
+    @Override
+    public ArticlePublication getArticlePublication(UUID id) {
+        UUID userId = currentUserService.requireUserId();
+        return articlePublicationApiService.getPublication(userId, id);
+    }
+
+    @Override
+    public ArticlePublication putArticlePublication(UUID id, ArticlePublication articlePublication) {
+        UUID userId = currentUserService.requireUserId();
+        return articlePublicationApiService.putPublication(userId, id, articlePublication);
+    }
+
+    @Override
+    public ReleaseGate getReleaseGate(UUID id) {
+        UUID userId = currentUserService.requireUserId();
+        return articlePublicationApiService.getReleaseGate(userId, id);
     }
 
     @Override

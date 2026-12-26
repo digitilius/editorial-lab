@@ -385,7 +385,8 @@ CheckType и FindingType раздельно: в находках есть gap и
 - **GlossaryDecision** (`editlab_GlossaryDecision`, `EDITLAB_GLOSSARY_DECISION`) — журнал решений редактора по термину: `office`, `entry` (FK, CASCADE), опциональный `article`, `decision` (`approve` \| `reject`), `rationale`, `decidedBy` (FK Membership, nullable), `decidedAt`, опциональный `sourceTaskId` (BPMN task id). REST: `GET|POST /offices/{id}/glossary-decisions`; поля API `decidedAt`, `decidedBy`, `sourceTaskId`.
 - **DictionaryEntry.status** — в REST (`APPROVED` \| `PENDING_REVIEW` \| `ARCHIVED`); create/patch; при активном `glossaryTermApproval` прямое изменение терминального статуса из `PENDING_REVIEW` блокируется (409).
 - **Finding.glossaryEntryId** — опционально для находок спорного термина (`PENDING_REVIEW` в тексте); тип находки `glossary`, severity `advisory`.
-- **PublicationTarget** (adapterType, targetKey, endpoint, credentials), **ArticlePublication** — метаданные публикации.
+- **ArticlePublication** (`editlab_ArticlePublication`, `EDITLAB_ARTICLE_PUBLICATION`) — метаданные публикации материала: `office`, уникальный `article` (FK CASCADE), опциональный `targetId` (UUID без FK до 9.14), `categoriesJson` / `tagsJson` (массивы строк в CLOB), `attribution`, `originalPublishedAt`, `editorNote`, `aiDisclosure` (nullable boolean, дефолт false), `externalUrl`. REST: `GET|PUT /articles/{id}/publication` (GET без lazy-create — дефолт из дайджеста только в ответе); `GET /articles/{id}/release-gate` — чек-лист стандартов (7 строк, порог устаревания оригинала 36 мес. только в summary) и предпросмотр committed version. Пометка свежести не хранится в БД.
+- **PublicationTarget** (adapterType, targetKey, endpoint, credentials) — цели публикации (9.14).
 - **PromptPurpose** — значение `translation`.
 
 Норматив: [`architecture/track-9-contracts.md`](../architecture/track-9-contracts.md).

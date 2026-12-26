@@ -69,10 +69,20 @@ function sortActions(actions: WorkAction[], today: Date): WorkAction[] {
   });
 }
 
+function articleActionHref(action: WorkAction): string {
+  if (action.subjectType === "ARTICLE" && action.actionType === "release") {
+    return `/articles/${action.subjectId}/release-gate`;
+  }
+  if (action.subjectType === "ARTICLE") {
+    return `/articles/${action.subjectId}`;
+  }
+  return "#";
+}
+
 function SubjectCell({ action }: { action: WorkAction }) {
   if (action.subjectType === "ARTICLE") {
     return (
-      <Anchor component={Link} to={`/articles/${action.subjectId}`} fw={500}>
+      <Anchor component={Link} to={articleActionHref(action)} fw={500}>
         {action.subjectTitle}
       </Anchor>
     );
