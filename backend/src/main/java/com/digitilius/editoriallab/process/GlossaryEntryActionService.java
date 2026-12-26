@@ -61,7 +61,11 @@ public class GlossaryEntryActionService {
         this.systemAuthenticator = systemAuthenticator;
     }
 
-    @Transactional
+    /**
+     * Not transactional on purpose: engine calls (complete) make the engine deliver webhooks back into
+     * this application, and webhook reconciliation must not wait on rows locked by this request.
+     * Database writes happen in {@link GlossaryDecisionService#applyDecision} in its own transaction.
+     */
     public GlossaryActionPanel perform(UUID entryId, GlossaryPanelAction action, ActionRequest body, UUID userId) {
         if (!engineProperties.isEnabled()) {
             throw engineUnavailable();
@@ -107,7 +111,10 @@ public class GlossaryEntryActionService {
         }
 
         if (GlossaryDecisionService.DECISION_REJECT.equals(termDecision)) {
-            DictionaryEntry fresh = dataManager.load(DictionaryEntry.class).id(entryId).one();
+            DictionaryEntry fresh = dataManager.load(DictionaryEntry.class)
+                    .id(entryId)
+                    .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("office"))
+                    .one();
             glossaryDecisionService.applyDecision(
                     fresh,
                     null,
@@ -126,7 +133,10 @@ public class GlossaryEntryActionService {
             throw engineUnavailable();
         }
 
-        DictionaryEntry updated = dataManager.load(DictionaryEntry.class).id(entryId).one();
+        DictionaryEntry updated = dataManager.load(DictionaryEntry.class)
+                .id(entryId)
+                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("office"))
+                .one();
         return buildPanel(updated);
     }
 
