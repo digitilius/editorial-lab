@@ -85,6 +85,22 @@ public final class TransitionRules {
                     false,
                     (f) -> false,
                     (r) -> false);
+            case PROOFREAD_APPROVE -> new TransitionSpec(
+                    true,
+                    false,
+                    true,
+                    1,
+                    true,
+                    TransitionRules::closeMeaningFindingBlocks,
+                    (run) -> false);
+            case RELEASE_APPROVE -> new TransitionSpec(
+                    true,
+                    true,
+                    true,
+                    1,
+                    true,
+                    TransitionRules::readyFindingBlocks,
+                    TransitionRules::readyRunBlocks);
         };
     }
 

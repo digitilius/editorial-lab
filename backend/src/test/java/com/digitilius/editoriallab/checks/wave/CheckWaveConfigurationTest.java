@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.checks.wave;
 
 import com.digitilius.editoriallab.entity.CheckType;
+import com.digitilius.editoriallab.process.TranslationCycleProcess;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import io.jmix.core.DataManager;
@@ -75,6 +76,26 @@ class CheckWaveConfigurationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("editorial.checks.waves.1")
                 .hasMessageContaining("not-a-check");
+    }
+
+    @Test
+    void translationWave1IncludesRequirementsAndRespectsOfficeSubset() {
+        assertThat(configuration.configuredTypesForWave(TranslationCycleProcess.PROCESS_KEY, 1))
+                .containsExactly(
+                        CheckType.TYPOGRAPHY,
+                        CheckType.GLOSSARY,
+                        CheckType.STYLE,
+                        CheckType.REQUIREMENTS);
+        OfficeSettings settings = settingsWithEnabledChecks("typography,style,glossary,requirements");
+        assertThat(configuration.effectiveTypesForWave(TranslationCycleProcess.PROCESS_KEY, 1, settings))
+                .containsExactly(
+                        CheckType.TYPOGRAPHY,
+                        CheckType.GLOSSARY,
+                        CheckType.STYLE,
+                        CheckType.REQUIREMENTS);
+        OfficeSettings noFacts = settingsWithEnabledChecks("typography,style,glossary,requirements");
+        assertThat(configuration.effectiveTypesForWave(TranslationCycleProcess.PROCESS_KEY, 1, noFacts))
+                .doesNotContain(CheckType.FACTS);
     }
 
     @Test

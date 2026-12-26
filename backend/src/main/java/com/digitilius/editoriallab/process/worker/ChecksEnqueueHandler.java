@@ -10,6 +10,8 @@ import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.TextVersion;
 import com.digitilius.editoriallab.process.ArticleCycleProcess;
+import com.digitilius.editoriallab.process.ProcessDefinitionKeyResolver;
+import com.digitilius.editoriallab.process.TranslationCycleProcess;
 import com.digitilius.editoriallab.process.WaveCompletionService;
 import com.digitilius.editoriallab.service.ArticleHasNoCommittedVersionException;
 import com.digitilius.editoriallab.service.ArticleNotFoundException;
@@ -30,16 +32,19 @@ class ChecksEnqueueHandler implements ExternalJobHandler {
     private final CheckWaveConfiguration waveConfiguration;
     private final CheckRunService checkRunService;
     private final WaveCompletionService waveCompletionService;
+    private final ProcessDefinitionKeyResolver processDefinitionKeyResolver;
 
     ChecksEnqueueHandler(
             DataManager dataManager,
             CheckWaveConfiguration waveConfiguration,
             CheckRunService checkRunService,
-            WaveCompletionService waveCompletionService) {
+            WaveCompletionService waveCompletionService,
+            ProcessDefinitionKeyResolver processDefinitionKeyResolver) {
         this.dataManager = dataManager;
         this.waveConfiguration = waveConfiguration;
         this.checkRunService = checkRunService;
         this.waveCompletionService = waveCompletionService;
+        this.processDefinitionKeyResolver = processDefinitionKeyResolver;
     }
 
     @Override
@@ -49,7 +54,7 @@ class ChecksEnqueueHandler implements ExternalJobHandler {
 
     @Override
     public ExternalJobResult handle(ExternalJobContext context) throws Exception {
-        int wave = waveFromElementId(context.elementId());
+        int wave = waveFromElementId(context.processInstanceId(), context.elementId());
         UUID officeId = context.officeId();
         UUID articleId = context.articleId();
 
@@ -71,7 +76,8 @@ class ChecksEnqueueHandler implements ExternalJobHandler {
                 .optional()
                 .orElse(null);
 
-        List<CheckType> types = waveConfiguration.effectiveTypesForWave(wave, settings);
+        String processKey = processDefinitionKeyResolver.resolveOrMvpForChecks(context.processInstanceId());
+        List<CheckType> types = waveConfiguration.effectiveTypesForWave(processKey, wave, settings);
         if (types.isEmpty()) {
             return ExternalJobResult.EMPTY;
         }
@@ -114,11 +120,18 @@ class ChecksEnqueueHandler implements ExternalJobHandler {
         waveCompletionService.notifyIfFinished(context.articleId(), wave);
     }
 
-    private static int waveFromElementId(String elementId) throws ExternalJobPermanentFailureException {
-        if (ArticleCycleProcess.ELEMENT_ST_WAVE1.equals(elementId)) {
+    private int waveFromElementId(String processInstanceId, String elementId)
+            throws ExternalJobPermanentFailureException {
+        if (TranslationCycleProcess.ELEMENT_ST_WAVE1.equals(elementId)
+                || ArticleCycleProcess.ELEMENT_ST_WAVE1.equals(elementId)) {
             return 1;
         }
         if (ArticleCycleProcess.ELEMENT_ST_WAVE2.equals(elementId)) {
+            String processKey = processDefinitionKeyResolver.resolveOrMvpForChecks(processInstanceId);
+            if (TranslationCycleProcess.PROCESS_KEY.equals(processKey)) {
+                throw new ExternalJobPermanentFailureException(
+                        "Translation cycle has no wave 2; elementId: " + elementId);
+            }
             return 2;
         }
         throw new ExternalJobPermanentFailureException(

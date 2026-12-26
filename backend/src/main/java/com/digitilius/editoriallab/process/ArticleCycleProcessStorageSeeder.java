@@ -73,16 +73,17 @@ public class ArticleCycleProcessStorageSeeder {
         ensureFirstVersion(definition);
         repairDeployedPointer(definition.getId());
         ensureDefinitionOnly(DigestCycleProcess.PROCESS_KEY, DIGEST_DEFINITION_NAME);
-        ensureDefinitionOnly(TranslationCycleProcess.PROCESS_KEY, TRANSLATION_DEFINITION_NAME);
+        ProcessDefinition translationDefinition =
+                ensureDefinitionOnly(TranslationCycleProcess.PROCESS_KEY, TRANSLATION_DEFINITION_NAME);
+        if (translationDefinition != null) {
+            ensureFirstVersion(translationDefinition, TranslationCycleProcess.PROCESS_KEY, TranslationCycleProcess.RESOURCE);
+            repairDeployedPointer(translationDefinition.getId(), TranslationCycleProcess.PROCESS_KEY);
+        }
         ensureDefinitionOnly(GlossaryTermApprovalProcess.PROCESS_KEY, GLOSSARY_DEFINITION_NAME);
     }
 
     static byte[] loadClasspathBpmnBytes() {
-        try (InputStream in = new ClassPathResource(ArticleCycleProcess.RESOURCE).getInputStream()) {
-            return in.readAllBytes();
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot read " + ArticleCycleProcess.RESOURCE, e);
-        }
+        return loadClasspathBpmnBytes(ArticleCycleProcess.RESOURCE);
     }
 
     static String sha256Hex(byte[] content) {
@@ -93,20 +94,22 @@ public class ArticleCycleProcessStorageSeeder {
         }
     }
 
-    private void ensureDefinitionOnly(String key, String name) {
-        if (findDefinitionByKey(key) != null) {
-            return;
+    private ProcessDefinition ensureDefinitionOnly(String key, String name) {
+        ProcessDefinition existing = findDefinitionByKey(key);
+        if (existing != null) {
+            return existing;
         }
         ProcessDefinition created = dataManager.create(ProcessDefinition.class);
         created.setKey(key);
         created.setName(name);
         try {
-            dataManager.save(created);
+            ProcessDefinition saved = dataManager.save(created);
             log.info("Created process definition {}", key);
+            return saved;
         } catch (RuntimeException e) {
             if (isUniqueViolation(e, IDX_DEFINITION_KEY)) {
                 log.debug("Concurrent create of process definition {}; ignoring", key);
-                return;
+                return findDefinitionByKey(key);
             }
             throw e;
         }
@@ -141,17 +144,20 @@ public class ArticleCycleProcessStorageSeeder {
     }
 
     private void ensureFirstVersion(ProcessDefinition definition) {
+        ensureFirstVersion(definition, ArticleCycleProcess.PROCESS_KEY, ArticleCycleProcess.RESOURCE);
+    }
+
+    private void ensureFirstVersion(ProcessDefinition definition, String processKey, String resourcePath) {
         long versionCount = dataManager.loadValue(
                         "select count(pv) from editlab_ProcessVersion pv where pv.definition.id = :definitionId",
                         Long.class)
                 .parameter("definitionId", definition.getId())
                 .one();
         if (versionCount > 0) {
-            log.debug("Process definition {} already has versions; seeder will not add one",
-                    ArticleCycleProcess.PROCESS_KEY);
+            log.debug("Process definition {} already has versions; seeder will not add one", processKey);
             return;
         }
-        byte[] bytes = loadClasspathBpmnBytes();
+        byte[] bytes = loadClasspathBpmnBytes(resourcePath);
         String bpmnXml = new String(bytes, StandardCharsets.UTF_8);
         String sha256 = sha256Hex(bytes);
 
@@ -165,18 +171,29 @@ public class ArticleCycleProcessStorageSeeder {
         version.setDeployedBy(null);
         try {
             dataManager.save(version);
-            log.info("Created deployed v1 for process definition {}", ArticleCycleProcess.PROCESS_KEY);
+            log.info("Created deployed v1 for process definition {}", processKey);
         } catch (RuntimeException e) {
             if (isUniqueViolation(e, IDX_VERSION_DEFINITION_NUMBER)) {
-                log.debug("Concurrent create of v1 for process definition {}; ignoring",
-                        ArticleCycleProcess.PROCESS_KEY);
+                log.debug("Concurrent create of v1 for process definition {}; ignoring", processKey);
                 return;
             }
             throw e;
         }
     }
 
+    static byte[] loadClasspathBpmnBytes(String resourcePath) {
+        try (InputStream in = new ClassPathResource(resourcePath).getInputStream()) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read " + resourcePath, e);
+        }
+    }
+
     private void repairDeployedPointer(UUID definitionId) {
+        repairDeployedPointer(definitionId, ArticleCycleProcess.PROCESS_KEY);
+    }
+
+    private void repairDeployedPointer(UUID definitionId, String processKey) {
         ProcessDefinition definition = dataManager.load(ProcessDefinition.class)
                 .id(definitionId)
                 .one();
@@ -196,7 +213,7 @@ public class ArticleCycleProcessStorageSeeder {
         }
         definition.setDeployedVersion(only);
         dataManager.save(definition);
-        log.info("Repaired deployed version pointer for process definition {}", ArticleCycleProcess.PROCESS_KEY);
+        log.info("Repaired deployed version pointer for process definition {}", processKey);
     }
 
     private ProcessDefinition findDefinitionByKey(String key) {

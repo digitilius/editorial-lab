@@ -44,6 +44,24 @@ class ArticleCycleProcessStorageSeederIntegrationTest {
     DataManager dataManager;
 
     @Test
+    void applicationStartupSeedsTranslationCycleDeployedV1() {
+        ProcessDefinition definition = dataManager.load(ProcessDefinition.class)
+                .query("select d from editlab_ProcessDefinition d where d.key = :key")
+                .parameter("key", TranslationCycleProcess.PROCESS_KEY)
+                .one();
+        List<ProcessVersion> versions = loadVersions(definition.getId());
+        assertThat(versions).hasSize(1);
+        ProcessVersion v1 = versions.getFirst();
+        assertThat(v1.getStatus()).isEqualTo(ProcessVersionStatus.DEPLOYED);
+        ProcessDefinition reloaded = dataManager.load(ProcessDefinition.class).id(definition.getId()).one();
+        assertThat(reloaded.getDeployedVersion()).isNotNull();
+        assertThat(reloaded.getDeployedVersion().getId()).isEqualTo(v1.getId());
+
+        byte[] bytes = ArticleCycleProcessStorageSeeder.loadClasspathBpmnBytes(TranslationCycleProcess.RESOURCE);
+        assertThat(v1.getSha256()).isEqualTo(ArticleCycleProcessStorageSeeder.sha256Hex(bytes));
+    }
+
+    @Test
     void applicationStartupSeedsMvpArticleCycle() {
         ProcessDefinition definition = loadDefinition();
         assertThat(definition.getKey()).isEqualTo(ArticleCycleProcess.PROCESS_KEY);
