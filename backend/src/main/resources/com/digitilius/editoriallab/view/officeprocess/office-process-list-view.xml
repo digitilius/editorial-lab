@@ -60,6 +60,7 @@
                 <column property="active"/>
                 <column property="cron"/>
                 <column property="timeZone"/>
+                <column property="lastTriggeredAt"/>
             </columns>
         </dataGrid>
     </layout>

@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.OfficeProcess;
 import com.digitilius.editoriallab.entity.OfficeProcessTrigger;
 import com.digitilius.editoriallab.entity.WorkSubjectType;
 import com.digitilius.editoriallab.process.ProcessSubjectRegistry;
+import com.digitilius.editoriallab.process.schedule.CronScheduleSupport;
 import io.jmix.core.DataManager;
 import io.jmix.core.EntityStates;
 import io.jmix.core.event.EntitySavingEvent;
@@ -44,8 +45,10 @@ public class OfficeProcessSavingListener {
         validateRequiredFields(entity);
         validateKnownKeySubject(entity);
         validateScheduledCron(entity);
+        validateCronAndTimeZone(entity);
         validateDefaultMustBeManual(entity);
         validateDuplicateOfficeKey(entity);
+        resetLastTriggeredAtIfScheduleChanged(entity);
         clearOtherDefaults(entity, event);
     }
 
@@ -81,6 +84,47 @@ public class OfficeProcessSavingListener {
         if (cron == null || cron.isBlank()) {
             throw new CustomValidationException("Для запуска по расписанию укажите cron-выражение");
         }
+    }
+
+    private void validateCronAndTimeZone(OfficeProcess entity) {
+        String cron = entity.getCron();
+        if (cron != null && !cron.isBlank()) {
+            try {
+                CronScheduleSupport.parseCron(cron);
+            } catch (CronScheduleSupport.InvalidCronException e) {
+                throw new CustomValidationException("Некорректное cron-выражение: " + e.getMessage());
+            }
+        }
+        String timeZone = entity.getTimeZone();
+        if (timeZone != null && !timeZone.isBlank()) {
+            try {
+                CronScheduleSupport.resolveZone(timeZone);
+            } catch (CronScheduleSupport.InvalidTimeZoneException e) {
+                throw new CustomValidationException("Некорректный часовой пояс: " + e.getMessage());
+            }
+        }
+    }
+
+    private void resetLastTriggeredAtIfScheduleChanged(OfficeProcess entity) {
+        if (entity.getId() == null || entityStates.isNew(entity)) {
+            return;
+        }
+        OfficeProcess persisted = dataManager.load(OfficeProcess.class).id(entity.getId()).one();
+        boolean cronChanged = !Objects.equals(normalizeOptional(entity.getCron()), normalizeOptional(persisted.getCron()));
+        boolean tzChanged = !Objects.equals(normalizeOptional(entity.getTimeZone()),
+                normalizeOptional(persisted.getTimeZone()));
+        boolean triggerChanged = entity.getTriggerType() != persisted.getTriggerType();
+        boolean activated = !Boolean.TRUE.equals(persisted.getActive()) && Boolean.TRUE.equals(entity.getActive());
+        if (cronChanged || tzChanged || triggerChanged || activated) {
+            entity.setLastTriggeredAt(null);
+        }
+    }
+
+    private static String normalizeOptional(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private void validateDefaultMustBeManual(OfficeProcess entity) {

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/370-scheduled-office-process-and-digest-process-instance.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <addColumn tableName="EDITLAB_OFFICE_PROCESS">
+            <column name="LAST_TRIGGERED_AT" type="timestamp with time zone"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="2" author="editorial-lab" context="!cuba">
+        <addColumn tableName="EDITLAB_DIGEST">
+            <column name="PROCESS_INSTANCE_ID" type="varchar(255)"/>
+            <column name="SCHEDULED_SLOT" type="timestamp with time zone"/>
+        </addColumn>
+        <createIndex indexName="IDX_UNQ_EDITLAB_DIGEST_OFFICE_KEY_SLOT"
+                     tableName="EDITLAB_DIGEST"
+                     unique="true">
+            <column name="OFFICE_ID"/>
+            <column name="PROCESS_KEY"/>
+            <column name="SCHEDULED_SLOT"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
