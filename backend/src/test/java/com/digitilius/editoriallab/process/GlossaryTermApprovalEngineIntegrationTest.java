@@ -24,12 +24,20 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Real Flowable execution of glossaryTermApproval: approve through stApply, and reject. */
+@Timeout(180)
+@TestPropertySource(
+        properties = {
+            "editorial.engine.worker.enabled=true",
+            "editorial.engine.worker.poll-interval=PT1H"
+        })
 class GlossaryTermApprovalEngineIntegrationTest extends AbstractEngineIntegrationTest {
 
     @Autowired
@@ -64,6 +72,7 @@ class GlossaryTermApprovalEngineIntegrationTest extends AbstractEngineIntegratio
                 entry.getId(), GlossaryPanelAction.APPROVE, request, editor.getId());
         assertThat(panel.getEntryId()).isEqualTo(entry.getId());
 
+        // The scheduled worker is disabled in tests; drive glossary.apply (stApply) explicitly.
         Await.until(() -> {
                     EngineExternalJobTestDriver.pollOnce(applicationContext);
                     return reloadEntry(entry).getStatus() == DictionaryEntryStatus.APPROVED;
