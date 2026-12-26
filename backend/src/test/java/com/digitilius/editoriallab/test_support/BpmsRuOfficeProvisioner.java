@@ -148,7 +148,9 @@ public final class BpmsRuOfficeProvisioner {
         row.setTriggerType(trigger);
         row.setCron(cron);
         row.setTimeZone(timeZone);
-        row.setIsDefault(true);
+        // A default office process must be MANUAL; the scheduled digest is started by the runner regardless.
+        row.setIsDefault(trigger == OfficeProcessTrigger.MANUAL
+                && subjectType != WorkSubjectType.GLOSSARY_ENTRY);
         row.setActive(active);
         return dataManager.save(row);
     }
