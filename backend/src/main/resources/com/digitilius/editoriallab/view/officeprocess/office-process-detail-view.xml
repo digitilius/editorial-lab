@@ -35,6 +35,7 @@
                        helperText="msg://field.cron.helper"/>
             <textField id="timeZoneField" property="timeZone"
                        helperText="msg://field.timeZone.helper"/>
+            <dateTimePicker id="lastTriggeredAtField" property="lastTriggeredAt" readOnly="true"/>
             <checkbox id="isDefaultField" property="isDefault"/>
             <checkbox id="activeField" property="active"/>
         </formLayout>

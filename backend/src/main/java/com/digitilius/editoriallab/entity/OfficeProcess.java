@@ -15,6 +15,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.OffsetDateTime;
+
 @JmixEntity
 @Table(name = "EDITLAB_OFFICE_PROCESS", indexes = {
         @Index(name = "IDX_UNQ_EDITLAB_OFFICE_PROCESS_OFFICE_KEY", columnList = "OFFICE_ID, PROCESS_KEY", unique = true),
@@ -52,6 +54,9 @@ public class OfficeProcess extends BasicEntity {
 
     @Column(name = "ACTIVE")
     private Boolean active = true;
+
+    @Column(name = "LAST_TRIGGERED_AT")
+    private OffsetDateTime lastTriggeredAt;
 
     public EditorialOffice getOffice() {
         return office;
@@ -115,6 +120,14 @@ public class OfficeProcess extends BasicEntity {
 
     public void setActive(Boolean active) {
         this.active = active == null ? true : active;
+    }
+
+    public OffsetDateTime getLastTriggeredAt() {
+        return lastTriggeredAt;
+    }
+
+    public void setLastTriggeredAt(OffsetDateTime lastTriggeredAt) {
+        this.lastTriggeredAt = lastTriggeredAt;
     }
 
     @InstanceName

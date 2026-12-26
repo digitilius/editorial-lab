@@ -21,7 +21,10 @@ import java.time.OffsetDateTime;
 @JmixEntity
 @Table(name = "EDITLAB_DIGEST", indexes = {
         @Index(name = "IDX_EDITLAB_DIGEST_OFFICE", columnList = "OFFICE_ID"),
-        @Index(name = "IDX_EDITLAB_DIGEST_OFFICE_CREATED", columnList = "OFFICE_ID, CREATED_DATE")
+        @Index(name = "IDX_EDITLAB_DIGEST_OFFICE_CREATED", columnList = "OFFICE_ID, CREATED_DATE"),
+        @Index(name = "IDX_UNQ_EDITLAB_DIGEST_OFFICE_KEY_SLOT",
+                columnList = "OFFICE_ID, PROCESS_KEY, SCHEDULED_SLOT",
+                unique = true)
 })
 @Entity(name = "editlab_Digest")
 public class Digest extends BasicEntity {
@@ -44,6 +47,12 @@ public class Digest extends BasicEntity {
     @NotNull
     @Column(name = "STATUS", nullable = false, length = 50)
     private String status = DigestStatus.COLLECTING.getId();
+
+    @Column(name = "PROCESS_INSTANCE_ID", length = 255)
+    private String processInstanceId;
+
+    @Column(name = "SCHEDULED_SLOT")
+    private OffsetDateTime scheduledSlot;
 
     public EditorialOffice getOffice() {
         return office;
@@ -83,6 +92,22 @@ public class Digest extends BasicEntity {
 
     public void setStatus(DigestStatus status) {
         this.status = status == null ? null : status.getId();
+    }
+
+    public String getProcessInstanceId() {
+        return processInstanceId;
+    }
+
+    public void setProcessInstanceId(String processInstanceId) {
+        this.processInstanceId = processInstanceId;
+    }
+
+    public OffsetDateTime getScheduledSlot() {
+        return scheduledSlot;
+    }
+
+    public void setScheduledSlot(OffsetDateTime scheduledSlot) {
+        this.scheduledSlot = scheduledSlot;
     }
 
     @InstanceName
