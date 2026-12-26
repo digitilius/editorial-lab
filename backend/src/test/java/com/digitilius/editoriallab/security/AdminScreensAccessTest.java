@@ -50,6 +50,11 @@ class AdminScreensAccessTest {
             "editlab_Styleguide.detail",
             "editlab_Dictionary.list",
             "editlab_Dictionary.detail",
+            "editlab_OfficeFeedSource.list",
+            "editlab_OfficeFeedSource.detail",
+            "editlab_Digest.list",
+            "editlab_Digest.detail",
+            "editlab_DigestItem.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
             "editlab_Article.detail"

@@ -19,6 +19,10 @@
                   title="msg://com.digitilius.editoriallab.view.process/ProcessesView.title"/>
             <item view="editlab_OfficeProcess.list"
                   title="msg://com.digitilius.editoriallab.view.officeprocess/OfficeProcessListView.title"/>
+            <item view="editlab_OfficeFeedSource.list"
+                  title="msg://com.digitilius.editoriallab.view.officefeedsource/OfficeFeedSourceListView.title"/>
+            <item view="editlab_Digest.list"
+                  title="msg://com.digitilius.editoriallab.view.digest/DigestListView.title"/>
             <item view="editlab_Article.list"
                   title="msg://com.digitilius.editoriallab.view.article/ArticleListView.title"/>
             <item view="editlab_CheckRun.list"

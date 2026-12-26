@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://DigestDetailView.title"
+      focusComponent="officeField">
+    <data>
+        <instance id="digestDc"
+                  class="com.digitilius.editoriallab.entity.Digest">
+            <fetchPlan extends="_base">
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="digestDl"/>
+        </instance>
+        <collection id="itemsDc"
+                    class="com.digitilius.editoriallab.entity.DigestItem">
+            <fetchPlan extends="_base">
+                <property name="digest" fetchPlan="_base"/>
+                <property name="feedSource" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="itemsDl">
+                <query>
+                    <![CDATA[
+                        select i from editlab_DigestItem i
+                        where i.digest = :container_digestDc
+                        order by i.publishedAt desc nulls last, i.title
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="digestForm" dataContainer="digestDc">
+            <entityPicker id="officeField" property="office">
+                <actions>
+                    <action id="lookupAction" type="entity_lookup"/>
+                    <action id="clearAction" type="entity_clear"/>
+                </actions>
+            </entityPicker>
+            <textField id="processKeyField" property="processKey"/>
+            <dateTimePicker id="periodStartField" property="periodStart"/>
+            <dateTimePicker id="periodEndField" property="periodEnd"/>
+            <select id="statusField" property="status"/>
+        </formLayout>
+        <hbox id="itemsButtonsPanel" spacing="true">
+            <button id="itemsCreateButton" action="itemsDataGrid.createAction"/>
+            <button id="itemsEditButton" action="itemsDataGrid.editAction"/>
+            <button id="itemsRemoveButton" action="itemsDataGrid.removeAction"/>
+        </hbox>
+        <dataGrid id="itemsDataGrid"
+                  width="100%"
+                  minHeight="16em"
+                  dataContainer="itemsDc">
+            <actions>
+                <action id="createAction" type="list_create">
+                    <properties>
+                        <property name="openMode" value="DIALOG"/>
+                        <property name="viewId" value="editlab_DigestItem.detail"/>
+                    </properties>
+                </action>
+                <action id="editAction" type="list_edit">
+                    <properties>
+                        <property name="openMode" value="DIALOG"/>
+                        <property name="viewId" value="editlab_DigestItem.detail"/>
+                    </properties>
+                </action>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns resizable="true">
+                <column property="title"/>
+                <column property="feedSource"/>
+                <column property="sourceUrl"/>
+                <column property="publishedAt"/>
+                <column property="selected"/>
+                <column property="translationMode"/>
+            </columns>
+        </dataGrid>
+        <hbox id="detailActions">
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

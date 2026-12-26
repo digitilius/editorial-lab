@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/360-create-digest-entities.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_OFFICE_FEED_SOURCE">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="TITLE" type="varchar(255)"/>
+            <column name="URL" type="varchar(2048)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="KIND" type="varchar(50)" defaultValue="RSS">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ACTIVE" type="boolean" defaultValueBoolean="true"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <createTable tableName="EDITLAB_DIGEST">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PROCESS_KEY" type="varchar(128)" defaultValue="digestCycle">
+                <constraints nullable="false"/>
+            </column>
+            <column name="PERIOD_START" type="timestamp with time zone"/>
+            <column name="PERIOD_END" type="timestamp with time zone"/>
+            <column name="STATUS" type="varchar(50)" defaultValue="COLLECTING">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <createTable tableName="EDITLAB_DIGEST_ITEM">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="DIGEST_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="FEED_SOURCE_ID" type="${uuid.type}"/>
+            <column name="TITLE" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="SOURCE_URL" type="varchar(2048)"/>
+            <column name="PUBLISHED_AT" type="timestamp with time zone"/>
+            <column name="SUMMARY" type="clob"/>
+            <column name="RECOMMENDATION" type="clob"/>
+            <column name="SELECTED" type="boolean" defaultValueBoolean="false"/>
+            <column name="TRANSLATION_MODE" type="varchar(50)"/>
+            <column name="ASSISTANT_NOTE" type="clob"/>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_OFFICE_FEED_SOURCE" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_OFFICE_FEED_SOURCE_OFFICE"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_DIGEST" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_DIGEST_OFFICE"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_DIGEST_ITEM" baseColumnNames="DIGEST_ID"
+                                 referencedTableName="EDITLAB_DIGEST" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_DIGEST_ITEM_DIGEST"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_DIGEST_ITEM" baseColumnNames="FEED_SOURCE_ID"
+                                 referencedTableName="EDITLAB_OFFICE_FEED_SOURCE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_DIGEST_ITEM_FEED_SOURCE"
+                                 onDelete="SET NULL"/>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_OFFICE_FEED_SOURCE_OFFICE_URL"
+                     tableName="EDITLAB_OFFICE_FEED_SOURCE" unique="true">
+            <column name="OFFICE_ID"/>
+            <column name="URL"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_OFFICE_FEED_SOURCE_OFFICE" tableName="EDITLAB_OFFICE_FEED_SOURCE">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_DIGEST_OFFICE" tableName="EDITLAB_DIGEST">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_DIGEST_OFFICE_CREATED" tableName="EDITLAB_DIGEST">
+            <column name="OFFICE_ID"/>
+            <column name="CREATED_DATE"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_DIGEST_ITEM_DIGEST" tableName="EDITLAB_DIGEST_ITEM">
+            <column name="DIGEST_ID"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
