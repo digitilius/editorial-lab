@@ -76,6 +76,10 @@ public class ArticleApiMapper {
         if (article.getRejectReason() != null) {
             model.setRejectReason(JsonNullable.of(article.getRejectReason()));
         }
+        if (article.getTranslationMode() != null) {
+            model.setTranslationMode(
+                    JsonNullable.of(DigestApiMapper.toApiTranslationMode(article.getTranslationMode())));
+        }
         return model;
     }
 

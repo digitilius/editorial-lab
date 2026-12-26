@@ -2186,6 +2186,12 @@ components:
           type:
           - string
           - 'null'
+        translationMode:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/TranslationMode'
+          - type: 'null'
+          description: Режим перевода для материала из дайджеста; null или отсутствует для обычных материалов
       required:
       - id
       - office
@@ -2632,6 +2638,9 @@ components:
           format: uri
         textPreview:
           type: string
+        text:
+          type: string
+          description: Полный сохранённый текст источника (для url — извлечённый оригинал; пустая строка, если ещё не извлечён)
         addedBy:
           $ref: '#/components/schemas/MemberRef'
         addedAt: *id006

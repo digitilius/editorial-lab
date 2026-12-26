@@ -35,6 +35,8 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
+import { isTranslationArticle } from "../articles/isTranslationArticle";
+import { TranslationOriginalColumn } from "../articles/TranslationOriginalColumn";
 import type { ChatOutboundRequest } from "../articles/ChatPanel";
 import { WriterAssignmentPanel } from "../articles/WriterAssignmentPanel";
 import { WriterWorkspacePanel } from "../articles/WriterWorkspacePanel";
@@ -205,6 +207,12 @@ function ArticleWorkspace({
     setCreateFindingOpen(true);
   }, [editor]);
   const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
+  const translationArticle = isTranslationArticle(article);
+  const translationLayoutNarrow = useMediaQuery("(max-width: 75em)");
+  const [originalColumnPreference, setOriginalColumnPreference] = useState<boolean | null>(null);
+  const originalColumnVisible = translationArticle
+    ? (originalColumnPreference ?? !translationLayoutNarrow)
+    : false;
 
   const canRemember = useMemo(
     () => canRememberForArticle(meQuery.data, article),
@@ -475,6 +483,42 @@ function ArticleWorkspace({
       findingsSidePanel
     );
 
+  const translationActionPanel = translationArticle ? (
+      <ActionPanelHeader
+        articleId={articleId}
+        flush={article.canEdit ? autosave.flush : undefined}
+      />
+    ) : null;
+
+  const originalColumnShowButton =
+    translationArticle && !originalColumnVisible ? (
+      <Button
+        size="sm"
+        variant="light"
+        data-testid="translation-original-toggle"
+        onClick={() => setOriginalColumnPreference(true)}
+      >
+        Показать оригинал
+      </Button>
+    ) : null;
+
+  const originalColumnElement =
+    translationArticle && originalColumnVisible && article.translationMode ? (
+      <TranslationOriginalColumn
+        articleId={articleId}
+        translationMode={article.translationMode}
+        onHide={() => setOriginalColumnPreference(false)}
+      />
+    ) : null;
+
+  const workspaceMaxWidth = translationArticle
+    ? articleMode === "work"
+      ? 1680
+      : 960
+    : articleMode === "work"
+      ? 1320
+      : 960;
+
   const editorBlock = (
     <ArticleEditor
       key={autosave.editorSession}
@@ -490,17 +534,19 @@ function ArticleWorkspace({
   );
 
   return (
-    <Stack gap="md" maw={articleMode === "work" ? 1320 : 960}>
+    <Stack gap="md" maw={workspaceMaxWidth}>
       <Group justify="space-between" align="flex-start" wrap="wrap">
         <div>
           <Title order={2}>{article.title}</Title>
           <Text c="dimmed">{article.office.name}</Text>
         </div>
         <Group gap="md" align="flex-start" wrap="wrap">
-          <ActionPanelHeader
-            articleId={articleId}
-            flush={article.canEdit ? autosave.flush : undefined}
-          />
+          {!translationArticle ? (
+            <ActionPanelHeader
+              articleId={articleId}
+              flush={article.canEdit ? autosave.flush : undefined}
+            />
+          ) : null}
           {article.canEdit && <CommitVersionButton articleId={articleId} flush={autosave.flush} />}
         </Group>
       </Group>
@@ -591,6 +637,8 @@ function ArticleWorkspace({
               <Box ref={setLayoutRef} data-testid="findings-layout" data-layout-mode={layoutMode}>
                 {narrow ? (
                   <Stack gap="md">
+                    {translationArticle ? originalColumnShowButton : null}
+                    {translationArticle ? originalColumnElement : null}
                     {showMargin && (
                       <Group justify="space-between" align="flex-end" wrap="wrap">
                         <FindingsFilterBar
@@ -631,6 +679,24 @@ function ArticleWorkspace({
                     )}
                     {editorBlock}
                     {marginTabs}
+                    {translationActionPanel}
+                  </Stack>
+                ) : translationArticle ? (
+                  <Stack gap="sm">
+                    {originalColumnShowButton}
+                    {translationLayoutNarrow ? originalColumnElement : null}
+                    <Group align="flex-start" wrap="nowrap" gap="md">
+                      {translationLayoutNarrow ? null : originalColumnElement}
+                      <Box flex={1} miw={0}>
+                        {editorBlock}
+                      </Box>
+                      <Box flex={1} miw={0}>
+                        <Stack gap="sm" data-testid="translation-review-rail">
+                          {marginTabs}
+                          {translationActionPanel}
+                        </Stack>
+                      </Box>
+                    </Group>
                   </Stack>
                 ) : (
                   <Group align="flex-start" wrap="nowrap" gap="md">
@@ -643,6 +709,23 @@ function ArticleWorkspace({
                   </Group>
                 )}
               </Box>
+            ) : translationArticle ? (
+              <Stack gap="md">
+                {originalColumnShowButton}
+                {narrow || translationLayoutNarrow ? (
+                  <Stack gap="md">
+                    {originalColumnElement}
+                    {editorBlock}
+                  </Stack>
+                ) : (
+                  <Group align="flex-start" wrap="nowrap" gap="md">
+                    {originalColumnElement}
+                    <Box flex={1} miw={0}>
+                      {editorBlock}
+                    </Box>
+                  </Group>
+                )}
+              </Stack>
             ) : (
               editorBlock
             )}

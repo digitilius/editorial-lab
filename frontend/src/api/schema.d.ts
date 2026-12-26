@@ -961,6 +961,8 @@ export interface components {
             /** Format: uri */
             publishedUrl?: string | null;
             rejectReason?: string | null;
+            /** @description Режим перевода для материала из дайджеста; null или отсутствует для обычных материалов */
+            readonly translationMode?: components["schemas"]["TranslationMode"] | null;
         };
         ArticlePage: {
             items: components["schemas"]["ArticleRef"][];
@@ -1178,6 +1180,8 @@ export interface components {
             /** Format: uri */
             fileUrl?: string | null;
             textPreview?: string;
+            /** @description Полный сохранённый текст источника (для url — извлечённый оригинал; пустая строка, если ещё не извлечён) */
+            text?: string;
             addedBy?: components["schemas"]["MemberRef"];
             /** Format: date-time */
             addedAt: string;

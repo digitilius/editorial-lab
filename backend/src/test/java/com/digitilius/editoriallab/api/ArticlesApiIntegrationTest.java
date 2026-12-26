@@ -5,10 +5,12 @@ package com.digitilius.editoriallab.api;
 
 import com.digitilius.editoriallab.document.PastePlainTextConverter;
 import com.digitilius.editoriallab.entity.Article;
+import com.digitilius.editoriallab.entity.ArticleState;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.TextVersion;
+import com.digitilius.editoriallab.entity.TranslationMode;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.security.EditorRole;
 import com.digitilius.editoriallab.security.IsolationRole;
@@ -104,6 +106,35 @@ class ArticlesApiIntegrationTest {
         memberships.forEach(this::removeIgnoringMembershipRule);
         users.forEach(this::removeIgnoringMembershipRule);
         offices.forEach(this::removeIgnoringMembershipRule);
+    }
+
+    @Test
+    void getArticleExposesTranslationModeForTranslationArticlesOnly() throws Exception {
+        String token = client.obtainAccessToken(authorUser.getUsername(), PASSWORD);
+        UUID regularId = createArticleViaApi(token, "Regular article", "paste", "Hello");
+        HttpResponse<String> regularResponse = client.get("/api/v1/articles/" + regularId, token);
+        assertThat(regularResponse.statusCode()).isEqualTo(200);
+        JsonNode regular = objectMapper.readTree(regularResponse.body());
+        assertThat(regular.path("translationMode").isMissingNode() || regular.path("translationMode").isNull())
+                .isTrue();
+
+        Membership authorMembership = memberships.getFirst();
+        Article translation = dataManager.create(Article.class);
+        translation.setOffice(memberOffice);
+        translation.setTitle("Translation article");
+        translation.setState(ArticleState.DRAFT);
+        translation.setAuthor(authorMembership);
+        translation.setCurrentAssignee(authorMembership);
+        translation.setTranslationMode(TranslationMode.FULL);
+        translation.setWorkingDraftDirty(false);
+        translation = dataManager.save(translation);
+        articleIds.add(translation.getId());
+
+        HttpResponse<String> translationResponse =
+                client.get("/api/v1/articles/" + translation.getId(), token);
+        assertThat(translationResponse.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readTree(translationResponse.body()).path("translationMode").asString())
+                .isEqualTo("full");
     }
 
     @Test
