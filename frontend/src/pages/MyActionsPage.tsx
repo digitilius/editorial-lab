@@ -4,6 +4,7 @@
 import {
   Alert,
   Anchor,
+  Badge,
   Button,
   Group,
   Loader,
@@ -74,6 +75,28 @@ function SubjectCell({ action }: { action: WorkAction }) {
       <Anchor component={Link} to={`/articles/${action.subjectId}`} fw={500}>
         {action.subjectTitle}
       </Anchor>
+    );
+  }
+  if (action.subjectType === "DIGEST") {
+    const title =
+      action.office?.id != null ? (
+        <Anchor
+          component={Link}
+          to={`/offices/${action.office.id}/digests/${action.subjectId}`}
+          fw={500}
+        >
+          {action.subjectTitle}
+        </Anchor>
+      ) : (
+        <Text fw={500}>{action.subjectTitle}</Text>
+      );
+    return (
+      <Group gap="xs" wrap="nowrap">
+        <Badge size="sm" variant="light">
+          Дайджест
+        </Badge>
+        {title}
+      </Group>
     );
   }
   return <Text fw={500}>{action.subjectTitle}</Text>;

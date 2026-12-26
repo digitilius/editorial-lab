@@ -40,4 +40,7 @@ export const queryKeys = {
   chatPrefix: ["chat"] as const,
   chatAll: (articleId: string) => ["chat", articleId] as const,
   discussion: (findingId: string) => ["discussion", findingId] as const,
+  digestsAll: ["digests"] as const,
+  digestsList: (officeId: string) => ["digests", "list", officeId] as const,
+  digest: (officeId: string, digestId: string) => ["digests", officeId, digestId] as const,
 };

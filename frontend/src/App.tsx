@@ -17,6 +17,8 @@ import { AuthProvider, CallbackPage, ProtectedRoute, SignedOutPage, UserMenu } f
 import { ArticlePage } from "./pages/ArticlePage";
 import { ArticlesPage } from "./pages/ArticlesPage";
 import { AppLayout } from "./pages/AppLayout";
+import { DigestSelectionPage } from "./pages/DigestSelectionPage";
+import { DigestsListPage } from "./pages/DigestsListPage";
 import { MyActionsPage } from "./pages/MyActionsPage";
 import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
@@ -63,6 +65,11 @@ export function App() {
             <Route path="/articles" element={<ArticlesPage />} />
             <Route path="/articles/new" element={<NewArticlePage />} />
             <Route path="/articles/:id" element={<ArticlePage />} />
+            <Route path="/offices/:officeId/digests" element={<DigestsListPage />} />
+            <Route
+              path="/offices/:officeId/digests/:digestId"
+              element={<DigestSelectionPage />}
+            />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
