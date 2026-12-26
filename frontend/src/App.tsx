@@ -19,6 +19,9 @@ import { ArticlesPage } from "./pages/ArticlesPage";
 import { AppLayout } from "./pages/AppLayout";
 import { DigestSelectionPage } from "./pages/DigestSelectionPage";
 import { DigestsListPage } from "./pages/DigestsListPage";
+import { GlossaryEntryReviewPage } from "./pages/GlossaryEntryReviewPage";
+import { GlossaryJournalPage } from "./pages/GlossaryJournalPage";
+import { GlossaryWorkspacePage } from "./pages/GlossaryWorkspacePage";
 import { MyActionsPage } from "./pages/MyActionsPage";
 import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
@@ -70,6 +73,9 @@ export function App() {
               path="/offices/:officeId/digests/:digestId"
               element={<DigestSelectionPage />}
             />
+            <Route path="/offices/:officeId/glossary" element={<GlossaryWorkspacePage />} />
+            <Route path="/offices/:officeId/glossary/journal" element={<GlossaryJournalPage />} />
+            <Route path="/glossary-entries/:entryId/review" element={<GlossaryEntryReviewPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>

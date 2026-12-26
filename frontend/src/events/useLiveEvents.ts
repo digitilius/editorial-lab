@@ -64,6 +64,10 @@ export function useLiveEvents(): LiveConnectionState {
         }
         return;
       }
+      if (event.type === "dictionary.changed") {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.glossaryAll });
+        return;
+      }
     }
 
     function onOpen(_wasReconnect: boolean): void {

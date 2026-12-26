@@ -791,6 +791,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/glossary-entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Термин глоссария для карточки решения */
+        get: operations["getGlossaryEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/glossary-entries/{entryId}/actions/{action}": {
         parameters: {
             query?: never;
@@ -1455,6 +1472,15 @@ export interface components {
             enabled?: boolean;
             requiresReason?: boolean;
             canOverride?: boolean;
+        };
+        GlossaryEntryDetail: {
+            entry: components["schemas"]["DictionaryEntry"];
+            /** Format: uuid */
+            officeId: string;
+            /** Format: uuid */
+            dictionaryId: string;
+            actionPanel: components["schemas"]["GlossaryActionPanel"];
+            directDecisionAllowed?: boolean;
         };
         GlossaryActionPanel: {
             /** Format: uuid */
@@ -3946,6 +3972,31 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryEntryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     doGlossaryEntryAction: {

@@ -77,6 +77,18 @@ function SubjectCell({ action }: { action: WorkAction }) {
       </Anchor>
     );
   }
+  if (action.subjectType === "GLOSSARY_ENTRY") {
+    return (
+      <Group gap="xs" wrap="nowrap">
+        <Badge size="sm" variant="light">
+          Термин
+        </Badge>
+        <Anchor component={Link} to={`/glossary-entries/${action.subjectId}/review`} fw={500}>
+          {action.subjectTitle}
+        </Anchor>
+      </Group>
+    );
+  }
   if (action.subjectType === "DIGEST") {
     const title =
       action.office?.id != null ? (

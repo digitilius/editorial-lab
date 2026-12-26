@@ -84,7 +84,11 @@ EDITORIAL_LAB_BACKEND=http://127.0.0.1:8090 npm run dev
   overdue deadlines are highlighted.
 - `/articles` — «Материалы»: accessible articles with `office`, `state`, `q`, and `page` in the URL.
   Paging is 0-based in the API and 1-based in the UI (page size 20).
-- `/articles/:id` — article card stub (real card arrives in later tasks).
+- `/articles/:id` — article workspace (draft, findings, writer tools).
+- `/offices/:officeId/glossary` — glossary workspace (terms table + decision card); query `entryId`,
+  `articleId` for selection and occurrence counts from article findings.
+- `/offices/:officeId/glossary/journal` — glossary decision journal for the office.
+- `/glossary-entries/:entryId/review` — standalone glossary approval task (from «Мои действия»).
 
 ## Live updates
 

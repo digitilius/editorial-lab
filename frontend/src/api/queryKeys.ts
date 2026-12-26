@@ -43,4 +43,11 @@ export const queryKeys = {
   digestsAll: ["digests"] as const,
   digestsList: (officeId: string) => ["digests", "list", officeId] as const,
   digest: (officeId: string, digestId: string) => ["digests", officeId, digestId] as const,
+  glossaryAll: ["glossary"] as const,
+  officeDictionaries: (officeId: string) => ["glossary", "dictionaries", officeId] as const,
+  dictionaryEntries: (officeId: string, dictionaryId: string) =>
+    ["glossary", "entries", officeId, dictionaryId] as const,
+  glossaryEntryDetail: (entryId: string) => ["glossary", "entry", entryId] as const,
+  glossaryDecisions: (officeId: string, filters: { entryId?: string; articleId?: string } = {}) =>
+    ["glossary", "decisions", officeId, filters] as const,
 };
