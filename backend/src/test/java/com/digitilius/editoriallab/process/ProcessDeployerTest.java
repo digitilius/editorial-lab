@@ -208,7 +208,11 @@ class ProcessDeployerTest {
     }
 
     @Test
-    void officeWithDigestKeyOnlySkipsUndeployedDigestAndStillDeploysMvpWhenConfigured() {
+    void officeWithDigestKeyDeploysStoredDigestVersionAndMvpWhenConfigured() throws Exception {
+        byte[] digestBytes = new ClassPathResource(DigestCycleProcess.RESOURCE).getInputStream().readAllBytes();
+        String digestSha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(digestBytes));
+        String digestDeploymentName = DigestCycleProcess.deploymentNameForSha256(digestSha256);
+
         EditorialOffice office = dataManager.create(EditorialOffice.class);
         office.setName("Multi-key office");
         office.setSlug("pd-multi-" + System.nanoTime());
@@ -226,7 +230,13 @@ class ProcessDeployerTest {
         UUID officeId = office.getId();
         processDeployer.ensureDeployed(officeId);
 
-        verify(engineClient, never()).deploy(eq(officeId.toString()), org.mockito.ArgumentMatchers.contains("digestCycle-"), anyString(), any());
+        ArgumentCaptor<byte[]> digestBytesCaptor = ArgumentCaptor.forClass(byte[].class);
+        verify(engineClient).deploy(
+                eq(officeId.toString()),
+                eq(digestDeploymentName),
+                eq(DigestCycleProcess.RESOURCE_NAME),
+                digestBytesCaptor.capture());
+        assertThat(digestBytesCaptor.getValue()).isEqualTo(digestBytes);
         verify(engineClient).deploy(
                 eq(officeId.toString()), eq(classpathDeploymentName), eq(ArticleCycleProcess.RESOURCE_NAME), any());
 

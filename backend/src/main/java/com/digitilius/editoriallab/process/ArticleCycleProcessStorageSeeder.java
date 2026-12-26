@@ -72,7 +72,11 @@ public class ArticleCycleProcessStorageSeeder {
         ProcessDefinition definition = findOrCreateDefinition();
         ensureFirstVersion(definition);
         repairDeployedPointer(definition.getId());
-        ensureDefinitionOnly(DigestCycleProcess.PROCESS_KEY, DIGEST_DEFINITION_NAME);
+        ProcessDefinition digestDefinition = ensureDefinitionOnly(DigestCycleProcess.PROCESS_KEY, DIGEST_DEFINITION_NAME);
+        if (digestDefinition != null) {
+            ensureFirstVersion(digestDefinition, DigestCycleProcess.PROCESS_KEY, DigestCycleProcess.RESOURCE);
+            repairDeployedPointer(digestDefinition.getId(), DigestCycleProcess.PROCESS_KEY);
+        }
         ProcessDefinition translationDefinition =
                 ensureDefinitionOnly(TranslationCycleProcess.PROCESS_KEY, TRANSLATION_DEFINITION_NAME);
         if (translationDefinition != null) {

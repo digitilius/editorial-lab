@@ -7,9 +7,24 @@ import com.digitilius.editoriallab.entity.WorkActionType;
 
 import java.util.Optional;
 
+/**
+ * Names shared with the digest-cycle BPMN ({@code processes/digestCycle.bpmn}, process key
+ * {@value #PROCESS_KEY}). Design source: {@code docs/process/bpms-digest.bpmn}.
+ */
 public final class DigestCycleProcess {
 
     public static final String PROCESS_KEY = "digestCycle";
+    public static final String RESOURCE = "processes/digestCycle.bpmn";
+    public static final String RESOURCE_NAME = "digestCycle.bpmn";
+    public static final String DEPLOYMENT_PREFIX = "digestCycle-";
+
+    public static String deploymentNameForSha256(String sha256Hex) {
+        if (sha256Hex == null || sha256Hex.length() < 12) {
+            throw new IllegalArgumentException("sha256 hex must be at least 12 characters");
+        }
+        return DEPLOYMENT_PREFIX + sha256Hex.substring(0, 12);
+    }
+
     public static final String TASK_SELECT = "tSelect";
 
     public static final String VAR_DIGEST_ID = "digestId";
