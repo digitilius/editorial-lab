@@ -33,7 +33,7 @@ public class GlossaryTermApprovalCoordinator {
     public void afterEntrySaved(UUID entryId) {
         var entry = dataManager.load(com.digitilius.editoriallab.entity.DictionaryEntry.class)
                 .id(entryId)
-                .fetchPlan(fp -> fp.add("office"))
+                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("office"))
                 .optional()
                 .orElse(null);
         if (entry == null || entry.getOffice() == null

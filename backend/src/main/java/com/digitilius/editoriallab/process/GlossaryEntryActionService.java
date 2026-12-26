@@ -68,7 +68,7 @@ public class GlossaryEntryActionService {
         }
         DictionaryEntry entry = dataManager.load(DictionaryEntry.class)
                 .id(entryId)
-                .fetchPlan(fp -> fp.add("office"))
+                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("office"))
                 .optional()
                 .orElseThrow(() -> notFound());
         UUID officeId = entry.getOffice().getId();
