@@ -219,7 +219,9 @@ class ReleaseGateApiIntegrationTest {
         membership.setOffice(office);
         membership.setRole(role);
         membership.setActive(true);
-        return dataManager.save(membership);
+        membership = dataManager.save(membership);
+        memberships.add(membership);
+        return membership;
     }
 
     private void removeArticle(UUID articleId) {
