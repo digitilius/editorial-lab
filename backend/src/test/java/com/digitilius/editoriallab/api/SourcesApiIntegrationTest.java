@@ -99,6 +99,27 @@ class SourcesApiIntegrationTest extends FindingsApiIntegrationTest {
     }
 
     @Test
+    void listSourcesReturnsFullTextAndTruncatedTextPreview() throws Exception {
+        String text = "z".repeat(250);
+        String expectedPreview = text.substring(0, 200);
+
+        String token = client.obtainAccessToken(authorA.getUsername(), PASSWORD);
+        UUID articleId = createArticleViaApi(token, "Full text");
+        HttpResponse<String> created = client.postJson(
+                "/api/v1" + sourcesPath(articleId),
+                token,
+                "{\"kind\":\"note\",\"title\":\"Long\",\"text\":" + objectMapper.writeValueAsString(text) + "}");
+        assertThat(created.statusCode()).isEqualTo(201);
+
+        HttpResponse<String> listed = client.get("/api/v1" + sourcesPath(articleId), token);
+        assertThat(listed.statusCode()).isEqualTo(200);
+        JsonNode item = objectMapper.readTree(listed.body()).get(0);
+        assertThat(item.path("text").asString()).hasSize(250);
+        assertThat(item.path("textPreview").asString()).isEqualTo(expectedPreview);
+        assertThat(item.path("textPreview").asString()).hasSize(200);
+    }
+
+    @Test
     void textPreviewIsFirstTwoHundredCharactersWithoutEllipsis() throws Exception {
         String text = "a".repeat(250);
         String expected = text.substring(0, 200);

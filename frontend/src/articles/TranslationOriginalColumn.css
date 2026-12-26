@@ -1,0 +1,19 @@
+/* Copyright 2026 Stanislav Makarov and contributors */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+.translation-original-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: min(80vh, 48rem);
+}
+
+.translation-original-column__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.55;
+}

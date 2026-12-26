@@ -48,6 +48,9 @@ public class SourceApiMapper {
         if (preview != null) {
             model.setTextPreview(preview);
         }
+        if (entity.getText() != null) {
+            model.setText(entity.getText());
+        }
         model.setAddedBy(articleApiMapper.toMemberRef(entity.getAddedBy()));
         return model;
     }
