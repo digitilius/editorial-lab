@@ -4,7 +4,8 @@
 import { AppShell, Badge, Group, NavLink, Stack, Text } from "@mantine/core";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
-import { UserMenu } from "../auth";
+import { useMe, UserMenu } from "../auth";
+import { firstActiveOfficeId } from "../digests/officeAccess";
 import { useLiveEvents, type LiveConnectionState } from "../events/useLiveEvents";
 
 function connectionBadge(state: LiveConnectionState) {
@@ -33,6 +34,10 @@ function connectionBadge(state: LiveConnectionState) {
 export function AppLayout() {
   const location = useLocation();
   const connectionState = useLiveEvents();
+  const { data: me } = useMe();
+  const digestsOfficeId = firstActiveOfficeId(me);
+  const digestsActive =
+    location.pathname.startsWith("/offices/") && location.pathname.includes("/digests");
 
   return (
     <AppShell header={{ height: 56 }} navbar={{ width: 220, breakpoint: "sm" }} padding="md">
@@ -54,6 +59,14 @@ export function AppLayout() {
               label="Материалы"
               active={location.pathname.startsWith("/articles")}
             />
+            {digestsOfficeId ? (
+              <NavLink
+                component={Link}
+                to={`/offices/${digestsOfficeId}/digests`}
+                label="Дайджесты"
+                active={digestsActive}
+              />
+            ) : null}
           </Stack>
         </AppShell.Section>
         <AppShell.Section>{connectionBadge(connectionState)}</AppShell.Section>

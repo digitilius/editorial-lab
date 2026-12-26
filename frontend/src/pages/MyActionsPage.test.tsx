@@ -162,6 +162,50 @@ describe("MyActionsPage", () => {
     expect(await screen.findByText("Действий нет")).toBeInTheDocument();
   });
 
+  it("links DIGEST actions to digest page with badge", async () => {
+    getMock.mockResolvedValue(
+      ok([
+        {
+          id: "d-action",
+          subjectType: "DIGEST",
+          subjectId: "digest-1",
+          subjectTitle: "Недельный дайджест",
+          office: { id: "o1", name: "Main" },
+          actionType: "digest_select",
+          createdAt: "2026-10-12T10:00:00Z",
+          deadline: isoDateLocal(tomorrow),
+        },
+      ]),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("row", { name: /Недельный дайджест/ })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Недельный дайджест/ });
+    expect(link).toHaveAttribute("href", "/offices/o1/digests/digest-1");
+    expect(screen.getByRole("table")).toHaveTextContent("Дайджест");
+  });
+
+  it("renders DIGEST without office as plain text", async () => {
+    getMock.mockResolvedValue(
+      ok([
+        {
+          id: "d-action",
+          subjectType: "DIGEST",
+          subjectId: "digest-1",
+          subjectTitle: "Дайджест без редакции",
+          office: null,
+          actionType: "digest_select",
+          createdAt: "2026-10-12T10:00:00Z",
+          deadline: null,
+        },
+      ]),
+    );
+
+    renderPage();
+    expect(await screen.findByText("Дайджест без редакции")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Дайджест без редакции" })).not.toBeInTheDocument();
+  });
+
   it("shows error and retries", async () => {
     getMock
       .mockResolvedValueOnce(err(500, { title: "Ошибка", detail: "boom", status: 500 }))
@@ -176,5 +220,38 @@ describe("MyActionsPage", () => {
 
     expect(await screen.findByText("Действий нет")).toBeInTheDocument();
     expect(getMock).toHaveBeenCalledTimes(2);
+  });
+  it("renders ARTICLE and DIGEST actions side by side with their own links", async () => {
+    getMock.mockResolvedValue(
+      ok([
+        {
+          id: "a-action",
+          subjectType: "ARTICLE",
+          subjectId: "art1",
+          subjectTitle: "Материал один",
+          office: { id: "o1", name: "Main" },
+          actionType: "review",
+          createdAt: "2026-10-12T10:00:00Z",
+          deadline: null,
+        },
+        {
+          id: "d-action",
+          subjectType: "DIGEST",
+          subjectId: "digest-1",
+          subjectTitle: "Недельный дайджест",
+          office: { id: "o1", name: "Main" },
+          actionType: "digest_select",
+          createdAt: "2026-10-12T10:00:00Z",
+          deadline: null,
+        },
+      ]),
+    );
+
+    renderPage();
+    const articleLink = await screen.findByRole("link", { name: "Материал один" });
+    expect(articleLink).toHaveAttribute("href", "/articles/art1");
+    const digestLink = screen.getByRole("link", { name: /Недельный дайджест/ });
+    expect(digestLink).toHaveAttribute("href", "/offices/o1/digests/digest-1");
+    expect(screen.getByText("Отбор для дайджеста")).toBeInTheDocument();
   });
 });
