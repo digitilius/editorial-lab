@@ -68,7 +68,7 @@ WHERE NOT EXISTS (
 INSERT INTO editlab_office_process (
   id, version, office_id, process_key, subject_type, trigger_type, cron, time_zone, is_default, active,
   created_by, created_date, last_modified_date)
-SELECT gen_random_uuid(), 1, o.id, 'digestCycle', 'DIGEST', 'SCHEDULED', '0 10 * * 3', 'Europe/Moscow', true, true,
+SELECT gen_random_uuid(), 1, o.id, 'digestCycle', 'DIGEST', 'SCHEDULED', '0 10 * * 3', 'Europe/Moscow', false, true,
   'bpms-ru-setup', now(), now()
 FROM _bpms_office o
 WHERE NOT EXISTS (
