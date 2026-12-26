@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 Stanislav Makarov and contributors
+  SPDX-License-Identifier: AGPL-3.0-only
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:flowable="http://flowable.org/bpmn" id="defs_digest_cycle" targetNamespace="http://www.flowable.org/processdef">
+  <collaboration id="collabDigest">
+    <participant id="poolDigest" name="Еженедельный дайджест bpms.ru" processRef="digestCycle" />
+  </collaboration>
+  <process id="digestCycle" name="Цикл дайджеста" isExecutable="true">
+    <documentation>Трек 9, контрактная диаграмма (9.0). Ключ процесса digestCycle; business key = digestId; subjectType = DIGEST. Старт без события в BPMN: ядро по db-scheduler (OfficeProcess trigger=SCHEDULED) создаёт Digest и стартует экземпляр с tenantId=officeId. Переменные старта (строки): digestId, officeId; после отбора ядро выставляет hasCandidates ('true'/'false'); опционально agentId — id членства агента офиса для аудита. После complete user task tSelect ядро сохраняет отметки пунктов, по каждому выбранному кандидату создаёт Article (перевод) и стартует отдельный экземпляр translationCycle с businessKey=articleId — без call activity и multi-instance в BPMN. Ветка «есть кандидаты» ведёт к endDone как нормальное завершение дайджест-процесса; параллельные процессы перевода — ответственность ядра.</documentation>
+    <startEvent id="start" name="Старт дайджеста">
+      <documentation>None start: фактический запуск из ядра (scheduler или ручной OfficeProcess). businessKey = digestId.</documentation>
+      <outgoing>f1</outgoing>
+    </startEvent>
+    <serviceTask id="stCollect" name="Собрать источники и подготовить дайджест" flowable:type="external-worker" flowable:topic="digest.collect">
+      <documentation>External worker topic digest.collect. Исполняет ExternalJobRunner от имени агента редакции (LLM gateway): обход OfficeFeedSource, формирование Digest и DigestItem.</documentation>
+      <incoming>f1</incoming>
+      <outgoing>f2</outgoing>
+    </serviceTask>
+    <userTask id="tSelect" name="Просмотреть дайджест и отметить кандидатов" flowable:candidateGroups="${officeId}:editor">
+      <documentation>Редактор отмечает пункты дайджеста (selected, translationMode full|summary, assistantNote). Complete задачи — через POST /digests/{id}/actions/{action}; ядро пишет hasCandidates и при 'true' создаёт Articles + стартует translationCycle.</documentation>
+      <incoming>f2</incoming>
+      <outgoing>f3</outgoing>
+    </userTask>
+    <exclusiveGateway id="gwCandidates" name="Есть кандидаты?" default="fHasCandidates">
+      <documentation>hasCandidates: строка 'false' → endNoCandidates; иначе (default) → endDone. Условие: ${hasCandidates == 'false'} на ветке «нет».</documentation>
+      <incoming>f3</incoming>
+      <outgoing>fNoCandidates</outgoing>
+      <outgoing>fHasCandidates</outgoing>
+    </exclusiveGateway>
+    <endEvent id="endNoCandidates" name="Завершено без переводов">
+      <documentation>Отмеченных материалов нет; цикл дайджеста закрыт.</documentation>
+      <incoming>fNoCandidates</incoming>
+    </endEvent>
+    <endEvent id="endDone" name="Отбор завершён">
+      <documentation>Кандидаты отмечены; ядро уже запустило (или запускает сразу после complete) экземпляры translationCycle на каждый выбранный пункт.</documentation>
+      <incoming>fHasCandidates</incoming>
+    </endEvent>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="stCollect" />
+    <sequenceFlow id="f2" sourceRef="stCollect" targetRef="tSelect" />
+    <sequenceFlow id="f3" sourceRef="tSelect" targetRef="gwCandidates" />
+    <sequenceFlow id="fNoCandidates" name="Нет кандидатов" sourceRef="gwCandidates" targetRef="endNoCandidates">
+      <conditionExpression xsi:type="tFormalExpression">${hasCandidates == 'false'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fHasCandidates" name="Есть кандидаты" sourceRef="gwCandidates" targetRef="endDone" />
+  </process>
+  <bpmndi:BPMNDiagram id="diagramDigest">
+    <bpmndi:BPMNPlane id="planeDigest" bpmnElement="collabDigest">
+      <bpmndi:BPMNShape id="poolDigest_di" bpmnElement="poolDigest" isHorizontal="true"><dc:Bounds x="60" y="30" width="920" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start" bioc:fill="#e9f4ed" bioc:stroke="#529563"><dc:Bounds x="100" y="112" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stCollect_di" bpmnElement="stCollect" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="180" y="90" width="160" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tSelect_di" bpmnElement="tSelect" bioc:fill="#edf1f9" bioc:stroke="#5971a6"><dc:Bounds x="390" y="90" width="180" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwCandidates_di" bpmnElement="gwCandidates" isMarkerVisible="true" bioc:fill="#fdf8e2" bioc:stroke="#ad8943"><dc:Bounds x="620" y="105" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endNoCandidates_di" bpmnElement="endNoCandidates" bioc:fill="#f9e9e9" bioc:stroke="#b1413c"><dc:Bounds x="730" y="60" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endDone_di" bpmnElement="endDone" bioc:fill="#f9e9e9" bioc:stroke="#b1413c"><dc:Bounds x="730" y="160" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="136" y="130" /><di:waypoint x="180" y="130" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="130" /><di:waypoint x="390" y="130" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="570" y="130" /><di:waypoint x="620" y="130" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fNoCandidates_di" bpmnElement="fNoCandidates"><di:waypoint x="645" y="105" /><di:waypoint x="645" y="78" /><di:waypoint x="730" y="78" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fHasCandidates_di" bpmnElement="fHasCandidates"><di:waypoint x="645" y="155" /><di:waypoint x="645" y="178" /><di:waypoint x="730" y="178" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
