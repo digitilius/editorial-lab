@@ -37,7 +37,10 @@ public class SafeUrlFetcher {
             HttpStatus.SC_TEMPORARY_REDIRECT,
             HttpStatus.SC_PERMANENT_REDIRECT);
 
-    private static final String ACCEPT = "text/html, application/xhtml+xml, text/plain;q=0.9";
+    private static final String ACCEPT =
+            "text/html, application/xhtml+xml, text/plain;q=0.9, "
+                    + "application/xml;q=0.8, text/xml;q=0.8, application/rss+xml;q=0.8, "
+                    + "application/atom+xml;q=0.8, application/feed+xml;q=0.8, */*;q=0.1";
 
     private final SourcesUrlProperties properties;
     private final CloseableHttpClient httpClient;
@@ -228,9 +231,19 @@ public class SafeUrlFetcher {
     }
 
     static boolean isAllowedMediaType(String mediaType) {
-        return mediaType.equals("text/html")
+        if (mediaType.equals("text/html")
                 || mediaType.equals("application/xhtml+xml")
-                || mediaType.equals("text/plain");
+                || mediaType.equals("text/plain")) {
+            return true;
+        }
+        if (mediaType.endsWith("+xml")) {
+            return true;
+        }
+        return mediaType.equals("application/xml")
+                || mediaType.equals("text/xml")
+                || mediaType.equals("application/rss+xml")
+                || mediaType.equals("application/atom+xml")
+                || mediaType.equals("application/rdf+xml");
     }
 
     private record HopResult(ClassicHttpResponse response, UrlFetchResult.Failure failure) {}

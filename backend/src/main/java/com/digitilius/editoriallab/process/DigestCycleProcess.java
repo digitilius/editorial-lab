@@ -12,6 +12,14 @@ public final class DigestCycleProcess {
     public static final String PROCESS_KEY = "digestCycle";
     public static final String TASK_SELECT = "tSelect";
 
+    public static final String VAR_DIGEST_ID = "digestId";
+    public static final String VAR_OFFICE_ID = "officeId";
+    public static final String VAR_AGENT_ID = "agentId";
+
+    public static final String ELEMENT_ST_COLLECT = "stCollect";
+
+    public static final String TOPIC_DIGEST_COLLECT = "digest.collect";
+
     private DigestCycleProcess() {
     }
 

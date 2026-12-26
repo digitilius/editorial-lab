@@ -3,6 +3,7 @@
 
 package com.digitilius.editoriallab.process.worker;
 
+import com.digitilius.editoriallab.process.DigestCycleProcess;
 import com.digitilius.editoriallab.process.EngineClient;
 import com.digitilius.editoriallab.process.EngineConflictException;
 import com.digitilius.editoriallab.process.EngineExternalJob;
@@ -274,6 +275,29 @@ class ExternalJobRunnerTest {
                 .fail(eq(job.id()), eq(WORKER_ID), anyString(), anyInt(), any());
 
         assertThatCode(() -> runner.pollOnce()).doesNotThrowAnyException();
+    }
+
+    @Test
+    void digestCollectJobCompletesWithVariables() throws Exception {
+        String topic = DigestCycleProcess.TOPIC_DIGEST_COLLECT;
+        when(handler.topic()).thenReturn(topic);
+        UUID digestId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        EngineExternalJob job = new EngineExternalJob(
+                "j-digest",
+                DigestCycleProcess.ELEMENT_ST_COLLECT,
+                "pi-digest",
+                "ex-digest",
+                TENANT,
+                3,
+                List.of(new EngineExternalJob.RestVariable(
+                        DigestCycleProcess.VAR_DIGEST_ID, "string", digestId.toString())));
+        when(engineClient.acquire(eq(topic), any(), anyInt(), eq(WORKER_ID))).thenReturn(List.of(job));
+        when(handler.handle(any())).thenReturn(new ExternalJobResult(Map.of("agentId", "agent-uuid")));
+        ExternalJobRunner digestRunner = newRunner(handler);
+
+        digestRunner.pollOnce();
+
+        verify(engineClient).complete(job.id(), WORKER_ID, Map.of("agentId", "agent-uuid"));
     }
 
     @Test

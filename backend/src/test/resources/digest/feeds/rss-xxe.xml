@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!DOCTYPE foo [
+  <!ENTITY xxe SYSTEM "file:///etc/passwd">
+]>
+<rss version="2.0">
+  <channel>
+    <title>&xxe;</title>
+    <item>
+      <title>Legitimate &xxe;</title>
+      <link>https://example.com/xxe-safe</link>
+      <description>Safe item</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!DOCTYPE rss SYSTEM "http://127.0.0.1:9/evil.dtd" [
+  <!ENTITY ext SYSTEM "file:///etc/hostname">
+]>
+<rss version="2.0">
+  <channel>
+    <title>External DTD &ext;</title>
+    <item>
+      <title>External DTD item &ext;</title>
+      <link>https://example.com/external-dtd</link>
+    </item>
+  </channel>
+</rss>
