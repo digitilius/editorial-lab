@@ -20,9 +20,11 @@ import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.TimeSource;
 import io.jmix.core.security.SystemAuthenticator;
+import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.Nullable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -48,6 +50,8 @@ import java.util.UUID;
 public class TaskProjection {
 
     private static final Logger log = LoggerFactory.getLogger(TaskProjection.class);
+
+    private static final int RECONCILE_MAX_ATTEMPTS = 3;
 
     private final EngineClient engineClient;
     private final DataManager dataManager;
@@ -121,8 +125,25 @@ public class TaskProjection {
             }
             boolean processFinished = finished;
             String resolvedEndId = endActivityId;
-            return Optional.ofNullable(requiresNew.execute(
-                    status -> apply(ref, active, processFinished, resolvedEndId)));
+            for (int attempt = 1; attempt <= RECONCILE_MAX_ATTEMPTS; attempt++) {
+                try {
+                    return Optional.ofNullable(requiresNew.execute(
+                            status -> apply(ref, active, processFinished, resolvedEndId)));
+                } catch (RuntimeException ex) {
+                    if (!isOptimisticLockConflict(ex)) {
+                        throw ex;
+                    }
+                    if (attempt == RECONCILE_MAX_ATTEMPTS) {
+                        throw ex;
+                    }
+                    log.info(
+                            "Optimistic lock during task projection for process {} (attempt {}/{}), retrying",
+                            processInstanceId,
+                            attempt,
+                            RECONCILE_MAX_ATTEMPTS);
+                }
+            }
+            throw new IllegalStateException("reconcile retry loop fell through");
         });
     }
 
@@ -230,8 +251,6 @@ public class TaskProjection {
             } else {
                 newState = endState.get();
             }
-        } else if (translationCycle) {
-            newState = ArticleState.DRAFT;
         }
 
         ArticleState oldState = article.getState();
@@ -366,6 +385,19 @@ public class TaskProjection {
                 dataManager.save(action);
             }
         }
+    }
+
+    private static boolean isOptimisticLockConflict(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof OptimisticLockException
+                    || current instanceof ObjectOptimisticLockingFailureException
+                    || current instanceof org.eclipse.persistence.exceptions.OptimisticLockException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     @Nullable
