@@ -195,8 +195,7 @@ class Step9BpmsRuAcceptanceIntegrationTest extends AbstractEngineIntegrationTest
                           {"index":0,"summary":"Кратко 1","recommendation":"Да"},
                           {"index":1,"summary":"Кратко 2","recommendation":"Да"},
                           {"index":2,"summary":"Кратко 3","recommendation":"Нет"}
-                        ]}"""),
-                null);
+                        ]}"""));
 
         Await.until(
                 () -> {
@@ -231,16 +230,13 @@ class Step9BpmsRuAcceptanceIntegrationTest extends AbstractEngineIntegrationTest
 
         fakeLlmGateway.enqueueSuccess(
                 "translation.draft.full",
-                "{\"document\":{\"type\":\"document\",\"content\":[]},\"plainText\":\"Перевод A.\"}",
-                null);
+                OBJECT_MAPPER.readTree("{\"document\":{\"type\":\"doc\",\"attrs\":{\"schemaVersion\":1},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"blockId\":\"b_e2ea000001\"},\"content\":[{\"type\":\"text\",\"text\":\"Перевод A.\"}]}]},\"plainText\":\"Перевод A.\"}"));
         fakeLlmGateway.enqueueSuccess(
                 "translation.draft.full",
-                "{\"document\":{\"type\":\"document\",\"content\":[]},\"plainText\":\"Перевод B.\"}",
-                null);
+                OBJECT_MAPPER.readTree("{\"document\":{\"type\":\"doc\",\"attrs\":{\"schemaVersion\":1},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"blockId\":\"b_e2eb000001\"},\"content\":[{\"type\":\"text\",\"text\":\"Перевод B.\"}]}]},\"plainText\":\"Перевод B.\"}"));
         fakeLlmGateway.enqueueSuccess(
                 "translation.revise",
-                "{\"document\":{\"type\":\"document\",\"content\":[]},\"plainText\":\"Перевод A v2.\"}",
-                null);
+                OBJECT_MAPPER.readTree("{\"document\":{\"type\":\"doc\",\"attrs\":{\"schemaVersion\":1},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"blockId\":\"b_e2ea000001\"},\"content\":[{\"type\":\"text\",\"text\":\"Перевод A v2.\"}]}]},\"plainText\":\"Перевод A v2.\"}"));
 
         runTranslationToPublished(articleA, true);
         runTranslationToPublished(articleB, false);
@@ -308,6 +304,7 @@ class Step9BpmsRuAcceptanceIntegrationTest extends AbstractEngineIntegrationTest
         Await.until(
                 () -> {
                     EngineExternalJobTestDriver.pollOnce(applicationContext);
+                    taskProjection.reconcileArticle(article.getId());
                     return reload(article).getState() == ArticleState.PUBLISHED;
                 },
                 Duration.ofSeconds(90),
