@@ -7,13 +7,21 @@ import com.digitilius.editoriallab.entity.PublicationTarget;
 import com.digitilius.editoriallab.publication.adapter.PublicationAdapterRegistry;
 import com.digitilius.editoriallab.process.worker.ExternalJobPermanentFailureException;
 import io.jmix.core.DataManager;
+import io.jmix.core.FetchPlan;
+import io.jmix.core.FetchPlanBuilder;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.UUID;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component("editlab_PublicationTargetResolver")
 public class PublicationTargetResolver {
+
+    private static final Consumer<FetchPlanBuilder> PUBLISH_TARGET_FETCH_PLAN = builder -> builder
+            .addFetchPlan(FetchPlan.BASE)
+            .add("office", FetchPlan.BASE)
+            .add("credentialsEncrypted");
 
     private final DataManager dataManager;
     private final PublicationAdapterRegistry adapterRegistry;
@@ -33,6 +41,7 @@ public class PublicationTargetResolver {
                             + "where t.office.id = :officeId and t.targetKey = :key")
                     .parameter("officeId", officeId)
                     .parameter("key", processTargetKey.strip())
+                    .fetchPlan(PUBLISH_TARGET_FETCH_PLAN)
                     .optional()
                     .orElse(null);
             if (target == null) {
@@ -44,7 +53,7 @@ public class PublicationTargetResolver {
         if (publicationTargetId != null) {
             PublicationTarget target = dataManager.load(PublicationTarget.class)
                     .id(publicationTargetId)
-                    .fetchPlan(fp -> fp.add("office"))
+                    .fetchPlan(PUBLISH_TARGET_FETCH_PLAN)
                     .optional()
                     .orElse(null);
             if (target == null) {
@@ -60,6 +69,7 @@ public class PublicationTargetResolver {
                 .query("select t from editlab_PublicationTarget t where t.office.id = :officeId "
                         + "and (t.active = true or t.active is null)")
                 .parameter("officeId", officeId)
+                .fetchPlan(PUBLISH_TARGET_FETCH_PLAN)
                 .list();
         if (active.isEmpty()) {
             return Resolution.manual("no active publication target configured");
