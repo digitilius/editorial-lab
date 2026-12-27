@@ -651,6 +651,17 @@ public class VersionService {
     }
 
     private int nextVersionNumber(Article article) {
+        // A translation return stores the editor note as a HANDOVER version without moving the
+        // current-version pointer, so the next number must follow the highest stored number.
+        Integer maxNumber = dataManager.loadValue(
+                        "select max(v.number) from editlab_TextVersion v where v.article.id = :id",
+                        Integer.class)
+                .parameter("id", article.getId())
+                .optional()
+                .orElse(null);
+        if (maxNumber != null) {
+            return maxNumber + 1;
+        }
         TextVersion current = article.getCurrentVersion();
         return current == null ? 1 : current.getNumber() + 1;
     }

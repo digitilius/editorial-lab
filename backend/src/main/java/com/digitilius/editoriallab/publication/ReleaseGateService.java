@@ -98,7 +98,8 @@ public class ReleaseGateService {
                 .parameter("actionType", WorkActionType.PROOFREAD.getId())
                 .parameter("status", WorkActionStatus.DONE.getId())
                 .maxResults(1)
-                .fetchPlan(fp -> fp.add("membership", m -> m.addFetchPlan(FetchPlan.INSTANCE_NAME).add("user")))
+                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
+                        .add("membership", m -> m.addFetchPlan(FetchPlan.INSTANCE_NAME).add("user")))
                 .list();
         if (done.isEmpty()) {
             return null;

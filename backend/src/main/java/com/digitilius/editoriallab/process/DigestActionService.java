@@ -21,6 +21,8 @@ import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
@@ -152,13 +154,33 @@ public class DigestActionService {
         digest.setStatus(DigestStatus.COMPLETED);
         Digest savedDigest = systemAuthenticator.withSystem(() -> dataManager.save(digest));
 
+        // The digest row stays locked (PESSIMISTIC_WRITE) until this transaction commits, and the
+        // reconciliation reads that row in a REQUIRES_NEW transaction. Running it here would wait on
+        // our own lock forever (HSQLDB has no lock timeout), so reconcile only after the commit.
+        reconcileAfterCommit(processInstanceId);
+
+        return new CompletionResult(savedDigest);
+    }
+
+    private void reconcileAfterCommit(String processInstanceId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    reconcile(processInstanceId);
+                }
+            });
+        } else {
+            reconcile(processInstanceId);
+        }
+    }
+
+    private void reconcile(String processInstanceId) {
         try {
             systemAuthenticator.withSystem(() -> taskProjection.reconcileProcessInstance(processInstanceId));
         } catch (EngineException e) {
             throw engineUnavailable();
         }
-
-        return new CompletionResult(savedDigest);
     }
 
     private boolean hasActiveTranslationProcess(UUID officeId) {
