@@ -34,6 +34,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,6 +129,22 @@ class WaveCompletionServiceTest {
         removeFresh(membership);
         removeFresh(office);
         office = null;
+    }
+
+    @Test
+    void worksWithoutAuthenticatedSecurityContext() {
+        SecurityContext previous = SecurityContextHolder.getContext();
+        try {
+            SecurityContextHolder.clearContext();
+            assertThatCode(() -> waveCompletionService.isWaveFinished(article.getId(), 1))
+                    .doesNotThrowAnyException();
+            assertThatCode(() -> waveCompletionService.hasActiveWaveRuns(article.getId(), version.getId(), 1))
+                    .doesNotThrowAnyException();
+            assertThatCode(() -> waveCompletionService.notifyIfFinished(article.getId(), 1))
+                    .doesNotThrowAnyException();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     @Test

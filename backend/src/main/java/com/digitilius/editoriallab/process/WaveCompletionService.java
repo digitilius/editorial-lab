@@ -7,6 +7,7 @@ import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.CheckRunStatus;
 import io.jmix.core.DataManager;
 import io.jmix.core.FetchPlan;
+import io.jmix.core.security.SystemAuthenticator;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -23,25 +24,32 @@ public class WaveCompletionService {
     private final DataManager dataManager;
     private final EngineClient engineClient;
     private final EngineProperties engineProperties;
+    private final SystemAuthenticator systemAuthenticator;
 
     public WaveCompletionService(
-            DataManager dataManager, EngineClient engineClient, EngineProperties engineProperties) {
+            DataManager dataManager,
+            EngineClient engineClient,
+            EngineProperties engineProperties,
+            SystemAuthenticator systemAuthenticator) {
         this.dataManager = dataManager;
         this.engineClient = engineClient;
         this.engineProperties = engineProperties;
+        this.systemAuthenticator = systemAuthenticator;
     }
 
     public boolean isWaveFinished(UUID articleId, int wave) {
-        Article article = dataManager.load(Article.class)
-                .id(articleId)
-                .fetchPlan(fetchPlanBuilder -> fetchPlanBuilder.add("currentVersion", FetchPlan.INSTANCE_NAME))
-                .optional()
-                .orElse(null);
-        if (article == null || article.getCurrentVersion() == null) {
-            return false;
-        }
-        UUID textVersionId = article.getCurrentVersion().getId();
-        return !hasActiveWaveRuns(articleId, textVersionId, wave);
+        return systemAuthenticator.withSystem(() -> {
+            Article article = dataManager.load(Article.class)
+                    .id(articleId)
+                    .fetchPlan(fetchPlanBuilder -> fetchPlanBuilder.add("currentVersion", FetchPlan.INSTANCE_NAME))
+                    .optional()
+                    .orElse(null);
+            if (article == null || article.getCurrentVersion() == null) {
+                return false;
+            }
+            UUID textVersionId = article.getCurrentVersion().getId();
+            return !hasActiveWaveRuns(articleId, textVersionId, wave);
+        });
     }
 
     /**
@@ -49,7 +57,7 @@ public class WaveCompletionService {
      * {@link CheckRunStatus#RUNNING} run. Runs with {@code wave == null} (self-check) are excluded.
      */
     public boolean hasActiveWaveRuns(UUID articleId, UUID textVersionId, int wave) {
-        return dataManager.loadValue(
+        return systemAuthenticator.withSystem(() -> dataManager.loadValue(
                         "select r.id from editlab_CheckRun r "
                                 + "where r.article.id = :articleId "
                                 + "and r.textVersion.id = :textVersionId "
@@ -63,7 +71,7 @@ public class WaveCompletionService {
                 .parameter("running", CheckRunStatus.RUNNING.getId())
                 .maxResults(1)
                 .optional()
-                .isPresent();
+                .isPresent());
     }
 
     /**
@@ -78,29 +86,31 @@ public class WaveCompletionService {
             return;
         }
         try {
-            if (!isWaveFinished(articleId, wave)) {
-                return;
-            }
-            Article article = dataManager.load(Article.class)
-                    .id(articleId)
-                    .fetchPlan(fetchPlanBuilder -> fetchPlanBuilder.add("office", FetchPlan.INSTANCE_NAME))
-                    .optional()
-                    .orElse(null);
-            if (article == null || article.getOffice() == null) {
-                return;
-            }
-            UUID officeId = article.getOffice().getId();
-            MessageCorrelationResult result = engineClient.correlateMessage(
-                    officeId.toString(),
-                    articleId.toString(),
-                    ArticleCycleProcess.MESSAGE_RUNS_FINISHED,
-                    Map.of());
-            if (result == MessageCorrelationResult.DELIVERED) {
-                log.debug("Correlated runsFinished for article {}", articleId);
-            } else {
-                log.debug(
-                        "runsFinished correlation for article {}: {}", articleId, result);
-            }
+            systemAuthenticator.withSystem(() -> {
+                if (!isWaveFinished(articleId, wave)) {
+                    return null;
+                }
+                Article article = dataManager.load(Article.class)
+                        .id(articleId)
+                        .fetchPlan(fetchPlanBuilder -> fetchPlanBuilder.add("office", FetchPlan.INSTANCE_NAME))
+                        .optional()
+                        .orElse(null);
+                if (article == null || article.getOffice() == null) {
+                    return null;
+                }
+                UUID officeId = article.getOffice().getId();
+                MessageCorrelationResult result = engineClient.correlateMessage(
+                        officeId.toString(),
+                        articleId.toString(),
+                        ArticleCycleProcess.MESSAGE_RUNS_FINISHED,
+                        Map.of());
+                if (result == MessageCorrelationResult.DELIVERED) {
+                    log.debug("Correlated runsFinished for article {}", articleId);
+                } else {
+                    log.debug("runsFinished correlation for article {}: {}", articleId, result);
+                }
+                return null;
+            });
         } catch (EngineException e) {
             log.warn("runsFinished correlation failed for article {}: {}", articleId, e.getMessage());
         } catch (RuntimeException e) {

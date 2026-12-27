@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/412-scheduled-tasks-task-data-bytea.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="1">
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'scheduled_tasks'
+                  AND column_name = 'task_data'
+                  AND udt_name &lt;&gt; 'bytea'
+            </sqlCheck>
+        </preConditions>
+        <sql>ALTER TABLE scheduled_tasks ALTER COLUMN task_data TYPE bytea USING NULL;</sql>
+    </changeSet>
+</databaseChangeLog>

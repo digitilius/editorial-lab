@@ -32,7 +32,9 @@ public class HtmlMainContentExtractor {
         } catch (java.io.IOException exception) {
             return new Extracted("", null);
         }
-        document.select("script, style, nav, header, footer, aside, noscript").remove();
+        document.select(
+                        "script, style, nav, header, footer, aside, noscript, svg, template, iframe, form, button")
+                .remove();
         Element root = document.selectFirst("article");
         if (root == null) {
             root = document.selectFirst("main");

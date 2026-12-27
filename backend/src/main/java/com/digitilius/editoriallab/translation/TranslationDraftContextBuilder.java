@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -25,6 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Component("editlab_TranslationDraftContextBuilder")
 public class TranslationDraftContextBuilder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TranslationDraftContextBuilder.class);
 
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
@@ -57,10 +61,19 @@ public class TranslationDraftContextBuilder {
                 .orElseThrow(() -> new IllegalStateException("Article not found: " + articleId)));
 
         String promptCode = promptCodeForMode(article.getTranslationMode());
+        String referenceText = nullToEmpty(original.title()) + "\n" + nullToEmpty(original.text());
+        String glossaryJson = glossaryLoader.glossaryJson(officeId, referenceText);
+        String styleJson = styleVar(officeId);
+        LOG.info(
+                "Translation prompt sizes articleId={} originalChars={} glossaryChars={} styleChars={}",
+                articleId,
+                originalJson(original).length(),
+                glossaryJson.length(),
+                styleJson.length());
         Map<String, Object> vars = new HashMap<>();
         vars.put("original", originalJson(original));
-        vars.put("glossary", glossaryLoader.glossaryJson(officeId));
-        vars.put("style", styleVar(officeId));
+        vars.put("glossary", glossaryJson);
+        vars.put("style", styleJson);
         vars.put("mode", modeVar(article.getTranslationMode()));
         vars.put("assistantNote", assistantNote(article.getDigestItem()));
         vars.put("sourceLanguage", sourceLanguage(article.getSourceLanguage()));
@@ -119,5 +132,9 @@ public class TranslationDraftContextBuilder {
             return "";
         }
         return officeStyleguideService.renderPromptBlock(officeId);
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 }
