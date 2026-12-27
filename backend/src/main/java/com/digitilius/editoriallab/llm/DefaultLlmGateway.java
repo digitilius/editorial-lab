@@ -317,7 +317,8 @@ public class DefaultLlmGateway implements LlmGateway {
                     0,
                     latency,
                     attempt,
-                    errorCode);
+                    errorCode,
+                    LlmErrorSummary.summarize(failure));
             LlmException mapped = mapOutcome(outcome, failure, allowTransientRetries);
             if (outcome.kind() == LlmErrorClassifier.OutcomeKind.BYOK_AUTH) {
                 byokKeyFailedNotifier.onByokAuthFailure(ctx.officeId(), resolved);

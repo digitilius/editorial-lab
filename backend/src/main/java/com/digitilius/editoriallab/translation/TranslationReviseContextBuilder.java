@@ -26,6 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -34,6 +36,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Component("editlab_TranslationReviseContextBuilder")
 public class TranslationReviseContextBuilder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TranslationReviseContextBuilder.class);
 
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
@@ -81,11 +85,20 @@ public class TranslationReviseContextBuilder {
                 throw new IllegalStateException("Article has no committed version: " + articleId);
             }
 
+            String referenceText = nullToEmpty(original.title()) + "\n" + nullToEmpty(original.text());
+            String glossaryJson = glossaryLoader.glossaryJson(officeId, referenceText);
+            String styleJson = styleVar(officeId);
+            LOG.info(
+                    "Translation prompt sizes articleId={} originalChars={} glossaryChars={} styleChars={}",
+                    articleId,
+                    originalJson(original).length(),
+                    glossaryJson.length(),
+                    styleJson.length());
             Map<String, Object> vars = new HashMap<>();
             vars.put("original", originalJson(original));
             vars.put("translation", translationJson(current));
-            vars.put("glossary", glossaryLoader.glossaryJson(officeId));
-            vars.put("style", styleVar(officeId));
+            vars.put("glossary", glossaryJson);
+            vars.put("style", styleJson);
             vars.put("mode", TranslationDraftContextBuilder.modeVarStatic(article.getTranslationMode()));
             vars.put("assistantNote", TranslationDraftContextBuilder.assistantNoteStatic(article.getDigestItem()));
             vars.put(
@@ -239,5 +252,9 @@ public class TranslationReviseContextBuilder {
             return "";
         }
         return officeStyleguideService.renderPromptBlock(officeId);
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 }

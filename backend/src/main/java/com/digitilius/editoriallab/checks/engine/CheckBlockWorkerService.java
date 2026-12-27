@@ -20,6 +20,7 @@ import com.digitilius.editoriallab.checks.spi.CheckBlock;
 import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.CheckRunStatus;
 import com.digitilius.editoriallab.entity.CheckType;
+import com.digitilius.editoriallab.llm.LlmErrorSummary;
 import com.digitilius.editoriallab.llm.LlmGateway;
 import io.jmix.core.security.SystemAuthenticator;
 import com.digitilius.editoriallab.service.EventLog;
@@ -127,8 +128,10 @@ public class CheckBlockWorkerService {
             lifecycle.completeBlockSkipped(
                     runId, blockDescriptorId, e.blockStatus(), expectedBlockIds, eventLog);
         } catch (CheckBlockException e) {
+            logFailureDetail(runId, blockDescriptorId, e);
             markBlockFailed(runId, blockDescriptorId, e.getMessage(), true, expectedBlockIds);
         } catch (RuntimeException e) {
+            logFailureDetail(runId, blockDescriptorId, e);
             markBlockFailed(runId, blockDescriptorId, e.getMessage(), true, expectedBlockIds);
         }
     }
@@ -218,6 +221,17 @@ public class CheckBlockWorkerService {
 
     private List<String> expectedIds(UUID runId) {
         return lifecycle.expectedBlockDescriptorIds(runId, registry);
+    }
+
+    private void logFailureDetail(UUID runId, String blockDescriptorId, Throwable failure) {
+        String errorDetail = LlmErrorSummary.summarize(failure);
+        if (!errorDetail.isBlank()) {
+            log.warn(
+                    "Check block {} failed for run {} errorDetail={}",
+                    blockDescriptorId,
+                    runId,
+                    errorDetail);
+        }
     }
 
     /** Carries a checked {@link CheckBlockException} out of the system-authenticated block task. */

@@ -4,6 +4,7 @@
 package com.digitilius.editoriallab.translation;
 
 import com.digitilius.editoriallab.document.DocumentProcessor;
+import com.digitilius.editoriallab.document.DocumentValidationException;
 import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.Purpose;
@@ -19,6 +20,8 @@ import io.jmix.core.FetchPlan;
 import io.jmix.core.security.SystemAuthenticator;
 import java.util.Objects;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -28,6 +31,8 @@ import tools.jackson.databind.JsonNode;
 @Service("editlab_TranslationReviseService")
 public class TranslationReviseService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(TranslationReviseService.class);
+
     private final DataManager dataManager;
     private final SystemAuthenticator systemAuthenticator;
     private final TranslationOriginalTextService originalTextService;
@@ -35,6 +40,7 @@ public class TranslationReviseService {
     private final TranslationReviseJobIdempotency jobIdempotency;
     private final LlmGateway llmGateway;
     private final DocumentProcessor documentProcessor;
+    private final TranslationDocumentSanitizer documentSanitizer;
     private final VersionService versionService;
     private final TransactionTemplate readTransaction;
     private final TransactionTemplate writeTransaction;
@@ -47,6 +53,7 @@ public class TranslationReviseService {
             TranslationReviseJobIdempotency jobIdempotency,
             LlmGateway llmGateway,
             DocumentProcessor documentProcessor,
+            TranslationDocumentSanitizer documentSanitizer,
             VersionService versionService,
             PlatformTransactionManager transactionManager) {
         this.dataManager = dataManager;
@@ -56,6 +63,7 @@ public class TranslationReviseService {
         this.jobIdempotency = jobIdempotency;
         this.llmGateway = llmGateway;
         this.documentProcessor = documentProcessor;
+        this.documentSanitizer = documentSanitizer;
         this.versionService = versionService;
         this.readTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -145,10 +153,19 @@ public class TranslationReviseService {
             throw new Exception("Translation revise LLM response has no document object");
         }
         try {
-            NormalizedDocument normalized = documentProcessor.normalize(documentNode);
+            NormalizedDocument normalized =
+                    documentProcessor.normalize(documentSanitizer.sanitize(documentNode));
             return documentProcessor.canonicalJson().canonicalize(normalized.document());
+        } catch (DocumentValidationException validationFailure) {
+            TranslationDocumentSanitizer.logNormalizationFailure(LOG, validationFailure);
+            String reason = TranslationDocumentSanitizer.conciseReason(validationFailure);
+            throw new Exception("Translation revise document normalization failed: " + reason, validationFailure);
         } catch (RuntimeException normalizeFailure) {
-            throw new Exception("Translation revise document normalization failed", normalizeFailure);
+            LOG.warn("Translation revise document normalization failed: {}", normalizeFailure.getMessage());
+            throw new Exception(
+                    "Translation revise document normalization failed: "
+                            + (normalizeFailure.getMessage() == null ? "unknown error" : normalizeFailure.getMessage()),
+                    normalizeFailure);
         }
     }
 
