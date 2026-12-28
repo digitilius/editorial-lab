@@ -3,5 +3,7 @@
 
 package com.digitilius.editoriallab.api.invite;
 
-public record AcceptInviteResponse(String username, String loginHint) {
+import jakarta.validation.constraints.NotNull;
+
+public record AcceptInviteResponse(@NotNull String username, @NotNull String loginHint) {
 }
