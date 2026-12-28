@@ -40,6 +40,8 @@ The copy of `.env.example` is required: `ENGINE_APP_PASSWORD` and `ENGINE_ADMIN_
 
 The editorial app (SPA) is at <http://localhost:3000>; sign in as the seed users `anna` or `masha`. The first-slice check is described in [docs/step-1.8-status.md](docs/step-1.8-status.md).
 
+Admin quick start for invites (in Russian): [docs/getting-started-admin.ru.md](docs/getting-started-admin.ru.md).
+
 The Jmix admin UI is at <http://127.0.0.1:8090>; log in as `admin` / `admin` (a development-only seed user). Check the health endpoints:
 
 ```bash
