@@ -898,6 +898,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Публичный статус приглашения по токену */
+        get: operations["getInviteStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Регистрация по приглашению и автосоздание личной редакции */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -968,7 +1002,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION" | "UNAUTHENTICATED" | "NO_MEMBERSHIP" | "ROLE_REQUIRED" | "NOT_FOUND" | "DRAFT_DIRTY" | "NOT_ASSIGNEE" | "STALE_REVISION" | "TRANSITION_BLOCKED" | "UNKNOWN_NODE" | "SCHEMA_VERSION" | "QUOTA_EXCEEDED" | "NO_APPROVED_PROMPT" | "BYOK_KEY_FAILED" | "RATE_LIMITED" | "CONFLICT" | "NOT_IMPLEMENTED" | "ENGINE_UNAVAILABLE";
+        ErrorCode: "VALIDATION" | "UNAUTHENTICATED" | "NO_MEMBERSHIP" | "ROLE_REQUIRED" | "NOT_FOUND" | "DRAFT_DIRTY" | "NOT_ASSIGNEE" | "STALE_REVISION" | "TRANSITION_BLOCKED" | "UNKNOWN_NODE" | "SCHEMA_VERSION" | "QUOTA_EXCEEDED" | "NO_APPROVED_PROMPT" | "BYOK_KEY_FAILED" | "RATE_LIMITED" | "CONFLICT" | "NOT_IMPLEMENTED" | "ENGINE_UNAVAILABLE" | "INVITE_NOT_AVAILABLE";
         Blocker: {
             /** @enum {string} */
             kind: "finding" | "run" | "requirement" | "other";
@@ -1738,6 +1772,21 @@ export interface components {
             seq?: number;
             message?: components["schemas"]["ChatMessage"];
         };
+        /** @enum {string} */
+        PublicInviteStatus: "VALID" | "EXPIRED" | "EXHAUSTED" | "DISABLED" | "NOT_FOUND";
+        InviteStatusResponse: {
+            status: components["schemas"]["PublicInviteStatus"];
+        };
+        AcceptInviteRequest: {
+            name: string;
+            /** Format: email */
+            email: string;
+            password: string;
+        };
+        AcceptInviteResponse: {
+            username: string;
+            loginHint: string;
+        };
         mark: {
             /** @enum {unknown} */
             type: "bold" | "italic" | "code" | "link" | "strike" | "subscript" | "superscript";
@@ -2123,6 +2172,15 @@ export interface components {
         };
         /** @description 409 — DRAFT_DIRTY / NOT_ASSIGNEE / STALE_REVISION / CONFLICT */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 410 — INVITE_NOT_AVAILABLE */
+        Gone: {
             headers: {
                 [name: string]: unknown;
             };
@@ -4331,6 +4389,61 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getInviteStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description Запрет кэширования статуса приглашения */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteStatusResponse"];
+                };
+            };
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptInviteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+            429: components["responses"]["TooMany"];
         };
     };
 }

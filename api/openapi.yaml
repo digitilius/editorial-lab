@@ -36,6 +36,8 @@ tags:
   description: дайджест и отбор кандидатов
 - name: glossary
   description: термины глоссария и журнал решений
+- name: invites
+  description: приглашения и регистрация по ссылке
 paths:
   /me:
     get:
@@ -1862,6 +1864,71 @@ paths:
                 $ref: '#/components/schemas/SseEvent'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /invites/{token}:
+    get:
+      operationId: getInviteStatus
+      tags:
+      - invites
+      summary: Публичный статус приглашения по токену
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              description: Запрет кэширования статуса приглашения
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteStatusResponse'
+  /invites/{token}/accept:
+    post:
+      operationId: acceptInvite
+      tags:
+      - invites
+      summary: Регистрация по приглашению и автосоздание личной редакции
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInviteRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptInviteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/TooMany'
 components:
   securitySchemes:
     oauth2:
@@ -1949,6 +2016,12 @@ components:
             $ref: '#/components/schemas/Problem'
     Conflict:
       description: 409 — DRAFT_DIRTY / NOT_ASSIGNEE / STALE_REVISION / CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Gone:
+      description: 410 — INVITE_NOT_AVAILABLE
       content:
         application/problem+json:
           schema:
@@ -2225,6 +2298,7 @@ components:
       - CONFLICT
       - NOT_IMPLEMENTED
       - ENGINE_UNAVAILABLE
+      - INVITE_NOT_AVAILABLE
     Blocker:
       type: object
       properties:
@@ -3924,3 +3998,48 @@ components:
           $ref: '#/components/schemas/ChatMessage'
       required:
       - type
+
+    PublicInviteStatus:
+      type: string
+      enum:
+      - VALID
+      - EXPIRED
+      - EXHAUSTED
+      - DISABLED
+      - NOT_FOUND
+    InviteStatusResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicInviteStatus'
+      required:
+      - status
+    AcceptInviteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 64
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+      required:
+      - name
+      - email
+      - password
+    AcceptInviteResponse:
+      type: object
+      properties:
+        username:
+          type: string
+        loginHint:
+          type: string
+      required:
+      - username
+      - loginHint

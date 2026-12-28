@@ -21,8 +21,8 @@ class QuotaHookTest {
     QuotaHook quotaHook;
 
     @Test
-    void defaultHookAllowsSpend() {
-        assertThat(quotaHook).isInstanceOf(AllowAllQuotaHook.class);
+    void primaryHookAllowsSpendForUnknownOffice() {
+        assertThat(quotaHook).isInstanceOf(InvitedOfficeQuotaHook.class);
         assertThat(quotaHook.canSpend(UUID.randomUUID(), Purpose.CHECK, false)).isEqualTo(QuotaDecision.ALLOW);
     }
 }
