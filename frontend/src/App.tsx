@@ -26,6 +26,8 @@ import { MyActionsPage } from "./pages/MyActionsPage";
 import { ReleaseGatePage } from "./pages/ReleaseGatePage";
 import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
+import { InvitePage } from "./onboarding/InvitePage";
+import { OnboardingPlaceholderPage } from "./onboarding/OnboardingPlaceholderPage";
 
 function PublicLayout() {
   return (
@@ -52,6 +54,7 @@ export function App() {
         <Route element={<PublicLayout />}>
           <Route path="/oauth2/callback" element={<CallbackPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
+          <Route path="/invite/:token" element={<InvitePage />} />
           {import.meta.env.DEV && DevFindingsPage ? (
             <Route
               path="/__dev/findings"
@@ -78,6 +81,7 @@ export function App() {
             <Route path="/offices/:officeId/glossary" element={<GlossaryWorkspacePage />} />
             <Route path="/offices/:officeId/glossary/journal" element={<GlossaryJournalPage />} />
             <Route path="/glossary-entries/:entryId/review" element={<GlossaryEntryReviewPage />} />
+            <Route path="/onboarding" element={<OnboardingPlaceholderPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
