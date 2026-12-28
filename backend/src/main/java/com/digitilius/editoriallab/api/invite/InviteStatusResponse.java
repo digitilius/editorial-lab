@@ -3,5 +3,7 @@
 
 package com.digitilius.editoriallab.api.invite;
 
-public record InviteStatusResponse(PublicInviteStatus status) {
+import jakarta.validation.constraints.NotNull;
+
+public record InviteStatusResponse(@NotNull PublicInviteStatus status) {
 }
