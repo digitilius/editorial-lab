@@ -40,6 +40,8 @@ docker compose up -d --build --wait
 
 Редакционное приложение (SPA) доступно на <http://localhost:3000>; входите пользователями сида `anna` или `masha`. Проверка первого среза описана в [docs/step-1.8-status.ru.md](docs/step-1.8-status.ru.md).
 
+Быстрый старт администратора (приглашения знакомых): [docs/getting-started-admin.ru.md](docs/getting-started-admin.ru.md).
+
 Админка Jmix доступна на <http://127.0.0.1:8090>; войдите как `admin` / `admin` (пользователь только для разработки). Проверить состояние сервисов можно так:
 
 ```bash
