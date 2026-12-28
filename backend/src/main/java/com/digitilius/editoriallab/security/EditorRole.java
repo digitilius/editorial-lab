@@ -8,6 +8,7 @@ import com.digitilius.editoriallab.entity.Digest;
 import com.digitilius.editoriallab.entity.DigestItem;
 import com.digitilius.editoriallab.entity.Dictionary;
 import com.digitilius.editoriallab.entity.DictionaryEntry;
+import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EditorialMemory;
 import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.OfficeSettings;
@@ -46,6 +47,9 @@ public interface EditorRole extends MemberRole {
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
     @EntityPolicy(entityClass = DictionaryEntry.class,
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
+    @EntityPolicy(entityClass = EditorialOffice.class, actions = {EntityPolicyAction.UPDATE})
+    @EntityAttributePolicy(entityClass = EditorialOffice.class, attributes = "workMode",
+            action = EntityAttributePolicyAction.MODIFY)
     @EntityPolicy(entityClass = OfficeSettings.class,
             actions = {EntityPolicyAction.CREATE, EntityPolicyAction.UPDATE, EntityPolicyAction.DELETE})
     @EntityPolicy(entityClass = EditorialMemory.class,

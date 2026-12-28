@@ -21,7 +21,10 @@ import com.digitilius.editoriallab.api.generated.model.PublicationTarget;
 import com.digitilius.editoriallab.api.generated.model.PublicationTargetCreate;
 import com.digitilius.editoriallab.api.generated.model.GlossaryDecision;
 import com.digitilius.editoriallab.api.generated.model.GlossaryDecisionCreate;
+import com.digitilius.editoriallab.api.generated.model.OfficeWorkMode;
+import com.digitilius.editoriallab.api.generated.model.OfficeWorkModePatch;
 import com.digitilius.editoriallab.api.service.OfficeSettingsApiService;
+import com.digitilius.editoriallab.api.service.OfficeWorkModeApiService;
 import com.digitilius.editoriallab.security.CurrentUserService;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +42,7 @@ public class OfficeController implements OfficeApi {
     private final ModelConnectionApiService modelConnectionApiService;
     private final GlossaryDecisionsApiService glossaryDecisionsApiService;
     private final PublicationTargetsApiService publicationTargetsApiService;
+    private final OfficeWorkModeApiService officeWorkModeApiService;
 
     public OfficeController(CurrentUserService currentUserService,
                             OfficeSettingsApiService officeSettingsApiService,
@@ -46,7 +50,8 @@ public class OfficeController implements OfficeApi {
                             MemoryApiService memoryApiService,
                             ModelConnectionApiService modelConnectionApiService,
                             GlossaryDecisionsApiService glossaryDecisionsApiService,
-                            PublicationTargetsApiService publicationTargetsApiService) {
+                            PublicationTargetsApiService publicationTargetsApiService,
+                            OfficeWorkModeApiService officeWorkModeApiService) {
         this.currentUserService = currentUserService;
         this.officeSettingsApiService = officeSettingsApiService;
         this.dictionaryApiService = dictionaryApiService;
@@ -54,6 +59,7 @@ public class OfficeController implements OfficeApi {
         this.modelConnectionApiService = modelConnectionApiService;
         this.glossaryDecisionsApiService = glossaryDecisionsApiService;
         this.publicationTargetsApiService = publicationTargetsApiService;
+        this.officeWorkModeApiService = officeWorkModeApiService;
     }
 
     @Override
@@ -130,6 +136,12 @@ public class OfficeController implements OfficeApi {
     @Override
     public OfficeSettings putSettings(UUID id, OfficeSettings officeSettings) {
         return officeSettingsApiService.putSettings(currentUserService.requireUserId(), id, officeSettings);
+    }
+
+    @Override
+    public OfficeWorkMode patchOfficeWorkMode(UUID id, OfficeWorkModePatch officeWorkModePatch) {
+        return officeWorkModeApiService.patchWorkMode(
+                currentUserService.requireUserId(), id, officeWorkModePatch);
     }
 
     @Override

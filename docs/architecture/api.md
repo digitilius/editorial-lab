@@ -6,8 +6,9 @@
 ## Я и редакции
 | Метод | Путь | Что |
 |---|---|---|
-| GET | `/me` | профиль, членства (редакция + роль) |
+| GET | `/me` | профиль, членства (редакция + роль, `workMode`, `demoArticleId`), онбординг (`onboarding`: `state`, `preferredStartFlow`) |
 | PATCH | `/me` | имя и фамилия (`firstName`, `lastName`), пароль, редакция по умолчанию (`defaultOffice`; решено Станиславом, 2026-12-12, прежде `currentOffice`). Текущая редакция берётся из пути `/offices/{id}/…`, а не из профиля |
+| PATCH | `/me/onboarding` | завершить или пропустить онбординг: `state` (`DONE` \| `SKIPPED`), опционально `preferredStartFlow`, `workMode` (только для редактора редакции по умолчанию) |
 
 ## Мои действия и материалы
 | Метод | Путь | Что |
@@ -73,6 +74,7 @@
 | Метод | Путь | Что |
 |---|---|---|
 | GET/PUT | `/offices/{id}/settings` | типографика, включённые проверки |
+| PATCH | `/offices/{id}/work-mode` | режим работы редакции (`SOLO` \| `TEAM`), только editor |
 | GET/POST, PATCH/DELETE | `/offices/{id}/dictionaries`, `/offices/{id}/dictionaries/{d}` | справочники: стайлгайд, глоссарий, стоп-слова |
 | GET/POST, PATCH/DELETE | `/offices/{id}/dictionaries/{d}/entries`, `…/entries/{e}` | записи справочника |
 | GET | `/offices/{id}/memory` | «больше не показывать»: список |

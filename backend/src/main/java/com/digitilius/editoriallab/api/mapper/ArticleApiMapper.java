@@ -12,6 +12,7 @@ import com.digitilius.editoriallab.api.generated.model.Draft;
 import com.digitilius.editoriallab.api.generated.model.MemberRef;
 import com.digitilius.editoriallab.api.generated.model.MembershipRole;
 import com.digitilius.editoriallab.api.generated.model.OfficeRef;
+import com.digitilius.editoriallab.api.generated.model.WorkMode;
 import com.digitilius.editoriallab.api.generated.model.TextVersion;
 import com.digitilius.editoriallab.api.generated.model.TextVersionSummary;
 import com.digitilius.editoriallab.api.generated.model.VersionDiff;
@@ -245,6 +246,7 @@ public class ArticleApiMapper {
         }
         OfficeRef ref = new OfficeRef(office.getId(), office.getName());
         ref.setSlug(office.getSlug());
+        ref.setWorkMode(WorkMode.fromValue(office.getEffectiveWorkMode().getId()));
         return ref;
     }
 
