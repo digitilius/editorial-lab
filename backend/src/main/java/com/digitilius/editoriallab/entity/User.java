@@ -66,6 +66,12 @@ public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
     @ManyToOne(fetch = FetchType.LAZY)
     private EditorialOffice defaultOffice;
 
+    @Column(name = "ONBOARDING_STATE", length = 16)
+    private String onboardingState;
+
+    @Column(name = "PREFERRED_START_FLOW", length = 16)
+    private String preferredStartFlow;
+
     @Transient
     private Collection<? extends GrantedAuthority> authorities;
 
@@ -192,5 +198,21 @@ public class User extends BasicEntity implements JmixUserDetails, HasTimeZone {
 
     public void setTimeZoneId(final String timeZoneId) {
         this.timeZoneId = timeZoneId;
+    }
+
+    public OnboardingState getOnboardingState() {
+        return OnboardingState.fromId(onboardingState);
+    }
+
+    public void setOnboardingState(OnboardingState onboardingState) {
+        this.onboardingState = onboardingState == null ? null : onboardingState.getId();
+    }
+
+    public StartFlow getPreferredStartFlow() {
+        return StartFlow.fromId(preferredStartFlow);
+    }
+
+    public void setPreferredStartFlow(StartFlow preferredStartFlow) {
+        this.preferredStartFlow = preferredStartFlow == null ? null : preferredStartFlow.getId();
     }
 }

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://InviteListView.title"
+      focusComponent="invitesDataGrid">
+    <data>
+        <collection id="invitesDc"
+                    class="com.digitilius.editoriallab.entity.Invite">
+            <fetchPlan extends="_base">
+                <property name="modelConnection" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="invitesDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select i from editlab_Invite i
+                        order by i.createdDate desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+        <urlQueryParameters>
+            <pagination component="pagination"/>
+        </urlQueryParameters>
+    </facets>
+    <layout>
+        <hbox id="buttonsPanel" wrap="true" width="100%">
+            <startSlot>
+                <button id="createButton" action="invitesDataGrid.createAction"/>
+                <button id="editButton" action="invitesDataGrid.editAction"/>
+                <button id="removeButton" action="invitesDataGrid.removeAction"/>
+                <button id="copyLinkButton" action="invitesDataGrid.copyInviteLinkAction"/>
+            </startSlot>
+            <endSlot>
+                <simplePagination id="pagination" dataLoader="invitesDl"/>
+            </endSlot>
+        </hbox>
+        <dataGrid id="invitesDataGrid"
+                  width="100%"
+                  minHeight="20em"
+                  dataContainer="invitesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+                <action id="copyInviteLinkAction" text="msg://copyInviteLinkAction.text"/>
+            </actions>
+            <columns resizable="true">
+                <column property="label"/>
+                <column key="shortLink" header="msg://column.shortLink"/>
+                <column key="uses" header="msg://column.uses"/>
+                <column property="expiresAt"/>
+                <column property="monthlyLimitRub"/>
+                <column property="active"/>
+                <column property="createdDate"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>

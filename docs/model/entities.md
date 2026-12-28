@@ -11,6 +11,9 @@
 | slug | string(64), unique | формат `^[a-z0-9-]+$` (решено Станиславом, 2026-12-12) |
 | status | enum: active / suspended | обязательно, по умолчанию `ACTIVE` (решено Станиславом, 2026-12-12) |
 | monthlyLimitRub | decimal | квота на общих ключах, ₽/мес |
+| workMode | enum `SOLO` \| `TEAM`, nullable | `null` в БД — поведение `TEAM`; для кода — `getEffectiveWorkMode()` (трек 10) |
+| demoArticle | → Материал, опц. | демо-материал офиса после онбординга (трек 10) |
+| createdFromInvite | → Invite, опц. | из какого приглашения создана редакция (трек 10) |
 Создание: в MVP редакции заводит администратор вручную, саморегистрации нет (это правило, а не атрибут).
 Связи: 1–N Членство, 1–1 Настройки, 1–N Справочник, 1–N Профиль материала, 1–N Память, 1–N Материал, 1–N Подключение к модели, 1–N Запись расхода.
 
@@ -24,6 +27,8 @@
 | active | bool | |
 | defaultOffice | → Редакция | редакция, открываемая по умолчанию после входа / в UI (решено Станиславом, 2026-12-12; прежде `currentOffice`). Текущая редакция на пользователе не хранится: она передаётся в каждом запросе путём `/offices/{id}/…`, доступ проверяется через `Membership` |
 | kind | enum: human / agent | **решено Станиславом 2026-12-08, уточнено 2026-12-13:** признак типа исполнителя, человек или агент (в русском тексте — «человек / агент»). Агент — отдельный вид `User`, не роль в `Membership`; в редакции у агента обычное членство с ролью `editor` или `author`. В первый срез не входит, нужно до следующего среза. Обязательно, по умолчанию `human` (решено Станиславом, 2026-12-12). |
+| onboardingState | enum `PENDING` \| `DONE` \| `SKIPPED`, nullable | трек 10; `null` — вне онбординга |
+| preferredStartFlow | enum `CHECK_TEXT` \| `WRITER` \| `DEMO`, nullable | предпочитаемый сценарий после онбординга (трек 10) |
 Связи: 1–N Членство, 1–N Уведомление. Глобальная (без `office`).
 
 ### Членство (Membership) [MVP]
@@ -36,7 +41,13 @@
 | unique (user, office) | | |
 Связи: от него — роли на материале, действия, брифы, решения по находкам. Оргмодель: пулы и навыки — [позже].
 
-### Приглашение (Invitation) [позже]
+### Приглашение по ссылке (Invite) [трек 10, MVP админки]
+Jmix `editlab_Invite`, таблица `EDITLAB_INVITE`. Одноразовые или многоразовые ссылки регистрации/онбординга (`https://<public-base-url>/invite/<token>`). Атрибуты: `token` (64, уникальный, генерируется при первом сохранении, в UI только для чтения), опциональная `label`, `maxUses` (int, ≥1, по умолчанию 1), `usedCount` (int, по умолчанию 0, только чтение в UI), опциональный `expiresAt`, опциональный `monthlyLimitRub`, опциональное `modelConnection` (только платформенное активное подключение), опциональный `defaultWorkMode` (`SOLO` \| `TEAM`), `active` (nullable boolean, по умолчанию true, не обязателен; `null` в БД трактуется как активно). Связи: 0–N `InviteRedemption`; 0–N `EditorialOffice.createdFromInvite`. Публичный API и активация — подзадача 10.2.
+
+### Активация приглашения (InviteRedemption) [трек 10]
+`editlab_InviteRedemption`, `EDITLAB_INVITE_REDEMPTION`: обязательные `invite`, `user`, `office`, `redeemedAt`. Запись создаётся при регистрации по ссылке (10.2); в 10.1 — только таблица и read-only отображение в админке.
+
+### Приглашение в членство (Invitation) [позже]
 email, office, role, token, expiresAt, status (sent / accepted / expired).
 
 ## 2. Настройки и справочники
@@ -366,6 +377,9 @@ office, period (месяц), limitRub, spentRub (по общим ключам), 
 | UsageKind | tokens, search | да |
 | Purpose | check, writing, chat | да (2026-11-03) |
 | EventType | см. «Событие» | да |
+| WorkMode | SOLO, TEAM | да (трек 10) |
+| OnboardingState | PENDING, DONE, SKIPPED | да (трек 10) |
+| StartFlow | CHECK_TEXT, WRITER, DEMO | да (трек 10) |
 | ApprovalKind | author, speaker, lawyer | позже |
 | NotificationKind | action_assigned, check_done, mention | позже |
 

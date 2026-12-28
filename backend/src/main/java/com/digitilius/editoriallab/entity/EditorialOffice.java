@@ -7,7 +7,10 @@ import io.jmix.core.metamodel.annotation.InstanceName;
 import io.jmix.core.metamodel.annotation.JmixEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -39,6 +42,17 @@ public class EditorialOffice extends BasicEntity {
     @Column(name = "MONTHLY_LIMIT_RUB", precision = 19, scale = 2)
     private BigDecimal monthlyLimitRub;
 
+    @Column(name = "WORK_MODE", length = 16)
+    private String workMode;
+
+    @JoinColumn(name = "DEMO_ARTICLE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Article demoArticle;
+
+    @JoinColumn(name = "CREATED_FROM_INVITE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Invite createdFromInvite;
+
     public BigDecimal getMonthlyLimitRub() {
         return monthlyLimitRub;
     }
@@ -69,6 +83,34 @@ public class EditorialOffice extends BasicEntity {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public WorkMode getWorkMode() {
+        return WorkMode.fromId(workMode);
+    }
+
+    public void setWorkMode(WorkMode workMode) {
+        this.workMode = workMode == null ? null : workMode.getId();
+    }
+
+    public WorkMode getEffectiveWorkMode() {
+        return workMode == null ? WorkMode.TEAM : WorkMode.fromId(workMode);
+    }
+
+    public Article getDemoArticle() {
+        return demoArticle;
+    }
+
+    public void setDemoArticle(Article demoArticle) {
+        this.demoArticle = demoArticle;
+    }
+
+    public Invite getCreatedFromInvite() {
+        return createdFromInvite;
+    }
+
+    public void setCreatedFromInvite(Invite createdFromInvite) {
+        this.createdFromInvite = createdFromInvite;
     }
 
 }
