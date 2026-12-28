@@ -26,6 +26,7 @@ import type { components } from "../api/schema";
 import { isTranslationArticle } from "../articles/isTranslationArticle";
 import { isEditorInOffice } from "../digests/officeAccess";
 import { useMe } from "../auth";
+import { isSoloMode } from "../office/workMode";
 import { PublicationStandardsCard } from "../release/PublicationStandardsCard";
 import { ReleaseGateFooter } from "../release/ReleaseGateFooter";
 import { ReleasePreviewPanel } from "../release/ReleasePreviewPanel";
@@ -74,7 +75,9 @@ export function ReleaseGatePage() {
   const gate = gateQuery.data;
   const article = articleQuery.data;
   const officeId = article?.office?.id;
-  const canEditPublication = officeId != null && isEditorInOffice(me, officeId);
+  const soloMode = isSoloMode(me, officeId);
+  const canEditPublication =
+    !soloMode && officeId != null && isEditorInOffice(me, officeId);
 
   const [draft, setDraft] = useState<ArticlePublication | null>(null);
   // Raw text of the list editors so that a trailing newline can be typed.
@@ -264,11 +267,13 @@ export function ReleaseGatePage() {
         </Grid.Col>
       </Grid>
 
-      <ReleaseGateFooter
-        articleId={articleId}
-        mandatoryOpenFindingsCount={gate.mandatoryOpenFindingsCount}
-        standardsBlockingCount={gate.checklist.blockingCount}
-      />
+      {!soloMode ? (
+        <ReleaseGateFooter
+          articleId={articleId}
+          mandatoryOpenFindingsCount={gate.mandatoryOpenFindingsCount}
+          standardsBlockingCount={gate.checklist.blockingCount}
+        />
+      ) : null}
     </Stack>
   );
 }

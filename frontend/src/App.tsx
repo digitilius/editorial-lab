@@ -27,7 +27,7 @@ import { ReleaseGatePage } from "./pages/ReleaseGatePage";
 import { NewArticlePage } from "./pages/NewArticlePage";
 import { NotFound } from "./pages/NotFound";
 import { InvitePage } from "./onboarding/InvitePage";
-import { OnboardingPlaceholderPage } from "./onboarding/OnboardingPlaceholderPage";
+import { OnboardingPage } from "./onboarding/OnboardingPage";
 
 function PublicLayout() {
   return (
@@ -81,7 +81,7 @@ export function App() {
             <Route path="/offices/:officeId/glossary" element={<GlossaryWorkspacePage />} />
             <Route path="/offices/:officeId/glossary/journal" element={<GlossaryJournalPage />} />
             <Route path="/glossary-entries/:entryId/review" element={<GlossaryEntryReviewPage />} />
-            <Route path="/onboarding" element={<OnboardingPlaceholderPage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>

@@ -15,7 +15,7 @@ import { resetRedirectImpl, setRedirectImpl } from "../auth/oauth";
 import { clearTokens, setTokens } from "../auth/tokenStore";
 import { INVITE_LOGIN_HINT_KEY } from "./inviteApi";
 import { InvitePage } from "./InvitePage";
-import { OnboardingPlaceholderPage } from "./OnboardingPlaceholderPage";
+import { OnboardingPage } from "./OnboardingPage";
 
 vi.mock("../auth/useMe", () => ({
   useMe: (enabled = true) => ({
@@ -26,9 +26,24 @@ vi.mock("../auth/useMe", () => ({
           username: "alice",
           firstName: "Alice",
           lastName: "Author",
-          memberships: [],
+          memberships: [
+            {
+              id: "m1",
+              role: "editor",
+              active: true,
+              office: { id: "o1", name: "Main", workMode: "SOLO" },
+            },
+          ],
+          onboarding: { state: "PENDING" },
         }
       : undefined,
+  }),
+}));
+
+vi.mock("../auth/usePatchOnboarding", () => ({
+  usePatchOnboarding: () => ({
+    mutateAsync: vi.fn().mockResolvedValue({}),
+    isPending: false,
   }),
 }));
 
@@ -459,6 +474,7 @@ describe("InvitePage", () => {
             firstName: "Alice",
             lastName: "Author",
             memberships: [],
+            onboarding: { state: "PENDING" },
           });
         }
         if (method === "GET" && url.includes("/api/v1/actions")) {
@@ -473,20 +489,18 @@ describe("InvitePage", () => {
     expect(
       await screen.findByRole("heading", { name: "Добро пожаловать в Editorial Lab" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Мастер первичной настройки появится в следующем обновлении/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Проверить свой текст")).toBeInTheDocument();
   });
 
-  it("renders onboarding placeholder component in isolation", () => {
+  it("renders onboarding wizard component in isolation", () => {
     render(
       <MantineProvider>
         <MemoryRouter>
-          <OnboardingPlaceholderPage />
+          <OnboardingPage />
         </MemoryRouter>
       </MantineProvider>,
     );
-    expect(screen.getByRole("link", { name: "Перейти к работе" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "Пропустить" })).toBeInTheDocument();
   });
 
   it("switches to NOT_FOUND invalid view when accept returns 404", async () => {

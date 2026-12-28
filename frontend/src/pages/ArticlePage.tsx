@@ -33,6 +33,7 @@ import { queryKeys } from "../api/queryKeys";
 import { ApiError, unwrap } from "../api/problem";
 import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
+import { isSoloMode } from "../office/workMode";
 import { ActionPanelHeader } from "../articles/ActionPanelHeader";
 import { ReleaseGateLink } from "../articles/ReleaseGateLink";
 import { CommitVersionButton } from "../articles/CommitVersionButton";
@@ -49,7 +50,8 @@ import { DraftSaveStatus } from "../articles/DraftSaveStatus";
 import { getDraft, useDraftAutosave, type Draft } from "../articles/useDraftAutosave";
 import { VersionsPanel } from "../articles/VersionsPanel";
 import { ArticleEditor } from "../editor/ArticleEditor";
-import { ChecksPassportPanel } from "../findings/ChecksPassportPanel";
+import { ChecksPassportPanel, passportHasActiveRuns } from "../findings/ChecksPassportPanel";
+import { getPassport } from "../findings/findingsApi";
 import type { FindingLivePresentation } from "../findings/findingDecorations";
 import { activateFindingInEditor, isFindingNavigable } from "../findings/findingSelection";
 import { applyBatchAutoFixes, planBatchAutoFixes } from "../findings/autoFix";
@@ -209,7 +211,14 @@ function ArticleWorkspace({
     setCreateFindingOpen(true);
   }, [editor]);
   const narrow = useMediaQuery(FINDINGS_MARGIN_NARROW_MEDIA);
-  const translationArticle = isTranslationArticle(article);
+  const soloMode = isSoloMode(meQuery.data, article.office.id);
+  const translationArticle = !soloMode && isTranslationArticle(article);
+  const passportQuery = useQuery({
+    queryKey: queryKeys.passport(articleId),
+    queryFn: () => getPassport(articleId),
+    refetchInterval: (query) =>
+      passportHasActiveRuns(query.state.data) ? 3000 : false,
+  });
   const translationLayoutNarrow = useMediaQuery("(max-width: 75em)");
   const [originalColumnPreference, setOriginalColumnPreference] = useState<boolean | null>(null);
   const originalColumnVisible = translationArticle
@@ -382,7 +391,7 @@ function ArticleWorkspace({
     mode: layoutMode as "flow" | "aligned",
     renderCardFooter: (finding: Finding) => (
       <Stack gap="xs">
-        {finding.glossaryEntryId && isFindingOpenForDecision(finding) ? (
+        {!soloMode && finding.glossaryEntryId && isFindingOpenForDecision(finding) ? (
           <GlossaryFindingFooter
             articleId={articleId}
             officeId={article.office.id}
@@ -465,9 +474,17 @@ function ArticleWorkspace({
     />
   ) : null;
 
+  const checksRunningHint =
+    visibleFindings.length === 0 && passportHasActiveRuns(passportQuery.data) ? (
+      <Text size="sm" c="dimmed" data-testid="demo-checks-running">
+        Проверки выполняются…
+      </Text>
+    ) : null;
+
   const findingsSidePanel = (
     <Stack gap="sm">
       {batchBar}
+      {checksRunningHint}
       <FindingMarginList {...listProps} />
     </Stack>
   );
@@ -502,6 +519,7 @@ function ArticleWorkspace({
         <ActionPanelHeader
           articleId={articleId}
           flush={article.canEdit ? autosave.flush : undefined}
+          soloMode={soloMode}
         />
       </Stack>
     ) : null;
@@ -561,6 +579,7 @@ function ArticleWorkspace({
             <ActionPanelHeader
               articleId={articleId}
               flush={article.canEdit ? autosave.flush : undefined}
+              soloMode={soloMode}
             />
           ) : null}
           {article.canEdit && <CommitVersionButton articleId={articleId} flush={autosave.flush} />}

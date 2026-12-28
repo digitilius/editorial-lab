@@ -22,6 +22,23 @@ export interface paths {
         patch: operations["patchMe"];
         trace?: never;
     };
+    "/me/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Завершить или пропустить онбординг */
+        patch: operations["patchMeOnboarding"];
+        trace?: never;
+    };
     "/actions": {
         parameters: {
             query?: never;
@@ -564,6 +581,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/offices/{id}/work-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Режим работы редакции (editor) */
+        patch: operations["patchOfficeWorkMode"];
+        trace?: never;
+    };
     "/offices/{id}/dictionaries": {
         parameters: {
             query?: never;
@@ -943,6 +977,29 @@ export interface components {
         /** @enum {string} */
         MembershipRole: "editor" | "author";
         /** @enum {string} */
+        WorkMode: "SOLO" | "TEAM";
+        /** @enum {string} */
+        OnboardingState: "PENDING" | "DONE" | "SKIPPED";
+        /** @enum {string} */
+        StartFlow: "CHECK_TEXT" | "WRITER" | "DEMO";
+        Onboarding: {
+            state: components["schemas"]["OnboardingState"];
+            preferredStartFlow?: components["schemas"]["StartFlow"];
+        };
+        OnboardingPatch: {
+            state: components["schemas"]["OnboardingState"];
+            preferredStartFlow?: components["schemas"]["StartFlow"];
+            workMode?: components["schemas"]["WorkMode"];
+        };
+        OfficeWorkMode: {
+            /** Format: uuid */
+            id: string;
+            workMode: components["schemas"]["WorkMode"];
+        };
+        OfficeWorkModePatch: {
+            workMode: components["schemas"]["WorkMode"];
+        };
+        /** @enum {string} */
         PanelAction: "submit" | "close-meaning" | "ready" | "publish" | "reject" | "return" | "take-over" | "approve";
         /** @enum {string} */
         CheckType: "typography" | "style" | "glossary" | "requirements" | "facts" | "risks" | "ai_signal";
@@ -1022,6 +1079,9 @@ export interface components {
             id: string;
             name: string;
             slug?: string;
+            workMode?: components["schemas"]["WorkMode"];
+            /** Format: uuid */
+            demoArticleId?: string | null;
         };
         Me: {
             /** Format: uuid */
@@ -1034,6 +1094,7 @@ export interface components {
             memberships: components["schemas"]["Membership"][];
             /** Format: uuid */
             defaultOffice?: string;
+            onboarding?: components["schemas"]["Onboarding"];
         };
         MePatch: {
             firstName?: string;
@@ -2279,6 +2340,34 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchMeOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingPatch"];
             };
         };
         responses: {
@@ -3568,6 +3657,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfficeSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchOfficeWorkMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ресурса */
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficeWorkModePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeWorkMode"];
                 };
             };
             400: components["responses"]["BadRequest"];

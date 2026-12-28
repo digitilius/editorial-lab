@@ -13,6 +13,7 @@ import com.digitilius.editoriallab.entity.Membership;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.service.MembershipService;
 import io.jmix.core.DataManager;
+import io.jmix.core.FetchPlan;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -81,10 +82,13 @@ public class MeApiService {
 
     private List<Membership> loadMemberships(UUID userId) {
         return dataManager.load(Membership.class)
-                .query("select m from editlab_Membership m "
-                        + "join fetch m.office "
-                        + "where m.user.id = :userId")
+                .query("select m from editlab_Membership m where m.user.id = :userId")
                 .parameter("userId", userId)
+                .fetchPlan(fp -> fp
+                        .addFetchPlan(FetchPlan.BASE)
+                        .add("office", officeFp -> officeFp
+                                .addFetchPlan(FetchPlan.BASE)
+                                .add("demoArticle", FetchPlan.INSTANCE_NAME)))
                 .list();
     }
 

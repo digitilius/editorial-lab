@@ -6,6 +6,8 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 
 import { useMe, UserMenu } from "../auth";
 import { firstActiveOfficeId } from "../digests/officeAccess";
+import { OnboardingRedirect } from "../onboarding/OnboardingRedirect";
+import { isSoloMode } from "../office/workMode";
 import { useLiveEvents, type LiveConnectionState } from "../events/useLiveEvents";
 
 function connectionBadge(state: LiveConnectionState) {
@@ -35,8 +37,9 @@ export function AppLayout() {
   const location = useLocation();
   const connectionState = useLiveEvents();
   const { data: me } = useMe();
-  const digestsOfficeId = firstActiveOfficeId(me);
-  const glossaryOfficeId = firstActiveOfficeId(me);
+  const solo = isSoloMode(me);
+  const digestsOfficeId = solo ? undefined : firstActiveOfficeId(me);
+  const glossaryOfficeId = solo ? undefined : firstActiveOfficeId(me);
   const digestsActive =
     location.pathname.startsWith("/offices/") && location.pathname.includes("/digests");
   const glossaryActive =
@@ -83,6 +86,7 @@ export function AppLayout() {
         <AppShell.Section>{connectionBadge(connectionState)}</AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main>
+        <OnboardingRedirect />
         <Outlet />
       </AppShell.Main>
     </AppShell>

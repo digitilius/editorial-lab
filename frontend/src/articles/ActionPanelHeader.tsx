@@ -13,12 +13,16 @@ import { PanelActionDialog } from "./PanelActionDialog";
 
 type ActionButton = components["schemas"]["ActionButton"];
 
+const SOLO_HIDDEN_ACTIONS = new Set(["take-over", "submit"]);
+
 export function ActionPanelHeader({
   articleId,
   flush,
+  soloMode = false,
 }: {
   articleId: string;
   flush?: () => Promise<boolean>;
+  soloMode?: boolean;
 }) {
   const [selected, setSelected] = useState<ActionButton | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,6 +58,9 @@ export function ActionPanelHeader({
   }
 
   const panel = panelQuery.data;
+  const buttons = soloMode
+    ? panel.buttons.filter((button) => !SOLO_HIDDEN_ACTIONS.has(button.action))
+    : panel.buttons;
   const assignee = panel.assignee?.fullName;
 
   return (
@@ -67,9 +74,9 @@ export function ActionPanelHeader({
         )}
       </Group>
       <Text size="sm">{assignee ? `Исполнитель: ${assignee}` : "Исполнитель не назначен"}</Text>
-      {panel.buttons.length > 0 && (
+      {buttons.length > 0 && (
         <Group gap="xs" wrap="wrap">
-          {panel.buttons.map((button) => (
+          {buttons.map((button) => (
             <Button
               key={button.action}
               size="xs"

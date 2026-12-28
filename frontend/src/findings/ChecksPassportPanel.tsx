@@ -109,7 +109,7 @@ function formatFindingCounts(
   return parts.join(" · ");
 }
 
-function passportHasActiveRuns(runs?: CheckRun[]): boolean {
+export function passportHasActiveRuns(runs?: CheckRun[]): boolean {
   return runs?.some((run) => run.status === "queued" || run.status === "running") ?? false;
 }
 

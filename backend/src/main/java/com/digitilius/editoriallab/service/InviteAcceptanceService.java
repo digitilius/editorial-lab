@@ -13,7 +13,6 @@ import com.digitilius.editoriallab.document.NormalizedDocument;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticleSource;
 import com.digitilius.editoriallab.entity.ArticleState;
-import com.digitilius.editoriallab.entity.CheckType;
 import com.digitilius.editoriallab.entity.EditorialOffice;
 import com.digitilius.editoriallab.entity.EditorialOfficeStatus;
 import com.digitilius.editoriallab.entity.Invite;
@@ -23,7 +22,6 @@ import com.digitilius.editoriallab.entity.MembershipRole;
 import com.digitilius.editoriallab.entity.ModelConnection;
 import com.digitilius.editoriallab.entity.OfficeSettings;
 import com.digitilius.editoriallab.entity.OnboardingState;
-import com.digitilius.editoriallab.entity.RunScope;
 import com.digitilius.editoriallab.entity.User;
 import com.digitilius.editoriallab.entity.UserKind;
 import com.digitilius.editoriallab.entity.WorkMode;
@@ -73,7 +71,7 @@ public class InviteAcceptanceService {
     private final DocumentProcessor documentProcessor;
     private final VersionService versionService;
     private final ArticleProcessStarter articleProcessStarter;
-    private final CheckRunService checkRunService;
+    private final OnboardingDemoChecksService onboardingDemoChecksService;
     private final SystemAuthenticator systemAuthenticator;
     private final TimeSource timeSource;
 
@@ -85,7 +83,7 @@ public class InviteAcceptanceService {
                                    DocumentProcessor documentProcessor,
                                    VersionService versionService,
                                    ArticleProcessStarter articleProcessStarter,
-                                   CheckRunService checkRunService,
+                                   OnboardingDemoChecksService onboardingDemoChecksService,
                                    SystemAuthenticator systemAuthenticator,
                                    TimeSource timeSource) {
         this.dataManager = dataManager;
@@ -96,7 +94,7 @@ public class InviteAcceptanceService {
         this.documentProcessor = documentProcessor;
         this.versionService = versionService;
         this.articleProcessStarter = articleProcessStarter;
-        this.checkRunService = checkRunService;
+        this.onboardingDemoChecksService = onboardingDemoChecksService;
         this.systemAuthenticator = systemAuthenticator;
         this.timeSource = timeSource;
     }
@@ -213,12 +211,7 @@ public class InviteAcceptanceService {
             public void afterCommit() {
                 systemAuthenticator.withSystem(() -> {
                     try {
-                        checkRunService.enqueue(
-                                articleId,
-                                List.of(CheckType.TYPOGRAPHY, CheckType.STYLE),
-                                RunScope.FULL,
-                                false,
-                                membershipId);
+                        onboardingDemoChecksService.ensureDemoArticleChecks(articleId, membershipId);
                     } catch (Exception ex) {
                         log.warn("Post-invite check enqueue failed for article {}", articleId, ex);
                     }

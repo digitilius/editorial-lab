@@ -16,7 +16,7 @@ import {
 } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/problem";
 import {
@@ -126,8 +126,14 @@ export function NewArticlePage() {
   const { data: me } = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState<SourceMode>("paste");
+  const initialModeParam = searchParams.get("mode");
+  const [mode, setMode] = useState<SourceMode>(
+    initialModeParam === "paste" || initialModeParam === "writer" || initialModeParam === "upload"
+      ? initialModeParam
+      : "paste",
+  );
   const [fields, setFields] = useState<FieldState>(initialFields);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -403,6 +409,12 @@ export function NewArticlePage() {
               disabled={busy}
               onChange={(value) => setField("file", value)}
             />
+          ) : null}
+
+          {mode === "writer" ? (
+            <Text size="sm" c="dimmed">
+              Кратко опишите тему и угол материала — писатель опирается на эти требования.
+            </Text>
           ) : null}
 
           {importFailure && (

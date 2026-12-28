@@ -82,6 +82,29 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
+  /me/onboarding:
+    patch:
+      operationId: patchMeOnboarding
+      tags:
+      - me
+      summary: Завершить или пропустить онбординг
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
   /actions:
     get:
       operationId: listActions
@@ -1180,6 +1203,31 @@ paths:
         '401': *id002
         '403': *id003
         '404': *id004
+  /offices/{id}/work-mode:
+    patch:
+      operationId: patchOfficeWorkMode
+      tags:
+      - office
+      summary: Режим работы редакции (editor)
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeWorkModePatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeWorkMode'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
   /offices/{id}/dictionaries:
     get:
       operationId: listDictionaries
@@ -2074,6 +2122,59 @@ components:
       enum:
       - editor
       - author
+    WorkMode:
+      type: string
+      enum:
+      - SOLO
+      - TEAM
+    OnboardingState:
+      type: string
+      enum:
+      - PENDING
+      - DONE
+      - SKIPPED
+    StartFlow:
+      type: string
+      enum:
+      - CHECK_TEXT
+      - WRITER
+      - DEMO
+    Onboarding:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/OnboardingState'
+        preferredStartFlow:
+          $ref: '#/components/schemas/StartFlow'
+      required:
+      - state
+    OnboardingPatch:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/OnboardingState'
+        preferredStartFlow:
+          $ref: '#/components/schemas/StartFlow'
+        workMode:
+          $ref: '#/components/schemas/WorkMode'
+      required:
+      - state
+    OfficeWorkMode:
+      type: object
+      properties:
+        id: *id005
+        workMode:
+          $ref: '#/components/schemas/WorkMode'
+      required:
+      - id
+      - workMode
+    OfficeWorkModePatch:
+      type: object
+      properties:
+        workMode:
+          $ref: '#/components/schemas/WorkMode'
+      required:
+      - workMode
     PanelAction:
       type: string
       enum:
@@ -2340,6 +2441,13 @@ components:
           type: string
           maxLength: 64
           pattern: ^[a-z0-9-]+$
+        workMode:
+          $ref: '#/components/schemas/WorkMode'
+        demoArticleId:
+          type:
+          - string
+          - 'null'
+          format: uuid
       required:
       - id
       - name
@@ -2365,6 +2473,8 @@ components:
           items:
             $ref: '#/components/schemas/Membership'
         defaultOffice: *id005
+        onboarding:
+          $ref: '#/components/schemas/Onboarding'
       required:
       - id
       - username

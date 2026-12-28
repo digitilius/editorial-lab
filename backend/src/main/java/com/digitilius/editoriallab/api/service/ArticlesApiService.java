@@ -28,6 +28,7 @@ import com.digitilius.editoriallab.service.ImportService;
 import com.digitilius.editoriallab.service.PasteFormat;
 import com.digitilius.editoriallab.service.DraftState;
 import com.digitilius.editoriallab.service.MembershipService;
+import com.digitilius.editoriallab.service.OnboardingDemoChecksService;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import com.digitilius.editoriallab.service.VersionService;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -56,6 +57,7 @@ public class ArticlesApiService {
     private final ArticleApiMapper articleApiMapper;
     private final ObjectMapper objectMapper;
     private final ImportService importService;
+    private final OnboardingDemoChecksService onboardingDemoChecksService;
 
     public ArticlesApiService(ArticleService articleService,
                               DraftService draftService,
@@ -63,7 +65,8 @@ public class ArticlesApiService {
                               MembershipService membershipService,
                               ArticleApiMapper articleApiMapper,
                               ObjectMapper objectMapper,
-                              ImportService importService) {
+                              ImportService importService,
+                              OnboardingDemoChecksService onboardingDemoChecksService) {
         this.articleService = articleService;
         this.draftService = draftService;
         this.versionService = versionService;
@@ -71,6 +74,7 @@ public class ArticlesApiService {
         this.articleApiMapper = articleApiMapper;
         this.objectMapper = objectMapper;
         this.importService = importService;
+        this.onboardingDemoChecksService = onboardingDemoChecksService;
     }
 
     @Transactional(readOnly = true)
@@ -143,10 +147,12 @@ public class ArticlesApiService {
         return articleApiMapper.toArticle(article, userId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Article getArticle(UUID userId, UUID articleId) {
         com.digitilius.editoriallab.entity.Article article = articleService.get(articleId)
                 .orElseThrow(() -> new ArticleNotFoundException(articleId));
+        UUID membershipId = membershipService.findMembershipId(userId, article.getOffice().getId()).orElse(null);
+        onboardingDemoChecksService.ensureDemoArticleChecks(articleId, membershipId);
         return articleApiMapper.toArticle(article, userId);
     }
 
