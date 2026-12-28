@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://InviteDetailView.title"
+      focusComponent="labelField">
+    <data>
+        <instance id="inviteDc"
+                  class="com.digitilius.editoriallab.entity.Invite">
+            <fetchPlan extends="_base">
+                <property name="modelConnection" fetchPlan="_base">
+                    <property name="llmConnection" fetchPlan="_base"/>
+                </property>
+            </fetchPlan>
+            <loader id="inviteDl"/>
+        </instance>
+        <collection id="redemptionsDc"
+                    class="com.digitilius.editoriallab.entity.InviteRedemption">
+            <fetchPlan extends="_base">
+                <property name="user" fetchPlan="_base"/>
+                <property name="office" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="redemptionsDl" readOnly="true">
+                <query>
+                    <![CDATA[
+                        select r from editlab_InviteRedemption r
+                        where r.invite.id = :inviteId
+                        order by r.redeemedAt desc
+                    ]]>
+                </query>
+            </loader>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveAction" type="detail_save"/>
+        <action id="saveCloseAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="inviteForm" dataContainer="inviteDc">
+            <textField id="labelField" property="label"/>
+            <integerField id="maxUsesField" property="maxUses" required="true"/>
+            <integerField id="usedCountField" property="usedCount" readOnly="true"/>
+            <dateTimePicker id="expiresAtField" property="expiresAt"/>
+            <bigDecimalField id="monthlyLimitRubField" property="monthlyLimitRub"/>
+            <entityComboBox id="modelConnectionField" property="modelConnection">
+                <itemsQuery class="com.digitilius.editoriallab.entity.ModelConnection"
+                            searchStringFormat="(?i)%${inputString}%"
+                            escapeValueForLike="true">
+                    <fetchPlan extends="_base">
+                        <property name="llmConnection" fetchPlan="_base"/>
+                    </fetchPlan>
+                    <query>
+                        <![CDATA[
+                            select mc from editlab_ModelConnection mc
+                            where mc.office is null
+                              and (mc.active = true or mc.active is null)
+                              and mc.llmConnection.name like :searchString
+                            order by mc.llmConnection.name
+                        ]]>
+                    </query>
+                </itemsQuery>
+            </entityComboBox>
+            <select id="defaultWorkModeField" property="defaultWorkMode"/>
+            <checkbox id="activeField" property="active"/>
+            <textField id="tokenField" readOnly="true"
+                       label="msg://field.token"/>
+            <textField id="inviteLinkField" readOnly="true"
+                       label="msg://field.inviteLink"/>
+        </formLayout>
+        <button id="copyLinkButton" text="msg://copyInviteLinkAction.text" visible="false"/>
+        <h4 text="msg://section.redemptions"/>
+        <dataGrid id="redemptionsDataGrid"
+                  width="100%"
+                  minHeight="12em"
+                  dataContainer="redemptionsDc">
+            <columns resizable="true">
+                <column property="user"/>
+                <column property="office"/>
+                <column property="redeemedAt"/>
+            </columns>
+        </dataGrid>
+        <hbox id="detailActions">
+            <button id="saveButton" action="saveAction" text="msg:///actions.Save"/>
+            <button id="saveAndCloseButton" action="saveCloseAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Stanislav Makarov and contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/digitilius/editoriallab/liquibase/changelog/420-create-invite-and-onboarding.xml">
+
+    <changeSet id="1" author="editorial-lab" context="!cuba">
+        <createTable tableName="EDITLAB_INVITE">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="TOKEN" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="LABEL" type="varchar(255)"/>
+            <column name="MAX_USES" type="int" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="USED_COUNT" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EXPIRES_AT" type="timestamp with time zone"/>
+            <column name="MONTHLY_LIMIT_RUB" type="decimal(19,2)"/>
+            <column name="MODEL_CONNECTION_ID" type="${uuid.type}"/>
+            <column name="DEFAULT_WORK_MODE" type="varchar(16)"/>
+            <column name="ACTIVE" type="boolean"/>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_INVITE" baseColumnNames="MODEL_CONNECTION_ID"
+                                 referencedTableName="EDITLAB_MODEL_CONNECTION" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_INVITE_MODEL_CONNECTION"/>
+
+        <createIndex indexName="IDX_UNQ_EDITLAB_INVITE_TOKEN" tableName="EDITLAB_INVITE" unique="true">
+            <column name="TOKEN"/>
+        </createIndex>
+
+        <createTable tableName="EDITLAB_INVITE_REDEMPTION">
+            <column name="ID" type="${uuid.type}">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="INVITE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="USER_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="OFFICE_ID" type="${uuid.type}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="REDEEMED_AT" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="VERSION" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="CREATED_BY" type="varchar(255)"/>
+            <column name="CREATED_DATE" type="timestamp with time zone"/>
+            <column name="LAST_MODIFIED_BY" type="varchar(255)"/>
+            <column name="LAST_MODIFIED_DATE" type="timestamp with time zone"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_INVITE_REDEMPTION" baseColumnNames="INVITE_ID"
+                                 referencedTableName="EDITLAB_INVITE" referencedColumnNames="ID"
+                                 onDelete="CASCADE"
+                                 constraintName="FK_EDITLAB_INVITE_REDEMPTION_INVITE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_INVITE_REDEMPTION" baseColumnNames="USER_ID"
+                                 referencedTableName="EDITLAB_USER" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_INVITE_REDEMPTION_USER"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_INVITE_REDEMPTION" baseColumnNames="OFFICE_ID"
+                                 referencedTableName="EDITLAB_EDITORIAL_OFFICE" referencedColumnNames="ID"
+                                 constraintName="FK_EDITLAB_INVITE_REDEMPTION_OFFICE"/>
+
+        <createIndex indexName="IDX_EDITLAB_INVITE_REDEMPTION_INVITE" tableName="EDITLAB_INVITE_REDEMPTION">
+            <column name="INVITE_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_INVITE_REDEMPTION_USER" tableName="EDITLAB_INVITE_REDEMPTION">
+            <column name="USER_ID"/>
+        </createIndex>
+        <createIndex indexName="IDX_EDITLAB_INVITE_REDEMPTION_OFFICE" tableName="EDITLAB_INVITE_REDEMPTION">
+            <column name="OFFICE_ID"/>
+        </createIndex>
+
+        <addColumn tableName="EDITLAB_EDITORIAL_OFFICE">
+            <column name="WORK_MODE" type="varchar(16)"/>
+            <column name="DEMO_ARTICLE_ID" type="${uuid.type}"/>
+            <column name="CREATED_FROM_INVITE_ID" type="${uuid.type}"/>
+        </addColumn>
+
+        <addForeignKeyConstraint baseTableName="EDITLAB_EDITORIAL_OFFICE" baseColumnNames="DEMO_ARTICLE_ID"
+                                 referencedTableName="EDITLAB_ARTICLE" referencedColumnNames="ID"
+                                 onDelete="SET NULL"
+                                 constraintName="FK_EDITLAB_EDITORIAL_OFFICE_DEMO_ARTICLE"/>
+        <addForeignKeyConstraint baseTableName="EDITLAB_EDITORIAL_OFFICE" baseColumnNames="CREATED_FROM_INVITE_ID"
+                                 referencedTableName="EDITLAB_INVITE" referencedColumnNames="ID"
+                                 onDelete="SET NULL"
+                                 constraintName="FK_EDITLAB_EDITORIAL_OFFICE_CREATED_FROM_INVITE"/>
+
+        <addColumn tableName="EDITLAB_USER">
+            <column name="ONBOARDING_STATE" type="varchar(16)"/>
+            <column name="PREFERRED_START_FLOW" type="varchar(16)"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

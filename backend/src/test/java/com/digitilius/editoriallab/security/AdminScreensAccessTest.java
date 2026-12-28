@@ -57,7 +57,9 @@ class AdminScreensAccessTest {
             "editlab_DigestItem.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
-            "editlab_Article.detail"
+            "editlab_Article.detail",
+            "editlab_Invite.list",
+            "editlab_Invite.detail"
     );
 
     @Autowired

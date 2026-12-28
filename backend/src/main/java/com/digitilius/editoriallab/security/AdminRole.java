@@ -9,6 +9,8 @@ import com.digitilius.editoriallab.entity.CheckRun;
 import com.digitilius.editoriallab.entity.ArticleProfile;
 import com.digitilius.editoriallab.entity.Export;
 import com.digitilius.editoriallab.entity.Import;
+import com.digitilius.editoriallab.entity.Invite;
+import com.digitilius.editoriallab.entity.InviteRedemption;
 import com.digitilius.editoriallab.entity.LlmTrace;
 import com.digitilius.editoriallab.entity.Media;
 import com.digitilius.editoriallab.entity.ModelConnection;
@@ -69,6 +71,8 @@ public interface AdminRole {
     @EntityPolicy(entityClass = Import.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Export.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = User.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = Invite.class, actions = {EntityPolicyAction.ALL})
+    @EntityPolicy(entityClass = InviteRedemption.class, actions = {EntityPolicyAction.READ})
     @EntityPolicy(entityClass = ModelConnection.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = Styleguide.class, actions = {EntityPolicyAction.ALL})
     @EntityPolicy(entityClass = UsageRecord.class, actions = {EntityPolicyAction.ALL})
@@ -103,6 +107,9 @@ public interface AdminRole {
     @EntityAttributePolicy(entityClass = Import.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Export.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = User.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = Invite.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
+    @EntityAttributePolicy(entityClass = InviteRedemption.class, attributes = "*",
+            action = EntityAttributePolicyAction.VIEW)
     @EntityAttributePolicy(entityClass = ModelConnection.class, attributes = "*",
             action = EntityAttributePolicyAction.MODIFY)
     @EntityAttributePolicy(entityClass = Styleguide.class, attributes = "*",
@@ -156,7 +163,9 @@ public interface AdminRole {
             "editlab_DictionaryEntry.detail",
             "editlab_CheckRun.list",
             "editlab_Article.list",
-            "editlab_Article.detail"
+            "editlab_Article.detail",
+            "editlab_Invite.list",
+            "editlab_Invite.detail"
     })
     @MenuPolicy(menuIds = {
             "application",
@@ -168,6 +177,7 @@ public interface AdminRole {
             "editlab_Styleguide.list",
             "editlab_Dictionary.list",
             "editlab_Membership.list",
+            "editlab_Invite.list",
             "editlab_Prompt.list",
             "editlab_LlmTrace.list",
             "editlab_UsageRecord.list",
