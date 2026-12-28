@@ -122,8 +122,7 @@ public class InviteAcceptanceService {
                 .query("select i from editlab_Invite i where i.token = :token")
                 .parameter("token", token)
                 .lockMode(LockModeType.PESSIMISTIC_WRITE)
-                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
-                        .add("modelConnection", modelPlan -> modelPlan.addFetchPlan(FetchPlan.BASE)))
+                .fetchPlan(FetchPlan.BASE)
                 .optional()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Invite not found"));
 
