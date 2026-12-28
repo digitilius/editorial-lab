@@ -17,7 +17,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
 @Import(QuotaHookOverrideTest.DenyConfiguration.class)
 @ActiveProfiles("test")
 class QuotaHookOverrideTest {
@@ -33,7 +33,7 @@ class QuotaHookOverrideTest {
     @TestConfiguration
     static class DenyConfiguration {
 
-        @Bean
+        @Bean("invitedOfficeQuotaHook")
         @Primary
         QuotaHook denyingQuotaHook() {
             return (officeId, purpose, ownKey) -> QuotaDecision.DENY;

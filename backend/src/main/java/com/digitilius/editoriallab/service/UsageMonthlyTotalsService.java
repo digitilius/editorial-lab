@@ -13,6 +13,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -43,6 +44,28 @@ public class UsageMonthlyTotalsService {
     }
 
     public record MonthlyTotalsResult(List<KeyValueEntity> rows, boolean truncated) {}
+
+    /**
+     * Sum of {@code costRub} for the given office in the current calendar month ({@link #USAGE_REPORT_ZONE}),
+     * excluding BYOK usage ({@code ownKey == true}).
+     */
+    public BigDecimal spendRubCurrentMonthExcludingOwnKey(UUID officeId) {
+        YearMonth month = YearMonth.now(USAGE_REPORT_ZONE);
+        OffsetDateTime from = month.atDay(1).atStartOfDay(USAGE_REPORT_ZONE).toOffsetDateTime();
+        OffsetDateTime to = month.plusMonths(1).atDay(1).atStartOfDay(USAGE_REPORT_ZONE).toOffsetDateTime();
+        BigDecimal sum = dataManager.unconstrained()
+                .loadValue("select sum(r.costRub) from editlab_UsageRecord r "
+                                + "where r.office.id = :officeId "
+                                + "and r.at >= :from and r.at < :to "
+                                + "and (r.ownKey is null or r.ownKey = false)",
+                        BigDecimal.class)
+                .parameter("officeId", officeId)
+                .parameter("from", from)
+                .parameter("to", to)
+                .optional()
+                .orElse(null);
+        return sum == null ? BigDecimal.ZERO : sum;
+    }
 
     public MonthlyTotalsResult computeMonthlyTotals(@Nullable Condition condition) {
         var queryLoader = dataManager.load(UsageRecord.class)

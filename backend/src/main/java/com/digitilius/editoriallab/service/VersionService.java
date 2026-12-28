@@ -253,6 +253,72 @@ public class VersionService {
     }
 
     /**
+     * Commits text version 1 on behalf of a membership without a current-user session (onboarding).
+     */
+    @Transactional
+    public TextVersion commitFirstVersionAsHuman(UUID articleId, UUID membershipId) {
+        Article article = dataManager.load(Article.class)
+                .id(articleId)
+                .lockMode(LockModeType.PESSIMISTIC_WRITE)
+                .optional()
+                .orElseThrow(() -> new ArticleNotFoundException(articleId));
+
+        if (article.getCurrentVersion() != null) {
+            throw new IllegalStateException("Article already has a committed version");
+        }
+
+        String draftJson = article.getWorkingDraft();
+        if (draftJson == null || draftJson.isBlank()) {
+            throw new IllegalStateException("Article has no working draft to commit");
+        }
+
+        NormalizedDocument normalized = documentProcessor.normalize(draftJson);
+        String canonicalDocument = documentProcessor.canonicalJson().canonicalize(normalized.document());
+        String hash = documentProcessor.canonicalJson().sha256Hex(normalized.document());
+
+        Membership committedBy = loadOfficeMembership(membershipId, article);
+
+        TextVersion version = dataManager.create(TextVersion.class);
+        version.setArticle(article);
+        version.setOffice(article.getOffice());
+        version.setNumber(1);
+        version.setDocument(canonicalDocument);
+        version.setPlainText(normalized.plainText());
+        version.setHash(hash);
+        version.setReason(VersionReason.MANUAL);
+        version.setCommittedBy(committedBy);
+        version.setAuthorKind(AuthorKind.HUMAN);
+
+        article.setCurrentVersion(version);
+        article.setWorkingDraft(canonicalDocument);
+        article.setWorkingDraftDirty(false);
+
+        dataManager.save(new SaveContext().saving(version, article));
+
+        Map<String, Object> versionPayload = Map.of(
+                "number", version.getNumber(),
+                "reason", VersionReason.MANUAL.getId());
+        eventLog.append(
+                EventType.VERSION_COMMITTED,
+                article.getOffice(),
+                article,
+                committedBy,
+                "TextVersion",
+                version.getId(),
+                versionPayload);
+        eventLog.append(
+                EventType.ARTICLE_CHANGED,
+                article.getOffice(),
+                article,
+                committedBy,
+                null,
+                null,
+                Map.of("fields", List.of("currentVersion")));
+
+        return version;
+    }
+
+    /**
      * Commits agent text version 1 for a translation article (digest or explicit translation mode).
      * Idempotent when a version already exists.
      */

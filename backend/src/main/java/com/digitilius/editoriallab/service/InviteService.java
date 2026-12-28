@@ -71,13 +71,28 @@ public class InviteService {
         } else {
             UUID id = invite.getId();
             if (id != null) {
-                Invite persisted = dataManager.load(Invite.class).id(id).one();
+                Invite persisted = dataManager.load(Invite.class)
+                        .id(id)
+                        .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
+                                .add("modelConnection", FetchPlan.BASE))
+                        .one();
                 if (!Objects.equals(persisted.getToken(), invite.getToken())) {
                     throw new CustomValidationException("Токен приглашения нельзя изменять");
                 }
+                UUID persistedMcId = persisted.getModelConnection() == null
+                        ? null
+                        : persisted.getModelConnection().getId();
+                UUID currentMcId = invite.getModelConnection() == null
+                        ? null
+                        : invite.getModelConnection().getId();
+                if (!Objects.equals(persistedMcId, currentMcId)) {
+                    validateModelConnection(invite.getModelConnection());
+                }
             }
         }
-        validateModelConnection(invite.getModelConnection());
+        if (event.isNewEntity()) {
+            validateModelConnection(invite.getModelConnection());
+        }
     }
 
     private ModelConnection reloadIfAssociationStateNeeded(ModelConnection modelConnection) {

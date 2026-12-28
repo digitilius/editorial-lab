@@ -22,6 +22,7 @@ import com.digitilius.editoriallab.service.FindingConflictException;
 import com.digitilius.editoriallab.service.FindingNotFoundException;
 import com.digitilius.editoriallab.service.chat.ChatMessageNotFoundException;
 import com.digitilius.editoriallab.service.ImportNotFoundException;
+import com.digitilius.editoriallab.service.InviteNotAvailableException;
 import com.digitilius.editoriallab.service.VersionNotFoundException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,6 +59,15 @@ public class ApiExceptionHandler {
                 exception.getCode(),
                 exception.getStatus().value(),
                 exception.getStatus().getReasonPhrase(),
+                exception.getMessage()));
+    }
+
+    @ExceptionHandler(InviteNotAvailableException.class)
+    ResponseEntity<ProblemResponse> handleInviteNotAvailable(InviteNotAvailableException exception) {
+        return problem(HttpStatus.GONE, ProblemResponse.of(
+                ErrorCode.INVITE_NOT_AVAILABLE,
+                HttpStatus.GONE.value(),
+                HttpStatus.GONE.getReasonPhrase(),
                 exception.getMessage()));
     }
 

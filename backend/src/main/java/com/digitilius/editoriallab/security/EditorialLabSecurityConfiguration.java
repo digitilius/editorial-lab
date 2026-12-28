@@ -3,6 +3,8 @@
 
 package com.digitilius.editoriallab.security;
 
+import com.digitilius.editoriallab.api.security.InviteAcceptRateLimitFilter;
+import com.digitilius.editoriallab.api.security.InviteAcceptRateLimiter;
 import io.jmix.core.JmixSecurityFilterChainOrder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +13,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Complements the standard security configurations that come from Jmix modules (security-flowui, authserver).
@@ -43,6 +47,26 @@ public class EditorialLabSecurityConfiguration {
                         authorize.anyRequest().permitAll()
                 );
 
+        return http.build();
+    }
+
+    /**
+     * Public invite preview and accept API ({@code /api/v1/invites/**}): no Bearer token, stateless, rate-limited
+     * POST accept only.
+     */
+    @Bean
+    @Order(JmixSecurityFilterChainOrder.CUSTOM)
+    SecurityFilterChain publicInvitesFilterChain(
+            HttpSecurity http,
+            InviteAcceptRateLimiter inviteAcceptRateLimiter,
+            ObjectMapper objectMapper) throws Exception {
+        InviteAcceptRateLimitFilter rateLimitFilter =
+                new InviteAcceptRateLimitFilter(inviteAcceptRateLimiter, objectMapper);
+        http.securityMatcher("/api/v1/invites", "/api/v1/invites/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+                .addFilterBefore(rateLimitFilter, SecurityContextHolderFilter.class);
         return http.build();
     }
 

@@ -142,6 +142,27 @@ class InviteServiceTest {
     }
 
     @Test
+    void allowsUsedCountIncrementWhenPlatformModelConnectionWasDeactivated() {
+        ModelConnection platform = trackModelConnection(null, trackLlm("deact-platform-" + System.nanoTime()), true);
+
+        Invite invite = dataManager.create(Invite.class);
+        invite.setMaxUses(5);
+        invite.setUsedCount(0);
+        invite.setModelConnection(platform);
+        Invite saved = dataManager.save(invite);
+        invites.add(saved);
+
+        platform.setActive(false);
+        dataManager.save(platform);
+
+        saved.setUsedCount(1);
+        Invite updated = dataManager.save(saved);
+        invites.add(updated);
+
+        assertThat(updated.getUsedCount()).isEqualTo(1);
+    }
+
+    @Test
     void rejectsTokenChangeOnUpdate() {
         Invite created = dataManager.create(Invite.class);
         created.setMaxUses(1);
