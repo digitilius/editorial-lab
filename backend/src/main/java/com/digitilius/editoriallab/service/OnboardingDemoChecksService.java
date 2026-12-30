@@ -13,7 +13,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,54 +29,61 @@ public class OnboardingDemoChecksService {
 
     private final DataManager dataManager;
     private final CheckRunService checkRunService;
+    private final TransactionTemplate requiresNew;
 
-    public OnboardingDemoChecksService(DataManager dataManager, CheckRunService checkRunService) {
+    public OnboardingDemoChecksService(DataManager dataManager,
+                                       CheckRunService checkRunService,
+                                       PlatformTransactionManager transactionManager) {
         this.dataManager = dataManager;
         this.checkRunService = checkRunService;
+        this.requiresNew = new TransactionTemplate(transactionManager);
+        this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
      * Enqueues wave-1 checks for the office demo article when it has no runs yet. Failures are logged and ignored.
      */
-    @Transactional
     public void ensureDemoArticleChecks(UUID articleId, @Nullable UUID initiatorMembershipId) {
-        Article article = dataManager.load(Article.class)
-                .id(articleId)
-                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
-                        .add("office", office -> office
-                                .addFetchPlan(FetchPlan.BASE)
-                                .add("demoArticle", FetchPlan.INSTANCE_NAME)))
-                .optional()
-                .orElse(null);
-        if (article == null) {
-            return;
-        }
-        EditorialOffice office = article.getOffice();
-        if (office == null || office.getDemoArticle() == null) {
-            return;
-        }
-        if (!articleId.equals(office.getDemoArticle().getId())) {
-            return;
-        }
+        requiresNew.executeWithoutResult(status -> {
+            Article article = dataManager.load(Article.class)
+                    .id(articleId)
+                    .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE)
+                            .add("office", office -> office
+                                    .addFetchPlan(FetchPlan.BASE)
+                                    .add("demoArticle", FetchPlan.INSTANCE_NAME)))
+                    .optional()
+                    .orElse(null);
+            if (article == null) {
+                return;
+            }
+            EditorialOffice office = article.getOffice();
+            if (office == null || office.getDemoArticle() == null) {
+                return;
+            }
+            if (!articleId.equals(office.getDemoArticle().getId())) {
+                return;
+            }
 
-        Long runCount = dataManager.loadValue(
-                        "select count(r) from editlab_CheckRun r where r.article.id = :articleId",
-                        Long.class)
-                .parameter("articleId", articleId)
-                .one();
-        if (runCount != null && runCount > 0) {
-            return;
-        }
+            Long runCount = dataManager.loadValue(
+                            "select count(r) from editlab_CheckRun r where r.article.id = :articleId",
+                            Long.class)
+                    .parameter("articleId", articleId)
+                    .one();
+            if (runCount != null && runCount > 0) {
+                return;
+            }
 
-        try {
-            checkRunService.enqueue(
-                    articleId,
-                    DEMO_CHECK_TYPES,
-                    RunScope.FULL,
-                    false,
-                    initiatorMembershipId);
-        } catch (Exception ex) {
-            log.warn("Demo article check enqueue failed for article {}", articleId, ex);
-        }
+            try {
+                checkRunService.enqueue(
+                        articleId,
+                        DEMO_CHECK_TYPES,
+                        RunScope.FULL,
+                        false,
+                        initiatorMembershipId);
+            } catch (Exception ex) {
+                log.warn("Demo article check enqueue failed for article {}", articleId, ex);
+                status.setRollbackOnly();
+            }
+        });
     }
 }
