@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,7 @@ class PublishExternalWorkerTest {
     HttpServer server;
     int serverPort;
     AtomicInteger postCalls = new AtomicInteger();
+    AtomicReference<String> lastPostBody = new AtomicReference<>();
 
     EditorialOffice office;
     Membership editor;
@@ -197,6 +199,11 @@ class PublishExternalWorkerTest {
                 .parameter("id", article.getId())
                 .one();
         assertThat(publishedUrl).isEqualTo(externalUrl);
+
+        assertThat(lastPostBody.get()).contains("\"title\":\"Почему Kafka не очередь\"");
+        assertThat(lastPostBody.get()).doesNotContain("Worker publish article");
+        // The leading title heading is not repeated in the post body.
+        assertThat(lastPostBody.get()).doesNotContain("<h1");
     }
 
     @Test
@@ -237,6 +244,7 @@ class PublishExternalWorkerTest {
 
     private void startStubServer() throws IOException {
         postCalls.set(0);
+        lastPostBody.set(null);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         serverPort = server.getAddress().getPort();
         server.createContext("/wp-json/wp/v2/posts", exchange -> {
@@ -248,6 +256,7 @@ class PublishExternalWorkerTest {
                 exchange.getResponseBody().write(bytes);
             } else {
                 postCalls.incrementAndGet();
+                lastPostBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 String body = "{\"id\":42,\"link\":\"http://127.0.0.1:" + serverPort + "/post/42\"}";
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");

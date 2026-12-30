@@ -44,7 +44,6 @@ public class PublicationAttributionSupport {
         if (article.getOffice() != null) {
             appendPart(line, "Перевод", article.getOffice().getName());
         }
-        appendPart(line, "Автор", memberDisplayName(article.getAuthor()));
         if (proofreadEditor != null) {
             appendPart(line, "Перевод и редактура", memberDisplayName(proofreadEditor));
         }
