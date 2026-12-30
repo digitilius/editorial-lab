@@ -239,6 +239,13 @@ class Track10AcceptanceIntegrationTest {
         assertThat(demoArticle.getTitle()).isEqualTo("Пример: как редактор видит замечания");
         assertThat(demoArticle.getCurrentVersion().getNumber()).isEqualTo(1);
 
+        Long demoCheckRunCount = dataManager.loadValue(
+                        "select count(r) from editlab_CheckRun r where r.article.id = :articleId",
+                        Long.class)
+                .parameter("articleId", demoArticle.getId())
+                .one();
+        assertThat(demoCheckRunCount).isEqualTo(2L);
+
         assertThat(dataManager.load(InviteRedemption.class)
                         .query("select r from editlab_InviteRedemption r where r.invite.id = :inviteId")
                         .parameter("inviteId", invite.getId())
