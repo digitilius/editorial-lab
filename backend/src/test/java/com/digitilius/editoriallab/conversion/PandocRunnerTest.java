@@ -136,6 +136,20 @@ class PandocRunnerTest {
                 .isEqualTo(PandocException.Reason.FAILED);
     }
 
+    @Test
+    void htmlExportDoesNotWrapParagraphLines() {
+        PandocRunner runner = runner(new PandocProperties());
+        String longParagraph = "word ".repeat(40).strip();
+        String ast = runner.markdownToAst(longParagraph + "\n");
+        String html = runner.astToHtml(ast);
+        int start = html.indexOf("<p>");
+        int end = html.indexOf("</p>");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String inner = html.substring(start + 3, end);
+        assertThat(inner).doesNotContain("\n");
+    }
+
     private PandocRunner runner(PandocProperties properties) {
         return new PandocRunner(properties, objectMapper);
     }

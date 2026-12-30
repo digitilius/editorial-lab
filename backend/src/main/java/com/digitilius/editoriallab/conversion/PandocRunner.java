@@ -98,7 +98,7 @@ public class PandocRunner {
 
     /** Converts the Pandoc JSON AST to HTML5 (sandboxed). */
     public String astToHtml(String astJson) {
-        return runText(List.of("--sandbox", "-f", "json", "-t", "html"), astJson);
+        return runText(List.of("--sandbox", "-f", "json", "-t", "html", "--wrap=none"), astJson);
     }
 
     /**

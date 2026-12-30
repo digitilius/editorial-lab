@@ -5,6 +5,7 @@ package com.digitilius.editoriallab.publication;
 
 import com.digitilius.editoriallab.conversion.DocumentExportConverter;
 import com.digitilius.editoriallab.conversion.PandocException;
+import com.digitilius.editoriallab.document.DocumentHeadings;
 import com.digitilius.editoriallab.entity.Article;
 import com.digitilius.editoriallab.entity.ArticlePublication;
 import com.digitilius.editoriallab.entity.TextVersion;
@@ -120,9 +121,20 @@ public class PublishExternalWorker {
             publication.setAiDisclosure(false);
         }
 
+        JsonNode document;
+        try {
+            document = objectMapper.readTree(version.getDocument());
+        } catch (Exception exception) {
+            throw new ExternalJobPermanentFailureException("Stored document is invalid JSON", exception);
+        }
+        String headingTitle = DocumentHeadings.firstHeadingPlainText(document);
+        boolean titleFromFirstHeading = !headingTitle.isBlank();
+        String publicationTitle = titleFromFirstHeading ? headingTitle : state.article().getTitle();
+        JsonNode bodyDocument =
+                DocumentHeadings.documentForPublicationBody(document, titleFromFirstHeading);
         String bodyHtml;
         try {
-            bodyHtml = convertDocumentToHtml(version.getDocument());
+            bodyHtml = documentExportConverter.toHtml(bodyDocument, mediaId -> null);
         } catch (PandocException exception) {
             throw new ExternalJobPermanentFailureException("Document conversion failed", exception);
         }
@@ -144,7 +156,7 @@ public class PublishExternalWorker {
         PublicationRequest request = new PublicationRequest(
                 articleId + ":" + context.jobId(),
                 articleId,
-                state.article().getTitle(),
+                publicationTitle,
                 fullHtml,
                 publicationSlug(articleId),
                 apiPub.getCategories() == null ? List.of() : apiPub.getCategories(),
@@ -215,16 +227,6 @@ public class PublishExternalWorker {
         publication.setTargetId(targetId);
         article.setPublishedUrl(result.externalUrl());
         dataManager.save(new SaveContext().saving(publication, article));
-    }
-
-    private String convertDocumentToHtml(String documentJson) throws ExternalJobPermanentFailureException {
-        JsonNode document;
-        try {
-            document = objectMapper.readTree(documentJson);
-        } catch (Exception exception) {
-            throw new ExternalJobPermanentFailureException("Stored document is invalid JSON", exception);
-        }
-        return documentExportConverter.toHtml(document, mediaId -> null);
     }
 
     private static String publicationSlug(UUID articleId) {
